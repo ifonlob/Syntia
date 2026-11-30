@@ -1,6 +1,7 @@
 "use strict";
 
 import { cargarHistorial, cargarMensajes } from "./ui.js";
+import { cargarListadoDeSintomas } from "./ui.js";
 import { obtenerTodos } from "./almacen.js";
 import { inicializarDatos } from "./inicializarDatos.js";
 import { inicializarFormularioRegistro } from "./registro.js";
@@ -15,18 +16,7 @@ const cargarSeccion = (seccionActual) => {
   switch (seccionActual) {
     case "historial": {
       const entradasDiarias = obtenerTodos("entradasDiarias");
-      const definicionesSintomas = obtenerTodos("definicionesSintomas");
-      const aparicionesSintomas = obtenerTodos("aparicionesSintomas");
-      const medicamentos = obtenerTodos("medicamentos");
-      const tomasMedicacion = obtenerTodos("tomasMedicacion");
-
-      cargarHistorial(
-        entradasDiarias,
-        definicionesSintomas,
-        aparicionesSintomas,
-        medicamentos,
-        tomasMedicacion
-      );
+      cargarHistorial(entradasDiarias);
       break;
     }
 
@@ -35,6 +25,14 @@ const cargarSeccion = (seccionActual) => {
     }
 
     case "sintomas": {
+      const definicionesSintomas = obtenerTodos("definicionesSintomas");
+      const aparicionesSintomas = obtenerTodos("aparicionesSintomas");
+      const entradasDiarias = obtenerTodos("entradasDiarias");
+      cargarListadoDeSintomas(
+        entradasDiarias,
+        definicionesSintomas,
+        aparicionesSintomas
+      );
       break;
     }
 

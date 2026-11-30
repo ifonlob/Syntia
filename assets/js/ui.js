@@ -3,6 +3,7 @@
 import {
   aparicionesSintomas,
   definicionesSintomas,
+  entradasDiarias,
   medicamentos,
   tomasMedicacion,
 } from "./datos.js";
@@ -141,6 +142,8 @@ export const cargarHistorial = (entradasDiarias) => {
   const contenedorPrincipal = document.querySelector(".contenido-seccion");
 
   if (!contenedorPrincipal || !entradasDiarias) return;
+
+  contenedorPrincipal.replaceChildren();
 
   const cabecera = document.createElement("header");
   const imagenCalendario = document.createElement("span");
@@ -586,5 +589,77 @@ export const cargarMensajes = (mensajes) => {
     tarjeta.append(botonBorrar);
 
     mensajesListado.append(tarjeta);
+  });
+};
+
+export const cargarListadoDeSintomas = (
+  entradasDiarias,
+  definicionesSintomas,
+  aparicionesSintomas
+) => {
+  const contenedorPrincipal = document.querySelector(".contenido-seccion");
+
+  if (!contenedorPrincipal) return;
+
+  contenedorPrincipal.replaceChildren();
+
+  const definicionesSintomasFiltrado = definicionesSintomas.filter(
+    (sintoma) => {
+      return sintoma.categoria === "general";
+    }
+  );
+
+  const obtenerFechaEntradaMasReciente = (
+    entradasDiarias,
+    definicionSintoma,
+    aparicionesSintomas
+  ) => {
+    const aparicionesSintoma = aparicionesSintomas.filter(
+      (aparicion) => definicionSintoma.id === aparicion.definicionSintomaId
+    );
+
+    const aparicionesSintomaOrdenadas = [...aparicionesSintoma].sort((a, b) =>
+      a.creadoEn.localeCompare(b.creadoEn)
+    );
+
+    const fechaEntradaMasReciente = entradasDiarias.find(
+      (entrada) =>
+        entrada.id ===
+        aparicionesSintomaOrdenadas[aparicionesSintomaOrdenadas.length - 1]
+          .entradaId
+    ).fecha;
+
+    return fechaEntradaMasReciente;
+  };
+  definicionesSintomasFiltrado.forEach((definicionSintoma) => {
+    const numeroDeApariciones = aparicionesSintomas.filter(
+      (aparicionSintoma) =>
+        aparicionSintoma.definicionSintomaId === definicionSintoma.id
+    );
+
+    const tarjeta = document.createElement("article");
+    const nombreDefinicionSintoma = document.createElement("h3");
+    const aparicionesSintoma = document.createElement("p");
+    const fechaEntradaMasRecienteDelSintoma = document.createElement("time");
+
+    nombreDefinicionSintoma.textContent = definicionSintoma.nombre;
+    aparicionesSintoma.textContent = numeroDeApariciones.length;
+    if (numeroDeApariciones.length > 0) {
+      fechaEntradaMasRecienteDelSintoma.textContent =
+        obtenerFechaEntradaMasReciente(
+          entradasDiarias,
+          definicionSintoma,
+          aparicionesSintomas
+        );
+    } else {
+      fechaEntradaMasRecienteDelSintoma.textContent =
+        "No existen entradas para este síntoma";
+    }
+
+    tarjeta.append(nombreDefinicionSintoma);
+    tarjeta.append(aparicionesSintoma);
+    tarjeta.append(fechaEntradaMasRecienteDelSintoma);
+
+    contenedorPrincipal.append(tarjeta);
   });
 };
