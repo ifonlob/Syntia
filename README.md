@@ -275,3 +275,57 @@ Los mensajes indicados en esta tabla describen los errores que debe mostrar cada
 | Preferencia de llamada | Si se marca "Prefiero que me llaméis", el teléfono pasa a ser obligatorio.                        | Introduce un teléfono si prefieres que te llamemos. |
 | Motivo                 | Es obligatorio seleccionar uno de los motivos disponibles.                                        | Selecciona un motivo de contacto.                   |
 | Mensaje                | Debe tener un mínimo de 20 y un máximo de 1000 caracteres.                                        | El mensaje debe tener entre 20 y 1000 caracteres.   |
+
+## 6. Puesta en marcha
+
+Para arrancar el proyecto se necesita tener Node.js y npm instalados. En una terminal escribe:
+
+### 6.1. Instalar las dependencias
+
+```bash
+npm install
+```
+
+Esto instala las herramientas de desarrollo, incluido `json-server` en su
+versión `0.17.4`.
+
+### 6.2. Arrancar la API falsa
+
+```bash
+npm run api
+```
+
+Deja esta terminal abierta. La API estará disponible en
+`http://localhost:3000` y utilizará el fichero `db.json`, incluido en el
+repositorio con datos ficticios de ejemplo.
+
+Cada colección tiene su propia ruta:
+
+- `http://localhost:3000/entradasDiarias`
+- `http://localhost:3000/definicionesSintomas`
+- `http://localhost:3000/aparicionesSintomas`
+- `http://localhost:3000/medicamentos`
+- `http://localhost:3000/tomasMedicacion`
+- `http://localhost:3000/usuarios`
+- `http://localhost:3000/mensajes`
+
+Para consultar un registro concreto, añade su identificador a la ruta. Por
+ejemplo: `http://localhost:3000/entradasDiarias/entrada-001`.
+
+### 6.3. Abrir la web
+
+En VS Code, abre `index.html` con la extensión Live Server. La configuración
+de `.vscode/settings.json` ignora `db.json` para que las escrituras de la API
+no provoquen recargas automáticas de la página.
+
+Como alternativa, si tienes Python 3, abre otra terminal en la carpeta del
+proyecto y ejecuta:
+
+```bash
+python3 -m http.server 5500
+```
+
+Después visita `http://localhost:5500`. No abras los HTML directamente mediante
+`file://`, porque la aplicación utiliza módulos JavaScript.
+
+Para detener cada servidor, pulsa `Ctrl+C` en su terminal.
