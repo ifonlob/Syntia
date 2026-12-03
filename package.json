@@ -26,6 +26,7 @@
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.14.0",
+    "json-server": "^0.17.4",
     "prettier": "^3.10.1"
   }
 }
