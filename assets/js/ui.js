@@ -129,52 +129,25 @@ const cargarMedicacion = (
 
 export const cargarHistorial = (
   entradasDiarias,
-  { definicionesSintomas, aparicionesSintomas, medicamentos, tomasMedicacion }
+  [definicionesSintomas, aparicionesSintomas, medicamentos, tomasMedicacion],
+  hayFiltros
 ) => {
-  const contenedorPrincipal = document.querySelector(".contenido-seccion");
-
-  if (!contenedorPrincipal) return;
-
-  const entradasOrdenadas = [...entradasDiarias].sort((a, b) =>
-    a.fecha.localeCompare(b.fecha)
-  );
-  contenedorPrincipal.replaceChildren();
-
-  const cabecera = document.createElement("header");
-  const imagenCalendario = document.createElement("span");
-  const titulo = document.createElement("h2");
-  const subtitulo = document.createElement("p");
-
-  cabecera.classList.add("seccion-introduccion__cabecera");
-  titulo.classList.add("seccion-introduccion__titulo");
-  imagenCalendario.classList.add(
-    "seccion-introduccion__icono",
-    "seccion-introduccion__icono--calendario"
-  );
-  subtitulo.classList.add("seccion-introduccion__subtitulo");
-
-  titulo.textContent = "Historial de registros";
-  subtitulo.textContent = "Consulta tus registros de salud y bienestar";
-
-  cabecera.append(imagenCalendario);
-  cabecera.append(titulo);
-  cabecera.append(subtitulo);
-
+  const resultados = document.querySelector("#resultados-historial");
   const historialListado = document.createElement("section");
   historialListado.classList.add("historial__listado");
+  resultados.replaceChildren(historialListado);
 
-  contenedorPrincipal.append(cabecera);
-  contenedorPrincipal.append(historialListado);
-
-  if (entradasOrdenadas.length === 0) {
+  if (entradasDiarias.length === 0) {
     const mensajeVacio = document.createElement("p");
     mensajeVacio.classList.add("estado-vacio");
-    mensajeVacio.textContent = "Todavía no hay registros diarios.";
+    mensajeVacio.textContent = hayFiltros
+      ? "No hay registros que coincidan con los criterios elegidos."
+      : "Todavía no hay registros diarios.";
     historialListado.append(mensajeVacio);
     return;
   }
 
-  entradasOrdenadas.forEach((entrada) => {
+  entradasDiarias.forEach((entrada) => {
     const tarjeta = document.createElement("article");
     const cabeceraTarjeta = document.createElement("header");
     const fechaTarjeta = document.createElement("time");
@@ -308,12 +281,6 @@ export const cargarHistorial = (
       medicamentos,
       tomasMedicacion
     );
-  });
-
-  const botonCerrado = document.querySelector("#cerrar-dialogo-detalles");
-  const modal = document.querySelector("#dialogo-detalles");
-  botonCerrado.addEventListener("click", () => {
-    modal.close();
   });
 };
 
