@@ -3,44 +3,43 @@
 import { obtenerTodos, borrar } from "./almacen.js";
 import { cargarMensajes } from "./ui.js";
 
-const actualizarListado = async () => {
-  const mensajes = await obtenerTodos("mensajes");
-  cargarMensajes(mensajes);
-};
-
-const gestionarAccionesMensaje = async (evento) => {
-  const elementoPulsado = evento.target;
-
-  const botonBorrar = elementoPulsado.closest('[data-accion="borrar-mensaje"]');
-
-  if (!botonBorrar) return;
-
-  const tarjeta = botonBorrar.closest("[data-mensaje-id]");
-
-  if (!tarjeta) return;
-
-  const id = tarjeta.dataset.mensajeId;
-
-  const confirmarBorrado = confirm(
-    "¿Estás segura de que quieres borrar este mensaje?"
-  );
-
-  if (!confirmarBorrado) return;
-
-  try {
-    await borrar("mensajes", id);
-    await actualizarListado();
-  } catch (error) {
-    console.error("No se pudo borrar el mensaje o actualizar el listado:", error);
-  }
-};
-
-export const inicializarMensajes = async () => {
+export const inicializarMensajes = async (estadoSeccion) => {
   const contenedor = document.querySelector(".contenido-seccion");
 
   if (!contenedor) return;
 
-  contenedor.addEventListener("click", gestionarAccionesMensaje);
+  let mensajes = await obtenerTodos("mensajes");
+  cargarMensajes(mensajes);
 
-  await actualizarListado();
+  const selectorBorrar = '[data-accion="borrar-mensaje"]';
+
+  contenedor.addEventListener("click", async (evento) => {
+    const botonBorrar = evento.target.closest(selectorBorrar);
+    if (!botonBorrar || botonBorrar.disabled) return;
+
+    const tarjeta = botonBorrar.closest("[data-mensaje-id]");
+    if (!tarjeta) return;
+
+    if (!confirm("¿Estás seguro de que quieres borrar este mensaje?")) return;
+
+    const id = tarjeta.dataset.mensajeId;
+    const botonesBorrar = contenedor.querySelectorAll(selectorBorrar);
+    botonesBorrar.forEach((boton) => (boton.disabled = true));
+    estadoSeccion.textContent = "Borrando mensaje…";
+
+    try {
+      await borrar("mensajes", id);
+    } catch (error) {
+      estadoSeccion.textContent =
+        error.status === 404
+          ? "El mensaje ya no existe. Recarga la página para actualizar el listado."
+          : "No se ha podido borrar el mensaje. Inténtalo de nuevo.";
+      botonesBorrar.forEach((boton) => (boton.disabled = false));
+      return;
+    }
+
+    mensajes = mensajes.filter((mensaje) => String(mensaje.id) !== id);
+    cargarMensajes(mensajes);
+    estadoSeccion.textContent = "Mensaje borrado.";
+  });
 };
