@@ -719,7 +719,6 @@
     {
       "id": "toma-015",
       "entradaId": "entrada-013",
-      "medicamentoId": null,
       "nombreMedicamentoRegistrado": "Producto registrado manualmente",
       "dosisTexto": "Sin dosis especificada",
       "hora": "12:30",
