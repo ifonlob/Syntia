@@ -1,13 +1,5 @@
 "use strict";
 
-import {
-  aparicionesSintomas,
-  definicionesSintomas,
-  entradasDiarias,
-  medicamentos,
-  tomasMedicacion,
-} from "./datos.js";
-
 const mostrarDetalles = (
   entradaSeleccionada,
   definicionesSintomas,
@@ -135,14 +127,17 @@ const cargarMedicacion = (
   });
 };
 
-export const cargarHistorial = (entradasDiarias) => {
+export const cargarHistorial = (
+  entradasDiarias,
+  { definicionesSintomas, aparicionesSintomas, medicamentos, tomasMedicacion }
+) => {
+  const contenedorPrincipal = document.querySelector(".contenido-seccion");
+
+  if (!contenedorPrincipal) return;
+
   const entradasOrdenadas = [...entradasDiarias].sort((a, b) =>
     a.fecha.localeCompare(b.fecha)
   );
-  const contenedorPrincipal = document.querySelector(".contenido-seccion");
-
-  if (!contenedorPrincipal || !entradasDiarias) return;
-
   contenedorPrincipal.replaceChildren();
 
   const cabecera = document.createElement("header");
@@ -170,6 +165,14 @@ export const cargarHistorial = (entradasDiarias) => {
 
   contenedorPrincipal.append(cabecera);
   contenedorPrincipal.append(historialListado);
+
+  if (entradasOrdenadas.length === 0) {
+    const mensajeVacio = document.createElement("p");
+    mensajeVacio.classList.add("estado-vacio");
+    mensajeVacio.textContent = "Todavía no hay registros diarios.";
+    historialListado.append(mensajeVacio);
+    return;
+  }
 
   entradasOrdenadas.forEach((entrada) => {
     const tarjeta = document.createElement("article");
@@ -289,11 +292,13 @@ export const cargarHistorial = (entradasDiarias) => {
   historialListado.addEventListener("click", (evento) => {
     const boton = evento.target.closest(".tarjeta-entrada__boton");
 
+    if (!boton) return;
+
     const tarjeta = boton.closest(".tarjeta-entrada");
     const entradaId = tarjeta.dataset.entradaId;
 
     const entradaSeleccionada = entradasDiarias.find(
-      (entrada) => entrada.id === entradaId
+      (entrada) => String(entrada.id) === entradaId
     );
 
     mostrarDetalles(
@@ -415,6 +420,7 @@ export const mostrarDatosPerfil = (usuario) => {
   const estadoPerfil = document.createElement("p");
 
   estadoPerfil.classList.add("tarjeta-perfil__estado");
+  estadoPerfil.setAttribute("role", "status");
 
   tarjeta.append(tituloTarjeta);
   tarjeta.append(listaDatos);
@@ -609,6 +615,14 @@ export const cargarListadoDeSintomas = (
     }
   );
 
+  if (definicionesSintomasFiltrado.length === 0) {
+    const mensajeVacio = document.createElement("p");
+    mensajeVacio.classList.add("estado-vacio");
+    mensajeVacio.textContent = "No hay síntomas generales para mostrar.";
+    contenedorPrincipal.append(mensajeVacio);
+    return;
+  }
+
   const obtenerFechaEntradaMasReciente = (
     entradasDiarias,
     definicionSintoma,
@@ -622,14 +636,9 @@ export const cargarListadoDeSintomas = (
       a.creadoEn.localeCompare(b.creadoEn)
     );
 
-    const fechaEntradaMasReciente = entradasDiarias.find(
-      (entrada) =>
-        entrada.id ===
-        aparicionesSintomaOrdenadas[aparicionesSintomaOrdenadas.length - 1]
-          .entradaId
-    ).fecha;
-
-    return fechaEntradaMasReciente;
+    return entradasDiarias.find(
+      (entrada) => entrada.id === aparicionesSintomaOrdenadas.at(-1)?.entradaId
+    )?.fecha;
   };
   definicionesSintomasFiltrado.forEach((definicionSintoma) => {
     const numeroDeApariciones = aparicionesSintomas.filter(
@@ -650,7 +659,7 @@ export const cargarListadoDeSintomas = (
           entradasDiarias,
           definicionSintoma,
           aparicionesSintomas
-        );
+        ) ?? "No está disponible la fecha de la última aparición";
     } else {
       fechaEntradaMasRecienteDelSintoma.textContent =
         "No existen entradas para este síntoma";
