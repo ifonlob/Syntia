@@ -1,11 +1,13 @@
 const URL_API = "http://localhost:3000";
 
-const solicitar = async (coleccion, metodo, { id, dato } = {}) => {
+const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
   const urlColeccion = `${URL_API}/${encodeURIComponent(coleccion)}`;
-  const url =
+  const url = new URL(
     id === undefined
       ? urlColeccion
-      : `${urlColeccion}/${encodeURIComponent(id)}`;
+      : `${urlColeccion}/${encodeURIComponent(id)}`
+  );
+  url.search = new URLSearchParams(parametros).toString();
   const opciones = { method: metodo };
 
   if (metodo === "POST" || metodo === "PATCH") {
@@ -24,8 +26,8 @@ const solicitar = async (coleccion, metodo, { id, dato } = {}) => {
   return respuesta;
 };
 
-export const obtenerTodos = async (coleccion) => {
-  const respuesta = await solicitar(coleccion, "GET");
+export const obtenerTodos = async (coleccion, parametros) => {
+  const respuesta = await solicitar(coleccion, "GET", { parametros });
   return respuesta.json();
 };
 
