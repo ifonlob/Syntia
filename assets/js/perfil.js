@@ -3,7 +3,7 @@
 import { obtenerPorId, borrar } from "./almacen.js";
 import { mostrarDatosPerfil } from "./ui.js";
 
-export const inicializarPerfil = () => {
+export const inicializarPerfil = async () => {
   const usuarioActivoId = sessionStorage.getItem("usuarioActivoId");
 
   const contenedorPrincipal = document.querySelector(".contenido-seccion");
@@ -16,14 +16,7 @@ export const inicializarPerfil = () => {
     return;
   }
 
-  const usuario = obtenerPorId("usuarios", usuarioActivoId);
-
-  if (!usuario) {
-    contenedorPrincipal.textContent =
-      "No se ha encontrado la información de tu perfil.";
-    return;
-  }
-
+  const usuario = await obtenerPorId("usuarios", usuarioActivoId);
   mostrarDatosPerfil(usuario);
 
   const botonDeBorrado = contenedorPrincipal.querySelector(
@@ -34,28 +27,28 @@ export const inicializarPerfil = () => {
     ".tarjeta-perfil__estado"
   );
 
-  botonDeBorrado.addEventListener("click", () => {
+  botonDeBorrado.addEventListener("click", async () => {
     const confirmacion = window.confirm(
       "¿Estás seguro de que quieres eliminar tu cuenta? Esta acción no se puede deshacer."
     );
 
     if (!confirmacion) return;
 
+    botonDeBorrado.disabled = true;
+    estadoPerfil.textContent = "Eliminando la cuenta…";
+
     try {
-      const eliminado = borrar("usuarios", usuarioActivoId);
-
-      if (!eliminado) {
-        estadoPerfil.textContent =
-          "No se ha podido encontrar la cuenta que quieres eliminar.";
-        return;
-      }
-
-      sessionStorage.removeItem("usuarioActivoId");
-
-      window.location.href = "./registro.html";
+      await borrar("usuarios", usuarioActivoId);
     } catch (error) {
       estadoPerfil.textContent =
-        "No se ha podido eliminar la cuenta. Inténtalo de nuevo.";
+        error.status === 404
+          ? "No se ha podido encontrar la cuenta que quieres eliminar."
+          : "No se ha podido eliminar la cuenta. Inténtalo de nuevo.";
+      botonDeBorrado.disabled = false;
+      return;
     }
+
+    sessionStorage.removeItem("usuarioActivoId");
+    window.location.href = "./registro.html";
   });
 };
