@@ -826,10 +826,7 @@
     align-items: center;
     gap: var(--space-3);
   }
-  .tarjeta-sintomas__encabezado {
-    display: grid;
-    gap: 0.2rem;
-  }
+
   .tarjeta-sintomas__lista {
     display: grid;
     gap: var(--space-2);
@@ -860,14 +857,6 @@
   }
   .tarjeta-sintomas__enlace {
     justify-self: start;
-  }
-  .tarjeta-sintomas__ornamento {
-    position: absolute;
-    inset-inline-end: -1.8rem;
-    inset-block-end: -1.8rem;
-    color: var(--accent-text);
-    opacity: 0.12;
-    pointer-events: none;
   }
 
   .actividad-semanal {

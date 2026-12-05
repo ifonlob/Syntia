@@ -592,6 +592,34 @@ export const cargarMensajes = (mensajes) => {
   });
 };
 
+export const obtenerFechaEntradaMasReciente = (
+  entradasDiarias,
+  definicionSintoma,
+  aparicionesSintomas
+) => {
+  const aparicionesSintoma = aparicionesSintomas.filter(
+    (aparicion) => definicionSintoma.id === aparicion.definicionSintomaId
+  );
+
+  const aparicionesSintomaOrdenadas = [...aparicionesSintoma].sort((a, b) =>
+    a.creadoEn.localeCompare(b.creadoEn)
+  );
+
+  const entradaConFechaMasReciente = entradasDiarias.find(
+    (entrada) =>
+      entrada.id ===
+      aparicionesSintomaOrdenadas[aparicionesSintomaOrdenadas.length - 1]
+        .entradaId
+  );
+  let fechaEntradaMasReciente = "";
+
+  if (entradaConFechaMasReciente !== undefined)
+    fechaEntradaMasReciente = entradaConFechaMasReciente.fecha;
+  else fechaEntradaMasReciente = null;
+
+  return fechaEntradaMasReciente;
+};
+
 export const cargarListadoDeSintomas = (
   entradasDiarias,
   definicionesSintomas,
@@ -609,28 +637,6 @@ export const cargarListadoDeSintomas = (
     }
   );
 
-  const obtenerFechaEntradaMasReciente = (
-    entradasDiarias,
-    definicionSintoma,
-    aparicionesSintomas
-  ) => {
-    const aparicionesSintoma = aparicionesSintomas.filter(
-      (aparicion) => definicionSintoma.id === aparicion.definicionSintomaId
-    );
-
-    const aparicionesSintomaOrdenadas = [...aparicionesSintoma].sort((a, b) =>
-      a.creadoEn.localeCompare(b.creadoEn)
-    );
-
-    const fechaEntradaMasReciente = entradasDiarias.find(
-      (entrada) =>
-        entrada.id ===
-        aparicionesSintomaOrdenadas[aparicionesSintomaOrdenadas.length - 1]
-          .entradaId
-    ).fecha;
-
-    return fechaEntradaMasReciente;
-  };
   definicionesSintomasFiltrado.forEach((definicionSintoma) => {
     const numeroDeApariciones = aparicionesSintomas.filter(
       (aparicionSintoma) =>
@@ -638,28 +644,43 @@ export const cargarListadoDeSintomas = (
     );
 
     const tarjeta = document.createElement("article");
+    const encabezado = document.createElement("header");
     const nombreDefinicionSintoma = document.createElement("h3");
-    const aparicionesSintoma = document.createElement("p");
-    const fechaEntradaMasRecienteDelSintoma = document.createElement("time");
+    const listaDatos = document.createElement("ul");
+    const aparicionDato = document.createElement("li");
+    const fechaDato = document.createElement("li");
+    const fechaEntradaMasReciente = document.createElement("time");
+
+    encabezado.classList.add("tarjeta-sintomas__cabecera");
+    nombreDefinicionSintoma.classList.add("tarjeta-sintoma__nombre");
+    tarjeta.classList.add("tarjeta-sintomas");
+    listaDatos.classList.add("tarjeta-sintoma__lista");
+    aparicionDato.classList.add("tarjeta-sintoma__elemento");
+    fechaDato.classList.add("tarjeta-sintoma__elemento");
 
     nombreDefinicionSintoma.textContent = definicionSintoma.nombre;
-    aparicionesSintoma.textContent = numeroDeApariciones.length;
+    aparicionDato.textContent = numeroDeApariciones.length;
     if (numeroDeApariciones.length > 0) {
-      fechaEntradaMasRecienteDelSintoma.textContent =
-        obtenerFechaEntradaMasReciente(
-          entradasDiarias,
-          definicionSintoma,
-          aparicionesSintomas
-        );
+      fechaEntradaMasReciente.textContent = obtenerFechaEntradaMasReciente(
+        entradasDiarias,
+        definicionSintoma,
+        aparicionesSintomas
+      );
+      if (fechaEntradaMasReciente.textContent === null) {
+        fechaEntradaMasReciente.textContent =
+          "La aparición más reciente no tiene ninguna entrada asociada.";
+      }
     } else {
-      fechaEntradaMasRecienteDelSintoma.textContent =
+      fechaEntradaMasReciente.textContent =
         "No existen entradas para este síntoma";
     }
 
-    tarjeta.append(nombreDefinicionSintoma);
-    tarjeta.append(aparicionesSintoma);
-    tarjeta.append(fechaEntradaMasRecienteDelSintoma);
-
+    encabezado.append(nombreDefinicionSintoma);
+    listaDatos.append(aparicionDato);
+    fechaDato.append(fechaEntradaMasReciente);
+    listaDatos.append(fechaDato);
+    tarjeta.append(encabezado);
+    tarjeta.append(listaDatos);
     contenedorPrincipal.append(tarjeta);
   });
 };
