@@ -1,9 +1,7 @@
 "use strict";
 
-import { cargarHistorial, cargarMensajes } from "./ui.js";
-import { cargarListadoDeSintomas } from "./ui.js";
+import { cargarHistorial, cargarListadoDeSintomas } from "./ui.js";
 import { obtenerTodos } from "./almacen.js";
-import { inicializarDatos } from "./inicializarDatos.js";
 import { inicializarFormularioRegistro } from "./registro.js";
 import { inicializarFormularioLogin } from "./login.js";
 import { inicializarFormularioContacto } from "./contacto.js";
@@ -12,10 +10,10 @@ import { inicializarPerfil } from "./perfil.js";
 
 const paginaActual = document.body.dataset.page;
 
-const cargarSeccion = (seccionActual) => {
+const cargarSeccion = async (seccionActual) => {
   switch (seccionActual) {
     case "historial": {
-      const entradasDiarias = obtenerTodos("entradasDiarias");
+      const entradasDiarias = await obtenerTodos("entradasDiarias");
       cargarHistorial(entradasDiarias);
       break;
     }
@@ -25,9 +23,12 @@ const cargarSeccion = (seccionActual) => {
     }
 
     case "sintomas": {
-      const definicionesSintomas = obtenerTodos("definicionesSintomas");
-      const aparicionesSintomas = obtenerTodos("aparicionesSintomas");
-      const entradasDiarias = obtenerTodos("entradasDiarias");
+      const [entradasDiarias, definicionesSintomas, aparicionesSintomas] =
+        await Promise.all([
+          obtenerTodos("entradasDiarias"),
+          obtenerTodos("definicionesSintomas"),
+          obtenerTodos("aparicionesSintomas"),
+        ]);
       cargarListadoDeSintomas(
         entradasDiarias,
         definicionesSintomas,
@@ -60,8 +61,8 @@ const cargarSeccion = (seccionActual) => {
       break;
     }
     case "mensajes": {
-      const mensajes = obtenerTodos("mensajes");
-      inicializarMensajes();
+      await inicializarMensajes();
+      break;
     }
   }
 };
@@ -78,12 +79,12 @@ switch (paginaActual) {
     break;
 
   case "seccion": {
-    inicializarDatos();
-
     const parametros = new URLSearchParams(window.location.search);
     const seccionActual = parametros.get("seccion");
 
-    cargarSeccion(seccionActual);
+    cargarSeccion(seccionActual).catch((error) => {
+      console.error(`No se pudo cargar la sección ${seccionActual}:`, error);
+    });
     break;
   }
 }

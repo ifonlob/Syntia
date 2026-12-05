@@ -1,87 +1,61 @@
-"use strict";
+const URL_API = "http://localhost:3000";
 
-const leerColeccion = (coleccion) => {
-  const datosGuardados = localStorage.getItem(coleccion);
+const solicitar = async (coleccion, metodo, { id, dato } = {}) => {
+  const urlColeccion = `${URL_API}/${encodeURIComponent(coleccion)}`;
+  const url =
+    id === undefined
+      ? urlColeccion
+      : `${urlColeccion}/${encodeURIComponent(id)}`;
+  const opciones = { method: metodo };
 
-  if (datosGuardados === null) {
-    return [];
+  if (metodo === "POST" || metodo === "PATCH") {
+    const datos = { ...dato };
+    delete datos.id;
+
+    opciones.headers = { "Content-Type": "application/json" };
+    opciones.body = JSON.stringify(datos);
   }
 
-  const datos = JSON.parse(datosGuardados);
+  const respuesta = await fetch(url, opciones);
 
-  if (!Array.isArray(datos)) {
-    throw new TypeError(`La colección "${coleccion}" no es válida.`);
+  if (!respuesta.ok) {
+    const error = new Error(`Error ${respuesta.status} en ${metodo} ${url}`);
+    error.status = respuesta.status;
+    throw error;
   }
 
-  return datos;
+  return respuesta;
 };
 
-const guardarColeccion = (coleccion, datos) => {
-  localStorage.setItem(coleccion, JSON.stringify(datos));
+export const obtenerTodos = async (coleccion) => {
+  const respuesta = await solicitar(coleccion, "GET");
+  return respuesta.json();
 };
 
-export const obtenerTodos = (coleccion) => {
-  return leerColeccion(coleccion);
+export const obtenerPorId = async (coleccion, id) => {
+  const respuesta = await solicitar(coleccion, "GET", { id });
+  return respuesta.json();
 };
 
-export const obtenerPorId = (coleccion, id) => {
-  const datos = leerColeccion(coleccion);
-
-  return datos.find((dato) => dato.id === id) ?? null;
+export const crear = async (coleccion, dato) => {
+  const respuesta = await solicitar(coleccion, "POST", { dato });
+  return respuesta.json();
 };
 
-export const crear = (coleccion, dato) => {
-  let datos = leerColeccion(coleccion);
-
-  datos = [...datos, dato];
-
-  guardarColeccion(coleccion, datos);
-
-  return dato;
+export const actualizar = async (coleccion, id, dato) => {
+  const respuesta = await solicitar(coleccion, "PATCH", { id, dato });
+  return respuesta.json();
 };
 
-export const actualizar = (coleccion, id, dato) => {
-  const datos = leerColeccion(coleccion);
+export const borrar = async (coleccion, id) => {
+  const respuesta = await solicitar(coleccion, "DELETE", { id });
 
-  const indice = datos.findIndex((elemento) => elemento.id === id);
-
-  if (indice === -1) return null;
-
-  const datoActualizado = {
-    ...datos[indice],
-    ...dato,
-    id,
-  };
-
-  datos[indice] = datoActualizado;
-
-  guardarColeccion(coleccion, datos);
-
-  return datoActualizado;
-};
-
-export const borrar = (coleccion, id) => {
-  const datos = leerColeccion(coleccion);
-
-  const datosActualizados = datos.filter((dato) => dato.id !== id);
-
-  if (datos.length === datosActualizados.length) {
-    return false;
+  if (
+    respuesta.status !== 204 &&
+    respuesta.headers.get("Content-Type")?.includes("application/json")
+  ) {
+    await respuesta.json();
   }
-
-  guardarColeccion(coleccion, datosActualizados);
-
-  return true;
-};
-
-export const inicializarColeccion = (coleccion, datosIniciales) => {
-  const datosGuardados = localStorage.getItem(coleccion);
-
-  if (datosGuardados !== null) {
-    return false;
-  }
-
-  guardarColeccion(coleccion, datosIniciales);
 
   return true;
 };

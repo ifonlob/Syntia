@@ -3,12 +3,12 @@
 import { obtenerTodos, borrar } from "./almacen.js";
 import { cargarMensajes } from "./ui.js";
 
-const actualizarListado = () => {
-  const mensajes = obtenerTodos("mensajes");
+const actualizarListado = async () => {
+  const mensajes = await obtenerTodos("mensajes");
   cargarMensajes(mensajes);
 };
 
-const gestionarAccionesMensaje = (evento) => {
+const gestionarAccionesMensaje = async (evento) => {
   const elementoPulsado = evento.target;
 
   const botonBorrar = elementoPulsado.closest('[data-accion="borrar-mensaje"]');
@@ -27,17 +27,20 @@ const gestionarAccionesMensaje = (evento) => {
 
   if (!confirmarBorrado) return;
 
-  borrar("mensajes", id);
-
-  actualizarListado();
+  try {
+    await borrar("mensajes", id);
+    await actualizarListado();
+  } catch (error) {
+    console.error("No se pudo borrar el mensaje o actualizar el listado:", error);
+  }
 };
 
-export const inicializarMensajes = () => {
+export const inicializarMensajes = async () => {
   const contenedor = document.querySelector(".contenido-seccion");
 
   if (!contenedor) return;
 
   contenedor.addEventListener("click", gestionarAccionesMensaje);
 
-  actualizarListado();
+  await actualizarListado();
 };
