@@ -9,11 +9,8 @@ const solicitar = async (coleccion, metodo, { id, dato } = {}) => {
   const opciones = { method: metodo };
 
   if (metodo === "POST" || metodo === "PATCH") {
-    const datos = { ...dato };
-    delete datos.id;
-
     opciones.headers = { "Content-Type": "application/json" };
-    opciones.body = JSON.stringify(datos);
+    opciones.body = JSON.stringify(dato);
   }
 
   const respuesta = await fetch(url, opciones);
@@ -43,7 +40,9 @@ export const crear = async (coleccion, dato) => {
 };
 
 export const actualizar = async (coleccion, id, dato) => {
-  const respuesta = await solicitar(coleccion, "PATCH", { id, dato });
+  const cambios = { ...dato };
+  delete cambios.id;
+  const respuesta = await solicitar(coleccion, "PATCH", { id, dato: cambios });
   return respuesta.json();
 };
 
