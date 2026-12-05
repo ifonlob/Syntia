@@ -10,7 +10,7 @@ import {
 
 import { crear } from "./almacen.js";
 
-export const inicializarFormularioContacto = () => {
+export const inicializarFormularioContacto = async () => {
   const formulario = document.querySelector("#formulario-contacto");
 
   if (!formulario) return;
@@ -30,6 +30,8 @@ export const inicializarFormularioContacto = () => {
 
   const contadorMensaje = formulario.querySelector("#contador-mensaje");
   const estadoContacto = formulario.querySelector("#estado-contacto");
+  const botonEnviar = formulario.querySelector("#boton-enviar-contacto");
+  const gruposFormulario = formulario.querySelectorAll("fieldset");
 
   const camposTocados = new Set();
 
@@ -182,8 +184,10 @@ export const inicializarFormularioContacto = () => {
     }
   });
 
-  formulario.addEventListener("submit", (evento) => {
+  formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
+
+    if (botonEnviar.disabled) return;
 
     if (estadoContacto) {
       estadoContacto.textContent = "";
@@ -209,8 +213,12 @@ export const inicializarFormularioContacto = () => {
       creadoEn: new Date().toISOString(),
     };
 
+    botonEnviar.disabled = true;
+    gruposFormulario.forEach((grupo) => (grupo.disabled = true));
+    estadoContacto.textContent = "Guardando el mensaje…";
+
     try {
-      crear("mensajes", nuevoMensaje);
+      await crear("mensajes", nuevoMensaje);
     } catch (error) {
       console.error("No se pudo guardar el mensaje:", error);
 
@@ -220,6 +228,9 @@ export const inicializarFormularioContacto = () => {
       }
 
       return;
+    } finally {
+      gruposFormulario.forEach((grupo) => (grupo.disabled = false));
+      botonEnviar.disabled = false;
     }
 
     guardarDatosRecordados(nuevoMensaje.nombre, nuevoMensaje.email);
@@ -236,8 +247,23 @@ export const inicializarFormularioContacto = () => {
     actualizarContador();
 
     if (estadoContacto) {
-      estadoContacto.textContent =
-        "Tu mensaje se ha guardado correctamente en este navegador.";
+      estadoContacto.textContent = "Tu mensaje se ha guardado correctamente.";
     }
   });
+
+  const textoAyuda = document.querySelector("#texto-ayuda");
+  textoAyuda.textContent = "Cargando la ayuda…";
+
+  try {
+    const respuesta = await fetch("./assets/ayuda.txt", { method: "GET" });
+
+    if (!respuesta.ok) {
+      throw new Error(`Error ${respuesta.status} al cargar la ayuda`);
+    }
+
+    textoAyuda.textContent = await respuesta.text();
+  } catch (error) {
+    console.error("No se pudo cargar la ayuda:", error);
+    textoAyuda.textContent = "No se pudo cargar la ayuda. Inténtalo más tarde.";
+  }
 };
