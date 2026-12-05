@@ -11,7 +11,7 @@ import {
 
 import { crear, obtenerPorId, actualizar } from "./almacen.js";
 
-export const inicializarFormularioRegistro = () => {
+export const inicializarFormularioRegistro = async () => {
   const formulario = document.querySelector("#formulario-registro");
 
   if (!formulario) return;
@@ -28,41 +28,41 @@ export const inicializarFormularioRegistro = () => {
 
   const campoUsuarioId = formulario.elements.namedItem("usuarioId");
   const estadoRegistro = formulario.querySelector("#estado-registro");
+  const botonEnviar = formulario.querySelector("#boton-enviar-registro");
+  const gruposFormulario = formulario.querySelectorAll("fieldset");
+
+  const bloquearFormulario = (bloqueado) => {
+    botonEnviar.disabled = bloqueado;
+    gruposFormulario.forEach((grupo) => (grupo.disabled = bloqueado));
+  };
 
   const camposTocados = new Set();
 
   const parametros = new URLSearchParams(window.location.search);
   const modoEdicion = parametros.get("modo") === "editar";
 
-  let usuarioEnEdicion = null;
-
   if (modoEdicion) {
     const usuarioActivoId = sessionStorage.getItem("usuarioActivoId");
-    const botonDeConfirmacion = document.querySelector(
-      "#boton-enviar-registro"
-    );
+    bloquearFormulario(true);
 
     if (!usuarioActivoId) {
-      if (estadoRegistro) {
-        estadoRegistro.textContent =
-          "No hay ningún usuario activo para editar.";
-      }
-
+      estadoRegistro.textContent = "No hay ningún usuario activo para editar.";
       return;
     }
 
-    usuarioEnEdicion = obtenerPorId("usuarios", usuarioActivoId);
-
-    if (!usuarioEnEdicion) {
-      if (estadoRegistro) {
-        estadoRegistro.textContent =
-          "No se ha encontrado el usuario que quieres editar.";
-      }
-
+    estadoRegistro.textContent = "Cargando los datos de tu perfil…";
+    let usuarioEnEdicion;
+    try {
+      usuarioEnEdicion = await obtenerPorId("usuarios", usuarioActivoId);
+    } catch (error) {
+      estadoRegistro.textContent =
+        error.status === 404
+          ? "No se ha encontrado el usuario que quieres editar."
+          : "No se han podido cargar los datos de tu perfil. Recarga la página para volver a intentarlo.";
       return;
     }
 
-    botonDeConfirmacion.textContent = "Actualizar Perfil";
+    botonEnviar.textContent = "Actualizar Perfil";
     campoUsuarioId.value = usuarioEnEdicion.id;
     campoNombreUsuario.value = usuarioEnEdicion.nombreUsuario;
     campoEmail.value = usuarioEnEdicion.email;
@@ -78,6 +78,9 @@ export const inicializarFormularioRegistro = () => {
     if (grupoContrasena) {
       grupoContrasena.hidden = true;
     }
+
+    estadoRegistro.textContent = "";
+    bloquearFormulario(false);
   }
 
   const campos = [
@@ -194,8 +197,10 @@ export const inicializarFormularioRegistro = () => {
     }
   });
 
-  formulario.addEventListener("submit", (evento) => {
+  formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
+
+    if (botonEnviar.disabled) return;
 
     if (estadoRegistro) {
       estadoRegistro.textContent = "";
@@ -210,81 +215,57 @@ export const inicializarFormularioRegistro = () => {
     }
 
     const ahora = new Date().toISOString();
-
-    if (modoEdicion) {
-      const usuarioId = campoUsuarioId.value;
-
-      const datosActualizados = {
-        nombreUsuario: campoNombreUsuario.value.trim(),
-        email: campoEmail.value.trim(),
-        fechaNacimiento: campoFechaNacimiento.value,
-        aceptaCondiciones: usuarioEnEdicion.aceptaCondiciones,
-        actualizadoEn: ahora,
-      };
-
-      try {
-        actualizar("usuarios", usuarioId, datosActualizados);
-      } catch (error) {
-        console.error("No se pudo actualizar el usuario:", error);
-
-        if (estadoRegistro) {
-          estadoRegistro.textContent =
-            "No se han podido guardar los cambios. Inténtalo de nuevo.";
-        }
-
-        return;
-      }
-
-      if (estadoRegistro) {
-        estadoRegistro.textContent =
-          "Tu perfil se ha actualizado correctamente. Redirigiendo...";
-      }
-
-      setTimeout(() => {
-        window.location.href = "./seccion.html?seccion=perfil";
-      }, 3000);
-
-      return;
-    }
-
-    const nuevoUsuario = {
-      id: generarIdUsuario(),
+    const datosPerfil = {
       nombreUsuario: campoNombreUsuario.value.trim(),
       email: campoEmail.value.trim(),
       fechaNacimiento: campoFechaNacimiento.value,
-      aceptaCondiciones: campoAceptaCondiciones.checked,
-      creadoEn: ahora,
       actualizadoEn: ahora,
     };
 
+    bloquearFormulario(true);
+    estadoRegistro.textContent = modoEdicion
+      ? "Guardando los cambios…"
+      : "Creando tu cuenta…";
+
+    let usuarioCreado;
     try {
-      crear("usuarios", nuevoUsuario);
-    } catch (error) {
-      console.error("No se pudo guardar el usuario:", error);
-
-      if (estadoRegistro) {
-        estadoRegistro.textContent =
-          "No se ha podido crear la cuenta. Inténtalo de nuevo.";
+      if (modoEdicion) {
+        await actualizar("usuarios", campoUsuarioId.value, datosPerfil);
+      } else {
+        usuarioCreado = await crear("usuarios", {
+          ...datosPerfil,
+          id: generarIdUsuario(),
+          aceptaCondiciones: campoAceptaCondiciones.checked,
+          creadoEn: ahora,
+        });
       }
-
+    } catch (error) {
+      console.error("No se pudo guardar el perfil:", error);
+      estadoRegistro.textContent = modoEdicion
+        ? "No se han podido guardar los cambios. Inténtalo de nuevo."
+        : "No se ha podido crear la cuenta. Inténtalo de nuevo.";
+      bloquearFormulario(false);
       return;
     }
 
-    try {
-      sessionStorage.setItem("usuarioActivoId", nuevoUsuario.id);
-    } catch (error) {
-      console.error("No se pudo identificar al usuario activo:", error);
-    }
-
-    limpiarFormulario();
-
-    if (estadoRegistro) {
+    if (modoEdicion) {
+      estadoRegistro.textContent =
+        "Tu perfil se ha actualizado correctamente. Redirigiendo...";
+    } else {
+      try {
+        sessionStorage.setItem("usuarioActivoId", usuarioCreado.id);
+      } catch (error) {
+        console.error("No se pudo identificar al usuario activo:", error);
+      }
+      limpiarFormulario();
       estadoRegistro.textContent =
         "Tu cuenta se ha creado correctamente. Redirigiendo...";
     }
 
     setTimeout(() => {
-      window.location.href = "./index.html";
+      window.location.href = modoEdicion
+        ? "./seccion.html?seccion=perfil"
+        : "./index.html";
     }, 3000);
   });
 };
