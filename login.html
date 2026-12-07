@@ -43,12 +43,15 @@
           </span>
         </a>
 
-        <p class="login__registro">
-          ¿Todavía no tienes cuenta?
-          <a class="enlace-texto" href="registro.html">
-            Crear una cuenta <span aria-hidden="true">↗</span>
-          </a>
-        </p>
+        <div class="cabecera__acciones">
+          <div class="sesion-cabecera" data-sesion-cabecera></div>
+          <p class="login__registro">
+            ¿Todavía no tienes cuenta?
+            <a class="enlace-texto" href="registro.html">
+              Crear una cuenta <span aria-hidden="true">↗</span>
+            </a>
+          </p>
+        </div>
       </header>
 
       <section class="login__contenido" aria-labelledby="titulo-login">
@@ -71,13 +74,31 @@
               <legend class="formulario-login__leyenda">Datos de acceso</legend>
 
               <section class="campo-login">
+                <label class="campo-login__etiqueta" for="nombre-login">Nombre de usuario</label>
+                <input
+                  class="campo-login__control"
+                  id="nombre-login"
+                  name="nombreUsuario"
+                  type="text"
+                  autocomplete="username"
+                  autocapitalize="none"
+                  spellcheck="false"
+                  maxlength="40"
+                  required
+                  aria-invalid="false"
+                  aria-describedby="error-nombre-login"
+                />
+                <p class="campo-login__error" id="error-nombre-login" aria-live="polite"></p>
+              </section>
+
+              <section class="campo-login">
                 <label class="campo-login__etiqueta" for="correo-login"> Correo electrónico </label>
                 <input
                   class="campo-login__control"
                   id="correo-login"
                   name="email"
                   type="email"
-                  autocomplete="username"
+                  autocomplete="email"
                   inputmode="email"
                   autocapitalize="none"
                   spellcheck="false"
@@ -86,25 +107,7 @@
                   aria-invalid="false"
                   aria-describedby="error-correo-login"
                 />
-                <p class="campo-login__error" id="error-correo-login"></p>
-              </section>
-
-              <section class="campo-login">
-                <label class="campo-login__etiqueta" for="password-login"> Contraseña </label>
-                <input
-                  class="campo-login__control"
-                  id="password-login"
-                  name="password"
-                  type="password"
-                  autocomplete="current-password"
-                  required
-                  aria-invalid="false"
-                  aria-describedby="error-password-login"
-                />
-                <p class="campo-login__ayuda" id="ayuda-password-login">
-                  Introduce la contraseña asociada a tu cuenta.
-                </p>
-                <p class="campo-login__error" id="error-password-login"></p>
+                <p class="campo-login__error" id="error-correo-login" aria-live="polite"></p>
               </section>
             </fieldset>
 
@@ -115,7 +118,6 @@
             >
               Iniciar sesión <span aria-hidden="true">↗</span>
             </button>
-            </p>
             <p class="formulario-login__estado" id="estado-login" role="status"></p>
           </form>
         </article>
