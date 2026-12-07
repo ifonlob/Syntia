@@ -8,8 +8,10 @@ import { inicializarFormularioLogin } from "./login.js";
 import { inicializarFormularioContacto } from "./contacto.js";
 import { inicializarMensajes } from "./mensajes.js";
 import { inicializarPerfil } from "./perfil.js";
+import { inicializarCabeceraSesion } from "./sesion.js";
 
 const paginaActual = document.body.dataset.page;
+inicializarCabeceraSesion();
 
 const cargarSeccion = async (seccionActual) => {
   const estadoSeccion = document.querySelector("#estado-seccion");
@@ -37,8 +39,8 @@ const cargarSeccion = async (seccionActual) => {
       }
 
       case "perfil":
-        await inicializarPerfil();
-        break;
+        await inicializarPerfil(estadoSeccion);
+        return;
 
       case "mensajes":
         await inicializarMensajes(estadoSeccion);
@@ -49,9 +51,7 @@ const cargarSeccion = async (seccionActual) => {
   } catch (error) {
     console.error(`No se pudo cargar la sección ${seccionActual}:`, error);
     estadoSeccion.textContent =
-      seccionActual === "perfil" && error.status === 404
-        ? "No se ha encontrado la información de tu perfil."
-        : "No se pudo cargar esta sección. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
+      "No se pudo cargar esta sección. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
   }
 };
 
