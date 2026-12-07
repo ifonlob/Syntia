@@ -125,14 +125,6 @@ export const validarCondiciones = (aceptaCondiciones) => {
   return null;
 };
 
-export const validarPasswordAcceso = (valor) => {
-  if (!valor) {
-    return "Introduce tu contraseña.";
-  }
-
-  return null;
-};
-
 export const validarTelefono = (valor, prefiereLlamada = false) => {
   const telefono = valor.trim();
 
