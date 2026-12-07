@@ -560,6 +560,28 @@
   .cabecera-superior__volver {
     font-size: 0.78rem;
   }
+  .cabecera__acciones,
+  .sesion-cabecera {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-2) var(--space-4);
+    min-inline-size: 0;
+  }
+  .sesion-cabecera {
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+  }
+  .sesion-cabecera:empty {
+    display: none;
+  }
+  .sesion-cabecera__cerrar {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
   .enlace-marca {
     color: var(--action-primary);
     font-weight: 750;
@@ -2402,6 +2424,10 @@
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  .formulario-registro__grupo[hidden] {
+    display: none;
   }
 
   .formulario-registro__leyenda {
