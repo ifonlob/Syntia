@@ -25,19 +25,19 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 
 ### Prioridad media - Gestión de información personal
 
-| Funcionalidad                   | Descripción                                                                          | Criterio de comprobación                                                              |
-| ------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- |
-| Formulario de nueva entrada     | Crear un formulario para registrar una nueva entrada diaria.                         | El formulario permite introducir los datos principales del día.                       |
-| Validación de entradas          | Comprobar que los campos obligatorios y los valores numéricos sean válidos.          | No se pueden guardar registros con datos incorrectos.                                 |
-| Registro de síntomas            | Permitir añadir uno o varios síntomas a una entrada diaria, indicando su intensidad. | Los síntomas quedan asociados a la entrada correspondiente.                           |
-| Edición de entradas             | Permitir modificar la información de una entrada ya registrada.                      | Los cambios se reflejan al consultar nuevamente el registro.                          |
-| Eliminación de entradas         | Incorporar una opción para eliminar una entrada diaria.                              | La entrada desaparece del historial y sus datos asociados se gestionan correctamente. |
-| Catálogo de síntomas            | Crear una sección para consultar y gestionar los síntomas disponibles.               | Se pueden visualizar los síntomas registrados y sus categorías.                       |
-| Catálogo de medicamentos        | Crear una sección para consultar los medicamentos registrados por el usuario.        | Se muestra el nombre, la pauta descriptiva y el estado de cada medicamento.           |
-| Registro de tomas de medicación | Permitir registrar las tomas realizadas u omitidas y la hora correspondiente.        | Las tomas quedan relacionadas con su medicamento y entrada diaria.                    |
-| Persistencia de datos           | Guardar la información mediante `localStorage` para conservarla entre sesiones.      | Los registros permanecen después de cerrar y volver a abrir la aplicación.            |
-| Historial y filtros             | Incorporar filtros por fecha y síntoma en el historial.                              | El listado muestra únicamente los registros que cumplen los filtros.                  |
-| Calendario de seguimiento       | Mostrar las entradas diarias en una vista de calendario.                             | Se pueden identificar los días que contienen registros.                               |
+| Funcionalidad                   | Descripción                                                                                          | Criterio de comprobación                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Formulario de nueva entrada     | Crear un formulario para registrar una nueva entrada diaria.                                         | El formulario permite introducir los datos principales del día.                       |
+| Validación de entradas          | Comprobar que los campos obligatorios y los valores numéricos sean válidos.                          | No se pueden guardar registros con datos incorrectos.                                 |
+| Registro de síntomas            | Permitir añadir uno o varios síntomas a una entrada diaria, indicando su intensidad.                 | Los síntomas quedan asociados a la entrada correspondiente.                           |
+| Edición de entradas             | Permitir modificar la información de una entrada ya registrada.                                      | Los cambios se reflejan al consultar nuevamente el registro.                          |
+| Eliminación de entradas         | Incorporar una opción para eliminar una entrada diaria.                                              | La entrada desaparece del historial y sus datos asociados se gestionan correctamente. |
+| Catálogo de síntomas            | Crear una sección para consultar y gestionar los síntomas disponibles.                               | Se pueden visualizar los síntomas registrados y sus categorías.                       |
+| Catálogo de medicamentos        | Crear una sección para consultar los medicamentos registrados por el usuario.                        | Se muestra el nombre, la pauta descriptiva y el estado de cada medicamento.           |
+| Registro de tomas de medicación | Permitir registrar las tomas realizadas u omitidas y la hora correspondiente.                        | Las tomas quedan relacionadas con su medicamento y entrada diaria.                    |
+| Persistencia de datos (hecho)   | Guardar los datos en `db.json` a través de `json-server`.                                            | Los registros permanecen después de cerrar y volver a abrir la aplicación.            |
+| Historial y filtros (parcial)   | Buscar por texto, filtrar por fechas y ordenar el historial. Queda el filtro específico por síntoma. | El listado muestra únicamente los registros que cumplen los criterios elegidos.       |
+| Calendario de seguimiento       | Mostrar las entradas diarias en una vista de calendario.                                             | Se pueden identificar los días que contienen registros.                               |
 
 ### Prioridad baja - Análisis y funcionalidades complementarias
 
@@ -68,6 +68,18 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 | Validar los campos al salir de ellos y volver a validarlos mientras se escribe cuando ya se han tocado. | Hecho  |
 | Mostrar los errores junto a los campos y utilizar `aria-invalid` y `aria-describedby`.                  | Hecho  |
 | Añadir el borrado individual de mensajes con confirmación y delegación de eventos.                      | Hecho  |
+
+### Hito 3 - Asincronía, búsqueda e inicio de sesión
+
+| Tarea                                                                                          | Estado |
+| ---------------------------------------------------------------------------------------------- | ------ |
+| Conectar las cinco operaciones CRUD a `json-server` con `fetch` y `async/await`.               | Hecho  |
+| Mostrar estados de carga, lista vacía y error, y conservar el formulario si falla el guardado. | Hecho  |
+| Cargar y mostrar un fichero de ayuda en texto plano desde Contacto.                            | Hecho  |
+| Combinar búsqueda en directo, filtro por fechas y ordenación en el servidor.                   | Hecho  |
+| Validar nombre y correo y comprobar el acceso simulado con una consulta a la API.              | Hecho  |
+| Guardar la sesión en `sessionStorage` y actualizar la cabecera al entrar o salir sin recargar. | Hecho  |
+| Mostrar las acciones de edición y borrado del perfil solo con una sesión activa.               | Hecho  |
 
 ## 3. Mapa de pantallas
 
@@ -276,11 +288,49 @@ Los mensajes indicados en esta tabla describen los errores que debe mostrar cada
 | Motivo                 | Es obligatorio seleccionar uno de los motivos disponibles.                                        | Selecciona un motivo de contacto.                   |
 | Mensaje                | Debe tener un mínimo de 20 y un máximo de 1000 caracteres.                                        | El mensaje debe tener entre 20 y 1000 caracteres.   |
 
-## 6. Puesta en marcha
+## 6. Hito 3
+
+### 6.1. Qué ha cambiado al cargar los datos
+
+Antes tenía los datos de ejemplo en JavaScript y guardaba los cambios en el navegador. Ahora los datos están en `db.json` y los leo o modifico a través de `json-server`. Así puedo cambiar los datos sin tocar el código, y el historial puede pedir solo los registros que coinciden con la búsqueda. El único problema es que para que la aplicación funcione hay que arrancar el servidor con `npm run api`.
+
+Por eso tuve que adaptar los formularios y los listados para que esperen la respuesta. Ahora muestro "Cargando…", distingo una lista vacía de un error y, si falla el envío de un mensaje, dejo lo escrito tal cual para poder reintentar.
+
+### 6.2. Por qué elegí `fetch` con `async/await`
+
+`XMLHttpRequest` también me habría servido, pero tendría que configurar la petición y manejar eventos para seguir el resultado. Con `fetch` y `.then()` podría hacer las mismas peticiones. Elegí `async/await` porque me resulta más fácil leer los pasos en orden y tratar los errores con `try/catch`. Por ejemplo, en `almacen.js` compruebo la respuesta antes de devolverla:
+
+```js
+const respuesta = await fetch(url, opciones);
+
+if (!respuesta.ok) {
+  const error = new Error(`Error ${respuesta.status} en ${metodo} ${url}`);
+  error.status = respuesta.status;
+  throw error;
+}
+
+return respuesta;
+```
+
+Esa comprobación me hace falta porque `fetch` no rechaza la promesa solo por recibir un `404` o un `500`.
+
+### 6.3. Qué protege mi inicio de sesión simulado
+
+Compruebo que el nombre de usuario y el correo coincidan con una cuenta y guardo su `id` y su nombre en `sessionStorage`. Esto me sirve para mostrar quién ha entrado y para que la interfaz solo permita consultar, editar o borrar el perfil de la cuenta activa. Al cerrar sesión, actualizo la cabecera y retiro el perfil de la pantalla.
+
+Eso no prueba que la persona sea dueña de la cuenta ni protege la API. Alguien puede cambiar el `sessionStorage` o llamar a `json-server` directamente. En una app real comprobaría las credenciales en el servidor, guardaría las contraseñas con un hash seguro y usaría una sesión segura. El servidor también tendría que comprobar en cada petición si esa cuenta tiene permiso para leer o cambiar ese registro.
+
+### 6.4. Una petición JSON y otra de texto
+
+Cuando envío el formulario de Contacto, hago un `POST` a `http://localhost:3000/mensajes`. En la URL va la colección `mensajes` en el cuerpo van los datos del formulario nombre, correo, motivo y mensaje, entre otros convertidos con `JSON.stringify()` y con la cabecera `Content-Type: application/json`. `json-server` me devuelve el mensaje creado en JSON y lo leo con `respuesta.json()`.
+
+En cambio, para mostrar la ayuda hago un `GET` a `./assets/ayuda.txt`. La URL apunta al fichero, no envío cuerpo y la respuesta es texto plano. La leo con `respuesta.text()` y la pongo en la página con `textContent`.
+
+## 7. Puesta en marcha
 
 Para arrancar el proyecto se necesita tener Node.js y npm instalados. En una terminal escribe:
 
-### 6.1. Instalar las dependencias
+### 7.1. Instalar las dependencias
 
 ```bash
 npm install
@@ -289,7 +339,7 @@ npm install
 Esto instala las herramientas de desarrollo, incluido `json-server` en su
 versión `0.17.4`.
 
-### 6.2. Arrancar la API falsa
+### 7.2. Arrancar la API falsa
 
 ```bash
 npm run api
@@ -312,7 +362,7 @@ Cada colección tiene su propia ruta:
 Para consultar un registro concreto, añade su identificador a la ruta. Por
 ejemplo: `http://localhost:3000/entradasDiarias/entrada-001`.
 
-### 6.3. Abrir la web
+### 7.3. Abrir la web
 
 En VS Code, abre `index.html` con la extensión Live Server. La configuración
 de `.vscode/settings.json` ignora `db.json` para que las escrituras de la API
