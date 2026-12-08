@@ -1,19 +1,44 @@
 "use strict";
 
-import { validarEmail, validarPasswordAcceso } from "./validacion.js";
+import { obtenerTodos } from "./almacen.js";
+import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
+import { validarEmail, validarNombreUsuario } from "./validacion.js";
 
 export const inicializarFormularioLogin = () => {
   const formulario = document.querySelector("#formulario-login");
 
   if (!formulario) return;
 
-  const campos = [
-    ...formulario.querySelectorAll(
-      'input:not([type="hidden"]), select, textarea'
-    ),
-  ];
-
+  const campoNombre = formulario.elements.namedItem("nombreUsuario");
+  const campoEmail = formulario.elements.namedItem("email");
+  const campos = [campoNombre, campoEmail];
   const camposTocados = new Set();
+  const grupoAcceso = formulario.querySelector("fieldset");
+  const botonEnviar = formulario.querySelector("#boton-enviar-login");
+  const estadoLogin = formulario.querySelector("#estado-login");
+
+  const bloquearFormulario = (bloqueado) => {
+    grupoAcceso.disabled = bloqueado;
+    botonEnviar.disabled = bloqueado;
+  };
+
+  const actualizarEstadoSesion = (sesion) => {
+    bloquearFormulario(Boolean(sesion));
+    estadoLogin.textContent = sesion
+      ? sesion.nombreUsuario
+        ? `Has iniciado sesión como ${sesion.nombreUsuario}.`
+        : "Ya has iniciado sesión."
+      : "Has cerrado sesión.";
+  };
+
+  const sesion = obtenerSesion();
+  if (sesion) actualizarEstadoSesion(sesion);
+
+  document.addEventListener(EVENTO_SESION, () => {
+    const sesionActual = obtenerSesion();
+    actualizarEstadoSesion(sesionActual);
+    if (!sesionActual) campoNombre.focus();
+  });
 
   const mostrarError = (campo, mensajeError) => {
     const identificador = campo.getAttribute("aria-describedby");
@@ -29,17 +54,10 @@ export const inicializarFormularioLogin = () => {
   };
 
   const validarCampo = (campo) => {
-    let mensajeError = null;
-
-    switch (campo.name) {
-      case "email":
-        mensajeError = validarEmail(campo.value);
-        break;
-
-      case "password":
-        mensajeError = validarPasswordAcceso(campo.value);
-        break;
-    }
+    const mensajeError =
+      campo === campoNombre
+        ? validarNombreUsuario(campo.value)
+        : validarEmail(campo.value);
 
     mostrarError(campo, mensajeError);
 
@@ -59,14 +77,18 @@ export const inicializarFormularioLogin = () => {
   formulario.addEventListener("input", (evento) => {
     const campo = evento.target;
 
+    estadoLogin.textContent = "";
+
     if (!camposTocados.has(campo)) return;
 
     validarCampo(campo);
   });
 
-  formulario.addEventListener("submit", (evento) => {
+  formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
+    if (botonEnviar.disabled) return;
 
+    estadoLogin.textContent = "";
     campos.forEach((campo) => camposTocados.add(campo));
 
     const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
@@ -76,6 +98,31 @@ export const inicializarFormularioLogin = () => {
       return;
     }
 
-    // TODO: lógica de inicio de sesión.
+    const parametros = new URLSearchParams({
+      nombreUsuario: campoNombre.value.trim(),
+      email: campoEmail.value.trim(),
+    });
+
+    bloquearFormulario(true);
+    estadoLogin.textContent = "Comprobando los datos de acceso…";
+
+    try {
+      const [usuario] = await obtenerTodos("usuarios", parametros);
+      if (!usuario) {
+        estadoLogin.textContent =
+          "El nombre de usuario y el correo no coinciden con ninguna cuenta.";
+        return;
+      }
+
+      iniciarSesion(usuario);
+      formulario.reset();
+      camposTocados.clear();
+    } catch (error) {
+      console.error("No se pudo iniciar sesión:", error);
+      estadoLogin.textContent =
+        "No se pudo iniciar sesión en este momento. Inténtalo de nuevo.";
+    } finally {
+      bloquearFormulario(Boolean(obtenerSesion()));
+    }
   });
 };
