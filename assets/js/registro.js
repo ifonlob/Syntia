@@ -10,6 +10,7 @@ import {
 } from "./validacion.js";
 
 import { crear, obtenerPorId, actualizar } from "./almacen.js";
+import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
 
 export const inicializarFormularioRegistro = async () => {
   const formulario = document.querySelector("#formulario-registro");
@@ -26,7 +27,6 @@ export const inicializarFormularioRegistro = async () => {
   const campoAceptaCondiciones =
     formulario.elements.namedItem("aceptaCondiciones");
 
-  const campoUsuarioId = formulario.elements.namedItem("usuarioId");
   const estadoRegistro = formulario.querySelector("#estado-registro");
   const botonEnviar = formulario.querySelector("#boton-enviar-registro");
   const gruposFormulario = formulario.querySelectorAll("fieldset");
@@ -40,21 +40,33 @@ export const inicializarFormularioRegistro = async () => {
 
   const parametros = new URLSearchParams(window.location.search);
   const modoEdicion = parametros.get("modo") === "editar";
+  const usuarioId = modoEdicion ? obtenerSesion()?.id : undefined;
+
+  const comprobarSesionEdicion = () => {
+    if (usuarioId && obtenerSesion()?.id === usuarioId) return true;
+
+    formulario.reset();
+    bloquearFormulario(true);
+    estadoRegistro.textContent = "Inicia sesión para editar tu perfil.";
+    return false;
+  };
 
   if (modoEdicion) {
-    const usuarioActivoId = sessionStorage.getItem("usuarioActivoId");
+    campoPassword.disabled = true;
+    campoConfirmacionPassword.disabled = true;
+    formulario.querySelector("#grupo-seguridad").hidden = true;
+
+    if (!comprobarSesionEdicion()) return;
+    document.addEventListener(EVENTO_SESION, comprobarSesionEdicion);
+
     bloquearFormulario(true);
-
-    if (!usuarioActivoId) {
-      estadoRegistro.textContent = "No hay ningún usuario activo para editar.";
-      return;
-    }
-
     estadoRegistro.textContent = "Cargando los datos de tu perfil…";
     let usuarioEnEdicion;
     try {
-      usuarioEnEdicion = await obtenerPorId("usuarios", usuarioActivoId);
+      usuarioEnEdicion = await obtenerPorId("usuarios", usuarioId);
     } catch (error) {
+      if (!comprobarSesionEdicion()) return;
+
       estadoRegistro.textContent =
         error.status === 404
           ? "No se ha encontrado el usuario que quieres editar."
@@ -62,22 +74,15 @@ export const inicializarFormularioRegistro = async () => {
       return;
     }
 
+    if (!comprobarSesionEdicion()) return;
+
     botonEnviar.textContent = "Actualizar Perfil";
-    campoUsuarioId.value = usuarioEnEdicion.id;
     campoNombreUsuario.value = usuarioEnEdicion.nombreUsuario;
     campoEmail.value = usuarioEnEdicion.email;
     campoFechaNacimiento.value = usuarioEnEdicion.fechaNacimiento;
     campoAceptaCondiciones.checked = usuarioEnEdicion.aceptaCondiciones;
 
-    campoPassword.disabled = true;
-    campoConfirmacionPassword.disabled = true;
     campoAceptaCondiciones.disabled = true;
-
-    const grupoContrasena = formulario.querySelector("#grupo-seguridad");
-
-    if (grupoContrasena) {
-      grupoContrasena.hidden = true;
-    }
 
     estadoRegistro.textContent = "";
     bloquearFormulario(false);
@@ -156,8 +161,6 @@ export const inicializarFormularioRegistro = async () => {
     campos.forEach((campo) => {
       mostrarError(campo, null);
     });
-
-    campoUsuarioId.value = "";
   };
 
   formulario.addEventListener("focusout", (evento) => {
@@ -201,6 +204,7 @@ export const inicializarFormularioRegistro = async () => {
     evento.preventDefault();
 
     if (botonEnviar.disabled) return;
+    if (modoEdicion && !comprobarSesionEdicion()) return;
 
     if (estadoRegistro) {
       estadoRegistro.textContent = "";
@@ -227,12 +231,12 @@ export const inicializarFormularioRegistro = async () => {
       ? "Guardando los cambios…"
       : "Creando tu cuenta…";
 
-    let usuarioCreado;
+    let usuarioGuardado;
     try {
       if (modoEdicion) {
-        await actualizar("usuarios", campoUsuarioId.value, datosPerfil);
+        usuarioGuardado = await actualizar("usuarios", usuarioId, datosPerfil);
       } else {
-        usuarioCreado = await crear("usuarios", {
+        usuarioGuardado = await crear("usuarios", {
           ...datosPerfil,
           id: generarIdUsuario(),
           aceptaCondiciones: campoAceptaCondiciones.checked,
@@ -240,6 +244,8 @@ export const inicializarFormularioRegistro = async () => {
         });
       }
     } catch (error) {
+      if (modoEdicion && !comprobarSesionEdicion()) return;
+
       console.error("No se pudo guardar el perfil:", error);
       estadoRegistro.textContent = modoEdicion
         ? "No se han podido guardar los cambios. Inténtalo de nuevo."
@@ -248,21 +254,25 @@ export const inicializarFormularioRegistro = async () => {
       return;
     }
 
-    if (modoEdicion) {
+    if (modoEdicion && !comprobarSesionEdicion()) return;
+    if (!modoEdicion) limpiarFormulario();
+
+    try {
+      iniciarSesion(usuarioGuardado);
+    } catch (error) {
+      console.error("No se pudo guardar la sesión:", error);
       estadoRegistro.textContent =
-        "Tu perfil se ha actualizado correctamente. Redirigiendo...";
-    } else {
-      try {
-        sessionStorage.setItem("usuarioActivoId", usuarioCreado.id);
-      } catch (error) {
-        console.error("No se pudo identificar al usuario activo:", error);
-      }
-      limpiarFormulario();
-      estadoRegistro.textContent =
-        "Tu cuenta se ha creado correctamente. Redirigiendo...";
+        "Los datos se han guardado, pero no se pudo actualizar la sesión.";
+      return;
     }
 
+    estadoRegistro.textContent = modoEdicion
+      ? "Tu perfil se ha actualizado correctamente. Redirigiendo..."
+      : "Tu cuenta se ha creado correctamente. Redirigiendo...";
+
     setTimeout(() => {
+      if (obtenerSesion()?.id !== String(usuarioGuardado.id)) return;
+
       window.location.href = modoEdicion
         ? "./seccion.html?seccion=perfil"
         : "./index.html";
