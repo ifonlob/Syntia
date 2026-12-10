@@ -47,7 +47,7 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 | Gráficas de evolución         | Representar visualmente la evolución de la intensidad de los síntomas y otros indicadores. | Las gráficas se actualizan según los registros disponibles.                                             |
 | Generación de informes        | Permitir preparar un informe con el historial y los datos registrados durante un periodo.  | El informe recoge correctamente la información del intervalo seleccionado.                              |
 | Impresión de informes         | Incorporar una vista preparada para imprimir los informes.                                 | El documento se presenta correctamente en la vista de impresión.                                        |
-| Configuración de preferencias | Permitir modificar preferencias visuales, como el tema claro u oscuro.                     | La interfaz aplica y conserva la preferencia seleccionada.                                              |
+| Configuración de preferencias | Permitir modificar preferencias visuales, como el tema claro u oscuro, desde Mi perfil.     | La interfaz aplica y conserva la preferencia seleccionada.                                              |
 
 ### Hito 2 - Formularios, validación y persistencia
 
@@ -193,15 +193,11 @@ También permitirá incorporar nuevos síntomas y modificar los existentes.
 - Información sobre la medicación registrada.
 - Vista preparada para imprimir el informe.
 
-### 3.9. Configuración
+### 3.10. Mi perfil
 
-**Objetivo:** gestionar las preferencias generales de la aplicación.
+**Objetivo:** consultar y gestionar los datos de la cuenta.
 
-**Información mostrada:**
-
-- Preferencia de tema visual (claro u oscuro).
-- Opciones generales de visualización.
-- Información sobre la aplicación.
+Los ajustes de visualización previstos, como el tema claro u oscuro, se incorporarán a esta pantalla.
 
 ## 4. Organización de la navegación
 
@@ -216,7 +212,6 @@ El menú principal permitirá acceder a las diferentes secciones de Syntia:
 | Medicación       | Catálogo de medicamentos      |
 | Evolución        | Estadísticas y patrones       |
 | Informes         | Generación de informes        |
-| Preferencias     | Preferencias de la aplicación |
 | Mi perfil        | Acceso a los datos de sesión  |
 
 ## 5. Hito 2
