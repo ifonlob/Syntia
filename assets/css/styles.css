@@ -1229,6 +1229,15 @@
     min-inline-size: 0;
   }
 
+  .seccion-introduccion__cabecera:has(> .seccion-introduccion__acciones) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .seccion-introduccion__acciones {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+
   /* Perfil y mensajes no incluyen icono: ocupan toda la cabecera. */
   .seccion-introduccion__cabecera:not(:has(> .seccion-introduccion__icono)) {
     grid-template-columns: minmax(0, 1fr);
@@ -1995,6 +2004,13 @@
     }
     .seccion-introduccion__cabecera {
       column-gap: var(--space-3);
+    }
+    .seccion-introduccion__cabecera:has(> .seccion-introduccion__acciones) {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .seccion-introduccion__acciones {
+      grid-column: 1 / -1;
+      grid-row: 3;
     }
     .historial__listado {
       grid-template-columns: minmax(0, 1fr);
