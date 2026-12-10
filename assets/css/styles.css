@@ -3460,6 +3460,16 @@
     cursor: pointer;
   }
 
+  .formulario-contacto__enviar:disabled,
+  .formulario-login__enviar:disabled,
+  .formulario-registro__enviar:disabled {
+    background: var(--surface-control);
+    color: var(--text-primary);
+    box-shadow: none;
+    transform: none;
+    cursor: not-allowed;
+  }
+
   .formulario-contacto__privacidad {
     margin-block-start: calc(-1 * var(--space-3));
     color: var(--text-muted);
