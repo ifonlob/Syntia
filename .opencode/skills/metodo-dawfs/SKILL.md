@@ -62,7 +62,7 @@ Explica la causa con la evidencia que la distingue de otras posibles. Propón el
 
 ## 6. Enseña el cambio y comprueba que se entiende
 
-Usa **[COMPROBACIÓN]**. Muestra el cambio en los ficheros afectados y explica el motivo. Para una funcionalidad dibuja en una línea el recorrido real del dato, por ejemplo `NotesForm → POST /api/notes → Note → NotesList`. Ejecuta `npm test` y `npm run lint` en los proyectos afectados. Prueba el caso de error. Indica directorio, comando o pasos, resultado observado y qué queda pendiente con su causa. Si un comando falla o falta, dilo.
+Usa **[COMPROBACIÓN]**. Muestra el cambio en los ficheros afectados y explica el motivo. Para una funcionalidad dibuja en una línea el recorrido real del dato, por ejemplo `NotesForm → POST /api/notes → Note → NotesList`. Ejecuta `npm run lint` y, si el proyecto tiene pruebas configuradas, `npm test`. Si no hay suite, indícalo. Prueba el caso de error. Indica directorio, comando o pasos, resultado observado y qué queda pendiente con su causa. Si un comando aplicable falla o falta, dilo.
 
 Cuando el incremento cumpla las condiciones de `AGENTS.md`, revisa lo preparado y crea el commit local siguiendo `cuidalia-github-workflow`. En **[COMPROBACIÓN]**, comunica el hash, el mensaje y las evidencias reales de verificación para enlazarlos con Langfuse. Si una integración quedó bloqueada, informa de la limitación sin dar por verificada la subtarea completa.
 
