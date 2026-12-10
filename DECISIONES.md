@@ -13,3 +13,10 @@
 - Alternativas consideradas: Mantener Preferencias como pantalla independiente.
 - Consecuencias y limitaciones: Mi perfil será la ubicación de los futuros ajustes; este cambio no los implementa.
 - Ayuda de la IA: Identificó los accesos existentes y comprobó que no había una vista funcional que migrar.
+## 2026-12-10 · #11 · Paginar el historial en la API
+
+- Elección: Paginar siempre en `json-server`, incluso con filtros activos.
+- Motivo expresado por la estudiante: Evitar transferencias innecesarias aunque cada cambio de página requiera otra petición.
+- Alternativas consideradas: Descargar todas las coincidencias al filtrar y paginarlas en el navegador.
+- Consecuencias y limitaciones: Un filtro amplio no obliga a transferir todas las coincidencias; cambiar de página requiere consultar la API.
+- Ayuda de la IA: Comparó ambos flujos y explicó cómo calcular las páginas a partir del total filtrado.

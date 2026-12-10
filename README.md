@@ -37,7 +37,6 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 | Registro de tomas de medicación | Permitir registrar las tomas realizadas u omitidas y la hora correspondiente.                        | Las tomas quedan relacionadas con su medicamento y entrada diaria.                    |
 | Persistencia de datos (hecho)   | Guardar los datos en `db.json` a través de `json-server`.                                            | Los registros permanecen después de cerrar y volver a abrir la aplicación.            |
 | Historial y filtros (parcial)   | Buscar por texto, filtrar por fechas y ordenar el historial. Queda el filtro específico por síntoma. | El listado muestra únicamente los registros que cumplen los criterios elegidos.       |
-| Calendario de seguimiento       | Mostrar las entradas diarias en una vista de calendario.                                             | Se pueden identificar los días que contienen registros.                               |
 
 ### Prioridad baja - Análisis y funcionalidades complementarias
 
@@ -169,18 +168,7 @@ También permitirá incorporar nuevos síntomas y modificar los existentes.
 - Estado (activo, pausado o archivado).
 - Historial de tomas registradas.
 
-### 3.7. Calendario
-
-**Objetivo:** visualizar cronológicamente la actividad registrada.
-
-**Información mostrada:**
-
-- Vista mensual del calendario.
-- Días con entradas registradas.
-- Indicadores de actividad diaria.
-- Acceso a la ficha de cada día.
-
-### 3.8. Evolución y estadísticas
+### 3.7. Evolución y estadísticas
 
 **Objetivo:** facilitar la observación de la evolución personal a lo largo del tiempo.
 
@@ -192,7 +180,7 @@ También permitirá incorporar nuevos síntomas y modificar los existentes.
 - Síntomas más frecuentes.
 - Posibles patrones temporales entre los datos registrados.
 
-### 3.9. Informes
+### 3.8. Informes
 
 **Objetivo:** reunir y presentar la información registrada durante un periodo determinado.
 
@@ -222,7 +210,6 @@ El menú principal permitirá acceder a las diferentes secciones de Syntia:
 | Historial        | Historial de registros        |
 | Síntomas         | Catálogo de síntomas          |
 | Medicación       | Catálogo de medicamentos      |
-| Calendario       | Calendario de seguimiento     |
 | Evolución        | Estadísticas y patrones       |
 | Informes         | Generación de informes        |
 | Mi perfil        | Acceso a los datos de sesión  |
