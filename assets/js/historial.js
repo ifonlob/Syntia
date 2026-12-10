@@ -108,8 +108,8 @@ export const inicializarHistorial = async (estadoSeccion) => {
       _order: campoOrden.value,
     });
     if (texto) parametros.set("q", texto);
-    if (desde) parametros.set("fecha_desde", desde);
-    if (hasta) parametros.set("fecha_hasta", hasta);
+    if (desde) parametros.set("fecha_gte", desde);
+    if (hasta) parametros.set("fecha_lte", hasta);
 
     estadoSeccion.textContent = "Cargando…";
 
