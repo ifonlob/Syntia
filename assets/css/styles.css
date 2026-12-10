@@ -1637,6 +1637,11 @@
      MODAL DE DETALLES DEL HISTORIAL
   ========================================== */
 
+  html:has(.dialogo-detalles:modal) {
+    overflow: hidden;
+    scrollbar-gutter: stable;
+  }
+
   .dialogo-detalles {
     inline-size: min(52rem, calc(100% - 2rem));
     max-block-size: min(88dvh, 56rem);
