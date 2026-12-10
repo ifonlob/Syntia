@@ -1,6 +1,6 @@
 "use strict";
 
-import { obtenerTodos } from "./almacen.js";
+import { obtenerPagina, obtenerTodos } from "./almacen.js";
 import { cargarHistorial } from "./ui.js";
 
 export const inicializarHistorial = async (estadoSeccion) => {
@@ -81,7 +81,26 @@ export const inicializarHistorial = async (estadoSeccion) => {
 
   const resultados = document.createElement("div");
   resultados.id = "resultados-historial";
-  contenedor.replaceChildren(cabecera, formulario, resultados);
+
+  const paginacion = document.createElement("nav");
+  paginacion.classList.add("historial__paginacion");
+  paginacion.setAttribute("aria-label", "Paginación del historial");
+  paginacion.hidden = true;
+
+  const crearBotonPagina = (texto) => {
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.classList.add("boton", "boton--principal");
+    boton.textContent = texto;
+    return boton;
+  };
+
+  const botonAnterior = crearBotonPagina("Anterior");
+  const botonSiguiente = crearBotonPagina("Siguiente");
+  const indicadorPagina = document.createElement("span");
+  indicadorPagina.setAttribute("aria-live", "polite");
+  paginacion.append(botonAnterior, indicadorPagina, botonSiguiente);
+  contenedor.replaceChildren(cabecera, formulario, resultados, paginacion);
 
   const dialogo = document.querySelector("#dialogo-detalles");
   const botonCerrar = document.querySelector("#cerrar-dialogo-detalles");
@@ -90,22 +109,42 @@ export const inicializarHistorial = async (estadoSeccion) => {
   let datosDetalle;
   let ultimaPeticion = 0;
   let temporizadorBusqueda;
+  const entradasPorPagina = 10;
+  let paginaActual = 1;
+  let totalPaginas = 0;
 
-  const actualizarListado = async (peticion) => {
+  const actualizarControles = () => {
+    paginacion.hidden = totalPaginas === 0;
+    indicadorPagina.textContent = paginacion.hidden
+      ? ""
+      : `Página ${paginaActual} de ${totalPaginas}`;
+    botonAnterior.disabled = paginaActual <= 1;
+    botonSiguiente.disabled = paginaActual >= totalPaginas;
+  };
+
+  const actualizarListado = async (
+    peticion,
+    paginaSolicitada,
+    cambioPagina
+  ) => {
     const texto = campoTexto.value.trim();
     const desde = campoDesde.value;
     const hasta = campoHasta.value;
 
     if (desde && hasta && desde > hasta) {
       resultados.replaceChildren();
+      totalPaginas = 0;
+      actualizarControles();
       estadoSeccion.textContent =
         "La fecha 'Desde' debe ser anterior o igual a la fecha 'Hasta'.";
       return;
     }
 
     const parametros = new URLSearchParams({
-      _sort: "fecha",
-      _order: campoOrden.value,
+      _sort: "fecha,id",
+      _order: `${campoOrden.value},asc`,
+      _page: String(paginaSolicitada),
+      _limit: String(entradasPorPagina),
     });
     if (texto) parametros.set("q", texto);
     if (desde) parametros.set("fecha_gte", desde);
@@ -124,39 +163,67 @@ export const inicializarHistorial = async (estadoSeccion) => {
         throw error;
       });
 
-      const [entradas, detalle] = await Promise.all([
-        obtenerTodos("entradasDiarias", parametros),
+      const [{ entradas, total }, detalle] = await Promise.all([
+        obtenerPagina("entradasDiarias", parametros),
         datosDetalle,
       ]);
 
       if (peticion !== ultimaPeticion) return;
 
+      const paginasDisponibles = Math.ceil(total / entradasPorPagina);
+      if (paginasDisponibles > 0 && paginaSolicitada > paginasDisponibles) {
+        return actualizarListado(peticion, 1, cambioPagina);
+      }
+
+      paginaActual = total === 0 ? 1 : paginaSolicitada;
+      totalPaginas = paginasDisponibles;
       cargarHistorial(entradas, detalle, Boolean(texto || desde || hasta));
+      actualizarControles();
       estadoSeccion.textContent =
-        entradas.length === 1 ? "1 registro" : `${entradas.length} registros`;
+        total === 1 ? "1 registro" : `${total} registros`;
     } catch (error) {
       if (peticion !== ultimaPeticion) return;
 
       console.error("No se pudo cargar el historial:", error);
-      resultados.replaceChildren();
-      estadoSeccion.textContent =
-        "No se pudo cargar el historial. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
+      if (cambioPagina) {
+        estadoSeccion.textContent =
+          "No se pudo cambiar de página. Se conserva la última página cargada. Vuelve a intentarlo.";
+      } else {
+        resultados.replaceChildren();
+        totalPaginas = 0;
+        estadoSeccion.textContent =
+          "No se pudo cargar el historial. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
+      }
+      actualizarControles();
     }
   };
 
-  const programarActualizacion = (retardo) => {
+  const programarActualizacion = (
+    retardo,
+    paginaSolicitada = 1,
+    cambioPagina = false
+  ) => {
     clearTimeout(temporizadorBusqueda);
     const peticion = ++ultimaPeticion;
+    botonAnterior.disabled = true;
+    botonSiguiente.disabled = true;
 
     if (retardo === 0) {
-      return actualizarListado(peticion);
+      return actualizarListado(peticion, paginaSolicitada, cambioPagina);
     }
 
     temporizadorBusqueda = setTimeout(
-      () => actualizarListado(peticion),
+      () => actualizarListado(peticion, paginaSolicitada, cambioPagina),
       retardo
     );
   };
+
+  botonAnterior.addEventListener("click", () =>
+    programarActualizacion(0, paginaActual - 1, true)
+  );
+  botonSiguiente.addEventListener("click", () =>
+    programarActualizacion(0, paginaActual + 1, true)
+  );
 
   campoTexto.addEventListener("input", () => programarActualizacion(300));
   formulario.addEventListener("change", (evento) => {
