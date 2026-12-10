@@ -31,6 +31,18 @@ export const obtenerTodos = async (coleccion, parametros) => {
   return respuesta.json();
 };
 
+export const obtenerPagina = async (coleccion, parametros) => {
+  const respuesta = await solicitar(coleccion, "GET", { parametros });
+  const cabeceraTotal = respuesta.headers.get("X-Total-Count");
+  const total = Number(cabeceraTotal);
+
+  if (!cabeceraTotal || !Number.isSafeInteger(total) || total < 0) {
+    throw new Error("La API no devolvió un total de registros válido.");
+  }
+
+  return { entradas: await respuesta.json(), total };
+};
+
 export const obtenerPorId = async (coleccion, id) => {
   const respuesta = await solicitar(coleccion, "GET", { id });
   return respuesta.json();

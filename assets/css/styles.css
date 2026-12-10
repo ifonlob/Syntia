@@ -1250,6 +1250,19 @@
     grid-column: 1;
   }
 
+  .historial__paginacion:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-3);
+    margin-block-start: var(--space-4);
+  }
+
+  .historial__paginacion button:disabled {
+    opacity: 0.6;
+  }
+
   .historial__listado {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
