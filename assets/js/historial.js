@@ -24,7 +24,16 @@ export const inicializarHistorial = async (estadoSeccion) => {
   subtitulo.classList.add("seccion-introduccion__subtitulo");
   subtitulo.textContent = "Consulta tus registros de salud y bienestar";
 
-  cabecera.append(icono, titulo, subtitulo);
+  const acciones = document.createElement("div");
+  acciones.classList.add("seccion-introduccion__acciones");
+
+  const enlaceNuevoRegistro = document.createElement("a");
+  enlaceNuevoRegistro.classList.add("boton", "boton--principal");
+  enlaceNuevoRegistro.href = "seccion.html?seccion=nuevo-registro";
+  enlaceNuevoRegistro.textContent = "Nuevo registro";
+  acciones.append(enlaceNuevoRegistro);
+
+  cabecera.append(icono, titulo, subtitulo, acciones);
 
   const formulario = document.createElement("form");
   formulario.id = "filtros-historial";
