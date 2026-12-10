@@ -30,9 +30,11 @@ export const inicializarFormularioRegistro = async () => {
   const estadoRegistro = formulario.querySelector("#estado-registro");
   const botonEnviar = formulario.querySelector("#boton-enviar-registro");
   const gruposFormulario = formulario.querySelectorAll("fieldset");
+  let formularioBloqueado = false;
 
   const bloquearFormulario = (bloqueado) => {
-    botonEnviar.disabled = bloqueado;
+    formularioBloqueado = bloqueado;
+    if (bloqueado) botonEnviar.disabled = true;
     gruposFormulario.forEach((grupo) => (grupo.disabled = bloqueado));
   };
 
@@ -108,42 +110,45 @@ export const inicializarFormularioRegistro = async () => {
     campo.setAttribute("aria-invalid", String(Boolean(mensajeError)));
   };
 
-  const validarCampo = (campo) => {
-    let mensajeError = null;
-
+  const obtenerErrorCampo = (campo) => {
     switch (campo.name) {
       case "nombreUsuario":
-        mensajeError = validarNombreUsuario(campo.value);
-        break;
+        return validarNombreUsuario(campo.value);
 
       case "email":
-        mensajeError = validarEmail(campo.value);
-        break;
+        return validarEmail(campo.value);
 
       case "password":
-        mensajeError = validarPassword(campo.value, campo.minLength);
-        break;
+        return validarPassword(campo.value, campo.minLength);
 
       case "confirmacionPassword":
-        mensajeError = validarConfirmacionPassword(
-          campoPassword.value,
-          campo.value
-        );
-        break;
+        return validarConfirmacionPassword(campoPassword.value, campo.value);
 
       case "fechaNacimiento":
-        mensajeError = validarFechaNacimiento(campo.value);
-        break;
+        return validarFechaNacimiento(campo.value);
 
       case "aceptaCondiciones":
-        mensajeError = validarCondiciones(campo.checked);
-        break;
+        return validarCondiciones(campo.checked);
+      default:
+        return null;
     }
+  };
 
+  const validarCampo = (campo) => {
+    const mensajeError = obtenerErrorCampo(campo);
     mostrarError(campo, mensajeError);
 
     return !mensajeError;
   };
+
+  const actualizarBotonEnvio = () => {
+    botonEnviar.disabled =
+      formularioBloqueado || campos.some(obtenerErrorCampo);
+  };
+
+  actualizarBotonEnvio();
+  formulario.addEventListener("focusin", actualizarBotonEnvio);
+  window.addEventListener("pageshow", actualizarBotonEnvio);
 
   const generarIdUsuario = () => {
     if (globalThis.crypto?.randomUUID) {
@@ -171,6 +176,7 @@ export const inicializarFormularioRegistro = async () => {
     camposTocados.add(campo);
 
     validarCampo(campo);
+    actualizarBotonEnvio();
   });
 
   formulario.addEventListener("input", (evento) => {
@@ -180,9 +186,7 @@ export const inicializarFormularioRegistro = async () => {
       estadoRegistro.textContent = "";
     }
 
-    if (!camposTocados.has(campo)) return;
-
-    validarCampo(campo);
+    if (camposTocados.has(campo)) validarCampo(campo);
 
     if (
       campo === campoPassword &&
@@ -190,6 +194,7 @@ export const inicializarFormularioRegistro = async () => {
     ) {
       validarCampo(campoConfirmacionPassword);
     }
+    actualizarBotonEnvio();
   });
 
   formulario.addEventListener("change", (evento) => {
@@ -198,12 +203,13 @@ export const inicializarFormularioRegistro = async () => {
     if (campos.includes(campo) && camposTocados.has(campo)) {
       validarCampo(campo);
     }
+    actualizarBotonEnvio();
   });
 
   formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
 
-    if (botonEnviar.disabled) return;
+    if (formularioBloqueado) return;
     if (modoEdicion && !comprobarSesionEdicion()) return;
 
     if (estadoRegistro) {
@@ -214,6 +220,7 @@ export const inicializarFormularioRegistro = async () => {
     const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
 
     if (camposInvalidos.length > 0) {
+      actualizarBotonEnvio();
       camposInvalidos[0].focus();
       return;
     }
@@ -251,6 +258,7 @@ export const inicializarFormularioRegistro = async () => {
         ? "No se han podido guardar los cambios. Inténtalo de nuevo."
         : "No se ha podido crear la cuenta. Inténtalo de nuevo.";
       bloquearFormulario(false);
+      actualizarBotonEnvio();
       return;
     }
 
