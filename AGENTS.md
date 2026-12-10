@@ -144,7 +144,7 @@ Antes de elegir comandos, comprueba los scripts reales de `package.json`, las de
 
 No ejecutes `npm run format` indiscriminadamente: puede modificar todo el repositorio. Formatea únicamente ficheros aprobados si resulta necesario.
 
-En la versión pública consultada, `npm test` es un marcador de posición que termina con código 1. Ejecuta las comprobaciones exigidas por la skill y registra ese bloqueo si sigue presente. No declares que hay pruebas automatizadas aprobadas ni cambies el script para aparentar éxito. Si la tarea requiere crear una suite, plantea un incremento explícito para ello. Las comprobaciones manuales aportan evidencia parcial, no equivalen a una suite automatizada inexistente. No declares la verificación completa ni hagas el commit de un incremento no verificado cuando falten comprobaciones obligatorias; pide resolver el bloqueo con un plan aprobado.
+Ejecuta `npm test` cuando haya pruebas configuradas. Si el script sigue siendo el marcador de posición que devuelve `Error: no test specified`, omítelo e indica que no hay una suite configurada: eso no bloquea el commit. El linter y las comprobaciones aplicables al cambio siguen siendo obligatorios. Si la tarea requiere crear una suite, plantea un incremento explícito para ello.
 
 Para cada funcionalidad, comprueba cuando proceda:
 

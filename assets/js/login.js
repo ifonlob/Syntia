@@ -16,14 +16,25 @@ export const inicializarFormularioLogin = () => {
   const grupoAcceso = formulario.querySelector("fieldset");
   const botonEnviar = formulario.querySelector("#boton-enviar-login");
   const estadoLogin = formulario.querySelector("#estado-login");
+  let comprobandoAcceso = false;
 
-  const bloquearFormulario = (bloqueado) => {
-    grupoAcceso.disabled = bloqueado;
-    botonEnviar.disabled = bloqueado;
+  const obtenerErrorCampo = (campo) =>
+    campo === campoNombre
+      ? validarNombreUsuario(campo.value)
+      : validarEmail(campo.value);
+
+  const actualizarBotonEnvio = () => {
+    botonEnviar.disabled =
+      grupoAcceso.disabled || campos.some(obtenerErrorCampo);
+  };
+
+  const actualizarBloqueo = (sesion) => {
+    grupoAcceso.disabled = comprobandoAcceso || Boolean(sesion);
+    actualizarBotonEnvio();
   };
 
   const actualizarEstadoSesion = (sesion) => {
-    bloquearFormulario(Boolean(sesion));
+    actualizarBloqueo(sesion);
     estadoLogin.textContent = sesion
       ? sesion.nombreUsuario
         ? `Has iniciado sesión como ${sesion.nombreUsuario}.`
@@ -33,6 +44,7 @@ export const inicializarFormularioLogin = () => {
 
   const sesion = obtenerSesion();
   if (sesion) actualizarEstadoSesion(sesion);
+  else actualizarBloqueo(sesion);
 
   document.addEventListener(EVENTO_SESION, () => {
     const sesionActual = obtenerSesion();
@@ -54,10 +66,7 @@ export const inicializarFormularioLogin = () => {
   };
 
   const validarCampo = (campo) => {
-    const mensajeError =
-      campo === campoNombre
-        ? validarNombreUsuario(campo.value)
-        : validarEmail(campo.value);
+    const mensajeError = obtenerErrorCampo(campo);
 
     mostrarError(campo, mensajeError);
 
@@ -72,21 +81,25 @@ export const inicializarFormularioLogin = () => {
     camposTocados.add(campo);
 
     validarCampo(campo);
+    actualizarBotonEnvio();
   });
 
-  formulario.addEventListener("input", (evento) => {
+  const actualizarAlEditar = (evento) => {
     const campo = evento.target;
 
     estadoLogin.textContent = "";
 
-    if (!camposTocados.has(campo)) return;
-
-    validarCampo(campo);
-  });
+    if (camposTocados.has(campo)) validarCampo(campo);
+    actualizarBotonEnvio();
+  };
+  formulario.addEventListener("input", actualizarAlEditar);
+  formulario.addEventListener("change", actualizarAlEditar);
+  formulario.addEventListener("focusin", actualizarBotonEnvio);
+  window.addEventListener("pageshow", actualizarBotonEnvio);
 
   formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    if (botonEnviar.disabled) return;
+    if (grupoAcceso.disabled) return;
 
     estadoLogin.textContent = "";
     campos.forEach((campo) => camposTocados.add(campo));
@@ -94,6 +107,7 @@ export const inicializarFormularioLogin = () => {
     const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
 
     if (camposInvalidos.length > 0) {
+      actualizarBotonEnvio();
       camposInvalidos[0].focus();
       return;
     }
@@ -103,7 +117,8 @@ export const inicializarFormularioLogin = () => {
       email: campoEmail.value.trim(),
     });
 
-    bloquearFormulario(true);
+    comprobandoAcceso = true;
+    actualizarBloqueo(null);
     estadoLogin.textContent = "Comprobando los datos de acceso…";
 
     try {
@@ -122,7 +137,8 @@ export const inicializarFormularioLogin = () => {
       estadoLogin.textContent =
         "No se pudo iniciar sesión en este momento. Inténtalo de nuevo.";
     } finally {
-      bloquearFormulario(Boolean(obtenerSesion()));
+      comprobandoAcceso = false;
+      actualizarBloqueo(obtenerSesion());
     }
   });
 };
