@@ -34,6 +34,7 @@ export const inicializarFormularioContacto = async () => {
   const gruposFormulario = formulario.querySelectorAll("fieldset");
 
   const camposTocados = new Set();
+  let enviando = false;
 
   const nombreCookie = "syntia_contacto";
 
@@ -99,41 +100,36 @@ export const inicializarFormularioContacto = async () => {
 
     campo.setAttribute("aria-invalid", String(Boolean(mensajeError)));
   };
-  const validarCampo = (campo) => {
-    let mensajeError = null;
-
+  const obtenerErrorCampo = (campo) => {
     switch (campo.name) {
       case "nombre":
-        mensajeError = validarNombreContacto(campo.value);
-        break;
+        return validarNombreContacto(campo.value);
 
       case "email":
-        mensajeError = validarEmail(campo.value);
-        break;
+        return validarEmail(campo.value);
 
       case "telefono":
-        mensajeError = validarTelefono(
-          campo.value,
-          casillaPrefiereLlamada.checked
-        );
-        break;
+        return validarTelefono(campo.value, casillaPrefiereLlamada.checked);
 
       case "motivo":
-        mensajeError = validarMotivo(campo.value);
-        break;
+        return validarMotivo(campo.value);
 
       case "mensaje":
-        mensajeError = validarMensaje(
-          campo.value,
-          campo.minLength,
-          campo.maxLength
-        );
-        break;
+        return validarMensaje(campo.value, campo.minLength, campo.maxLength);
+      default:
+        return null;
     }
+  };
 
+  const validarCampo = (campo) => {
+    const mensajeError = obtenerErrorCampo(campo);
     mostrarError(campo, mensajeError);
 
     return !mensajeError;
+  };
+
+  const actualizarBotonEnvio = () => {
+    botonEnviar.disabled = enviando || campos.some(obtenerErrorCampo);
   };
 
   const actualizarContador = () => {
@@ -142,6 +138,9 @@ export const inicializarFormularioContacto = async () => {
   cargarDatosRecordados();
 
   actualizarContador();
+  actualizarBotonEnvio();
+  window.addEventListener("pageshow", actualizarBotonEnvio);
+  formulario.addEventListener("focusin", actualizarBotonEnvio);
 
   formulario.addEventListener("focusout", (evento) => {
     const campo = evento.target;
@@ -151,6 +150,7 @@ export const inicializarFormularioContacto = async () => {
     camposTocados.add(campo);
 
     validarCampo(campo);
+    actualizarBotonEnvio();
   });
 
   formulario.addEventListener("input", (evento) => {
@@ -164,9 +164,8 @@ export const inicializarFormularioContacto = async () => {
       estadoContacto.textContent = "";
     }
 
-    if (!camposTocados.has(campo)) return;
-
-    validarCampo(campo);
+    if (camposTocados.has(campo)) validarCampo(campo);
+    actualizarBotonEnvio();
   });
 
   formulario.addEventListener("change", (evento) => {
@@ -176,18 +175,16 @@ export const inicializarFormularioContacto = async () => {
       camposTocados.add(campoTelefono);
 
       validarCampo(campoTelefono);
-      return;
-    }
-
-    if (campos.includes(campo) && camposTocados.has(campo)) {
+    } else if (camposTocados.has(campo)) {
       validarCampo(campo);
     }
+    actualizarBotonEnvio();
   });
 
   formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
 
-    if (botonEnviar.disabled) return;
+    if (enviando) return;
 
     if (estadoContacto) {
       estadoContacto.textContent = "";
@@ -198,6 +195,7 @@ export const inicializarFormularioContacto = async () => {
     const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
 
     if (camposInvalidos.length > 0) {
+      actualizarBotonEnvio();
       camposInvalidos[0].focus();
       return;
     }
@@ -213,7 +211,8 @@ export const inicializarFormularioContacto = async () => {
       creadoEn: new Date().toISOString(),
     };
 
-    botonEnviar.disabled = true;
+    enviando = true;
+    actualizarBotonEnvio();
     gruposFormulario.forEach((grupo) => (grupo.disabled = true));
     estadoContacto.textContent = "Guardando el mensaje…";
 
@@ -230,7 +229,8 @@ export const inicializarFormularioContacto = async () => {
       return;
     } finally {
       gruposFormulario.forEach((grupo) => (grupo.disabled = false));
-      botonEnviar.disabled = false;
+      enviando = false;
+      actualizarBotonEnvio();
     }
 
     guardarDatosRecordados(nuevoMensaje.nombre, nuevoMensaje.email);
@@ -245,6 +245,7 @@ export const inicializarFormularioContacto = async () => {
     campoEmail.value = nuevoMensaje.email;
 
     actualizarContador();
+    actualizarBotonEnvio();
 
     if (estadoContacto) {
       estadoContacto.textContent = "Tu mensaje se ha guardado correctamente.";
