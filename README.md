@@ -37,7 +37,6 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 | Registro de tomas de medicación | Permitir registrar las tomas realizadas u omitidas y la hora correspondiente.                        | Las tomas quedan relacionadas con su medicamento y entrada diaria.                    |
 | Persistencia de datos (hecho)   | Guardar los datos en `db.json` a través de `json-server`.                                            | Los registros permanecen después de cerrar y volver a abrir la aplicación.            |
 | Historial y filtros (parcial)   | Buscar por texto, filtrar por fechas y ordenar el historial. Queda el filtro específico por síntoma. | El listado muestra únicamente los registros que cumplen los criterios elegidos.       |
-| Calendario de seguimiento       | Mostrar las entradas diarias en una vista de calendario.                                             | Se pueden identificar los días que contienen registros.                               |
 
 ### Prioridad baja - Análisis y funcionalidades complementarias
 
@@ -48,7 +47,7 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 | Gráficas de evolución         | Representar visualmente la evolución de la intensidad de los síntomas y otros indicadores. | Las gráficas se actualizan según los registros disponibles.                                             |
 | Generación de informes        | Permitir preparar un informe con el historial y los datos registrados durante un periodo.  | El informe recoge correctamente la información del intervalo seleccionado.                              |
 | Impresión de informes         | Incorporar una vista preparada para imprimir los informes.                                 | El documento se presenta correctamente en la vista de impresión.                                        |
-| Configuración de preferencias | Permitir modificar preferencias visuales, como el tema claro u oscuro.                     | La interfaz aplica y conserva la preferencia seleccionada.                                              |
+| Configuración de preferencias | Permitir modificar preferencias visuales, como el tema claro u oscuro, desde Mi perfil.     | La interfaz aplica y conserva la preferencia seleccionada.                                              |
 
 ### Hito 2 - Formularios, validación y persistencia
 
@@ -169,18 +168,7 @@ También permitirá incorporar nuevos síntomas y modificar los existentes.
 - Estado (activo, pausado o archivado).
 - Historial de tomas registradas.
 
-### 3.7. Calendario
-
-**Objetivo:** visualizar cronológicamente la actividad registrada.
-
-**Información mostrada:**
-
-- Vista mensual del calendario.
-- Días con entradas registradas.
-- Indicadores de actividad diaria.
-- Acceso a la ficha de cada día.
-
-### 3.8. Evolución y estadísticas
+### 3.7. Evolución y estadísticas
 
 **Objetivo:** facilitar la observación de la evolución personal a lo largo del tiempo.
 
@@ -192,7 +180,7 @@ También permitirá incorporar nuevos síntomas y modificar los existentes.
 - Síntomas más frecuentes.
 - Posibles patrones temporales entre los datos registrados.
 
-### 3.9. Informes
+### 3.8. Informes
 
 **Objetivo:** reunir y presentar la información registrada durante un periodo determinado.
 
@@ -205,15 +193,11 @@ También permitirá incorporar nuevos síntomas y modificar los existentes.
 - Información sobre la medicación registrada.
 - Vista preparada para imprimir el informe.
 
-### 3.10. Configuración
+### 3.10. Mi perfil
 
-**Objetivo:** gestionar las preferencias generales de la aplicación.
+**Objetivo:** consultar y gestionar los datos de la cuenta.
 
-**Información mostrada:**
-
-- Preferencia de tema visual (claro u oscuro).
-- Opciones generales de visualización.
-- Información sobre la aplicación.
+Los ajustes de visualización previstos, como el tema claro u oscuro, se incorporarán a esta pantalla.
 
 ## 4. Organización de la navegación
 
@@ -226,10 +210,8 @@ El menú principal permitirá acceder a las diferentes secciones de Syntia:
 | Historial        | Historial de registros        |
 | Síntomas         | Catálogo de síntomas          |
 | Medicación       | Catálogo de medicamentos      |
-| Calendario       | Calendario de seguimiento     |
 | Evolución        | Estadísticas y patrones       |
 | Informes         | Generación de informes        |
-| Preferencias     | Preferencias de la aplicación |
 | Mi perfil        | Acceso a los datos de sesión  |
 
 ## 5. Hito 2
