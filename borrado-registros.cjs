@@ -1,10 +1,12 @@
 const colecciones = {
   aparicionessintomas: "aparicionesSintomas",
   tomasmedicacion: "tomasMedicacion",
+  entradasdiarias: "entradasDiarias",
 };
 
 module.exports = async (req, res, next) => {
-  const ruta = /^\/(aparicionesSintomas|tomasMedicacion)\/([^/]+)\/?$/i;
+  const ruta =
+    /^\/(aparicionesSintomas|tomasMedicacion|entradasDiarias)\/([^/]+)\/?$/i;
   const coincidencia = req.method === "DELETE" && req.path.match(ruta);
   if (!coincidencia) return next();
 

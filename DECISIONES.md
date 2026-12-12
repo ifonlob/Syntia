@@ -115,3 +115,11 @@
 - Alternativas consideradas: Mantener el borrado nativo o reparar las referencias históricas. El borrado nativo de `json-server` 0.17.4 también purga registros con referencias rotas ajenos a la operación; reparar las referencias alteraría los datos históricos.
 - Consecuencias y limitaciones: Se conserva la compatibilidad con los recursos existentes y no se añaden dependencias. La protección se aplica a los dos endpoints de borrado al arrancar con `npm run api`; no convierte la restauración en una transacción.
 - Ayuda de la IA: Reproducción del borrado colateral en datos ficticios y verificación del guardado y la restauración con el middleware.
+
+## 2026-12-12 · #3 · Borrado exacto al limpiar un alta fallida
+
+- Elección: Extender el middleware a `DELETE /entradasDiarias/:id`. La limpieza mantiene el orden: primero las apariciones de síntomas y las tomas del intento, después su entrada.
+- Motivo expresado por la estudiante: La limpieza debe eliminar exclusivamente los registros creados durante el intento y conservar la información histórica ajena.
+- Alternativa considerada: Mantener el borrado nativo para la entrada. La comprobación integral mostró que ese último paso podía purgar una toma histórica con una referencia rota.
+- Consecuencias y limitaciones: Los tres endpoints usados por la compensación borran solo el identificador solicitado. El middleware no borra dependencias automáticamente; el orden de limpieza sigue siendo responsabilidad de `almacen.js`.
+- Ayuda de la IA: Localización del borrado colateral y comprobación con un alta fallida y su reintento en datos ficticios aislados.
