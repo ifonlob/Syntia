@@ -3829,9 +3829,11 @@
   }
 
   /* ==========================================
-     MEDICACIÓN Y TRATAMIENTOS
+     FORMULARIOS DE SEGUIMIENTO
   ========================================== */
 
+  .formulario-entrada,
+  .formulario-sintomas,
   .formulario-medicacion {
     display: grid;
     gap: var(--space-5);
@@ -3845,6 +3847,8 @@
     box-shadow: var(--shadow-card);
   }
 
+  .formulario-entrada__grupo,
+  .formulario-sintomas__grupo,
   .formulario-medicacion__grupo {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -3855,6 +3859,8 @@
     border: 0;
   }
 
+  .formulario-entrada__leyenda,
+  .formulario-sintomas__leyenda,
   .formulario-medicacion__leyenda {
     grid-column: 1 / -1;
     inline-size: 100%;
@@ -3866,6 +3872,8 @@
     font-weight: 700;
   }
 
+  .campo-entrada,
+  .campo-sintomas,
   .campo-medicacion {
     display: grid;
     align-content: start;
@@ -3877,10 +3885,22 @@
     display: none;
   }
 
+  .formulario-medicacion__horarios {
+    grid-column: 1 / -1;
+  }
+
+  .formulario-medicacion__horarios[hidden] {
+    display: none;
+  }
+
+  .campo-entrada--ancho,
+  .campo-sintomas--ancho,
   .campo-medicacion--ancho {
     grid-column: 1 / -1;
   }
 
+  .campo-entrada label,
+  .campo-sintomas label,
   .campo-medicacion__etiqueta {
     color: var(--text-primary);
     font-size: 0.8rem;
@@ -3893,6 +3913,8 @@
     font-weight: 450;
   }
 
+  .campo-entrada :is(input, select, textarea),
+  .campo-sintomas :is(input, select, textarea),
   .campo-medicacion__control {
     inline-size: 100%;
     min-inline-size: 0;
@@ -3914,14 +3936,20 @@
     opacity: 1;
   }
 
+  .campo-entrada :is(input, select, textarea):hover,
+  .campo-sintomas :is(input, select, textarea):hover,
   .campo-medicacion__control:hover {
     border-color: var(--border-default);
   }
 
+  .campo-entrada :is(input, select, textarea):focus-visible,
+  .campo-sintomas :is(input, select, textarea):focus-visible,
   .campo-medicacion__control:focus-visible {
     border-color: var(--focus-ring);
   }
 
+  .campo-entrada [aria-invalid="true"],
+  .campo-sintomas [aria-invalid="true"],
   .campo-medicacion__control[aria-invalid="true"] {
     border-color: var(--status-error);
   }
@@ -3932,6 +3960,8 @@
     line-height: 1.45;
   }
 
+  .campo-entrada__error,
+  .campo-sintomas__error,
   .campo-medicacion__error {
     color: var(--status-error);
     font-size: 0.74rem;
@@ -3939,16 +3969,22 @@
     line-height: 1.4;
   }
 
+  .campo-entrada__error:empty,
+  .campo-sintomas__error:empty,
   .campo-medicacion__error:empty {
     display: none;
   }
 
+  .formulario-entrada__enviar,
+  .formulario-sintomas__enviar,
   .formulario-medicacion__enviar {
     inline-size: 100%;
     min-block-size: 3.1rem;
     cursor: pointer;
   }
 
+  .formulario-entrada__enviar:disabled,
+  .formulario-sintomas__enviar:disabled,
   .formulario-medicacion__enviar:disabled {
     background: var(--surface-control);
     color: var(--text-primary);
@@ -3957,6 +3993,8 @@
     cursor: not-allowed;
   }
 
+  .formulario-entrada__estado,
+  .formulario-sintomas__estado,
   .formulario-medicacion__estado {
     color: var(--status-success);
     font-size: 0.82rem;
@@ -3964,6 +4002,13 @@
     text-align: center;
   }
 
+  .formulario-entrada__estado[data-error="true"],
+  .formulario-sintomas__estado[data-error="true"] {
+    color: var(--status-error);
+  }
+
+  .formulario-entrada__estado:empty,
+  .formulario-sintomas__estado:empty,
   .formulario-medicacion__estado:empty {
     display: none;
   }
@@ -3978,9 +4023,153 @@
   }
 
   @media (max-width: 38rem) {
+    .formulario-entrada__grupo,
+    .formulario-sintomas__grupo,
     .formulario-medicacion__grupo {
       grid-template-columns: minmax(0, 1fr);
     }
+  }
+
+  .catalogo-sintomas,
+  .catalogo-sintomas__categoria {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+  }
+
+  .catalogo-sintomas__categoria > h3 {
+    text-transform: capitalize;
+  }
+
+  .catalogo-sintomas__tarjetas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: var(--space-4);
+    list-style: none;
+  }
+
+  .catalogo-sintomas__tarjetas article {
+    block-size: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .aviso-sesion-entrada[hidden],
+  .formulario-entrada [hidden] {
+    display: none;
+  }
+
+  .campo-entrada textarea,
+  .campo-sintomas textarea {
+    resize: vertical;
+  }
+
+  .entrada-resumen {
+    display: grid;
+    gap: var(--space-3);
+    inline-size: min(100%, 56rem);
+    min-inline-size: 0;
+    margin-block-end: var(--space-5);
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-card);
+    overflow-wrap: anywhere;
+  }
+
+  .entrada-resumen[hidden] {
+    display: none;
+  }
+
+  .entrada-resumen__datos,
+  .entrada-resumen__lista {
+    display: grid;
+    gap: var(--space-2);
+    list-style: none;
+  }
+
+  .entrada-resumen__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .entrada-sintomas__historicos {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .entrada-medicacion-historica li {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .entrada-sintomas__lista {
+    display: grid;
+    gap: var(--space-4);
+    list-style: none;
+  }
+
+  .entrada-medicacion__lista {
+    display: grid;
+    gap: var(--space-4);
+    list-style: none;
+  }
+
+  .entrada-medicacion__tratamiento {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .entrada-medicacion__toma {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .entrada-medicacion__confirmacion {
+    display: flex;
+    align-items: start;
+    gap: var(--space-3);
+  }
+
+  .entrada-medicacion__confirmacion input {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
+  .entrada-medicacion__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .entrada-sintomas__seleccion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    overflow-wrap: anywhere;
+  }
+
+  .entrada-sintomas__seleccion > .campo-entrada {
+    grid-column: 1;
+  }
+
+  .entrada-sintomas__seleccion > button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 
   /* ==========================================

@@ -33,7 +33,7 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 | Edición de entradas             | Permitir modificar la información de una entrada ya registrada.                                      | Los cambios se reflejan al consultar nuevamente el registro.                          |
 | Eliminación de entradas         | Incorporar una opción para eliminar una entrada diaria.                                              | La entrada desaparece del historial y sus datos asociados se gestionan correctamente. |
 | Catálogo de síntomas            | Crear una sección para consultar y gestionar los síntomas disponibles.                               | Se pueden visualizar los síntomas registrados y sus categorías.                       |
-| Catálogo de medicamentos        | Crear una sección para consultar los medicamentos registrados por el usuario.                        | Se muestra el nombre, la pauta descriptiva y el estado de cada medicamento.           |
+| Catálogo de medicamentos        | Registrar medicamentos sin necesidad de crear un tratamiento.                                        | Se guardan nombre y dosis y aparecen inmediatamente en el selector de tratamientos.   |
 | Registro de tomas de medicación | Permitir registrar las tomas realizadas u omitidas y la hora correspondiente.                        | Las tomas quedan relacionadas con su medicamento y entrada diaria.                    |
 | Persistencia de datos (hecho)   | Guardar los datos en `db.json` a través de `json-server`.                                            | Los registros permanecen después de cerrar y volver a abrir la aplicación.            |
 | Historial y filtros (parcial)   | Buscar por texto, filtrar por fechas y ordenar el historial. Queda el filtro específico por síntoma. | El listado muestra únicamente los registros que cumplen los criterios elegidos.       |
@@ -100,7 +100,125 @@ Syntia contará con diferentes vistas organizadas en torno a la consulta y gesti
 
 **Objetivo:** permitir registrar cómo se ha encontrado el usuario durante el día.
 
-**Información y campos:**
+**Alta básica disponible:**
+
+Desde «Nuevo registro» se puede crear una entrada con sesión simulada activa.
+La fecha local de hoy aparece por defecto y se puede elegir un día anterior,
+nunca futuro. Las horas de sueño son obligatorias, de 0 a 24 y con decimales;
+energía y estrés son enteros obligatorios del 1 al 10. La nota personal es
+opcional.
+
+Antes de guardar se consulta si existe una entrada para la fecha elegida.
+Si existe, se informa sin crear otra ni sobrescribirla. El formulario conserva
+los valores ante un fallo de consulta o guardado y bloquea envíos simultáneos.
+Tras guardar, «Ver Historial» carga esa vista y actualiza la URL sin recargar
+el documento. La entrada permanece visible tras una recarga manual.
+
+La sesión solo controla la interfaz; no protege la API ni convierte los datos
+del prototipo en privados por usuario. La comprobación de fecha no es una
+restricción de unicidad real frente a escrituras simultáneas de varios clientes.
+
+**Síntomas en la entrada:**
+
+El selector permite añadir síntomas del catálogo a una previsualización, cada
+uno con intensidad entera obligatoria de 0 a 10 y botón «Quitar». Las opciones
+seleccionadas desaparecen y vuelven al quitarlas; no se borra el catálogo. Se
+permite guardar sin síntomas.
+
+La entrada y sus apariciones se guardan en colecciones separadas, con
+identificadores propios generados antes de cada envío. Si falla el guardado
+de la entrada, de una aparición o cambia la sesión durante el proceso, se
+intenta compensar borrando únicamente los registros de ese intento, primero
+las apariciones y después la entrada. Esto también permite localizar registros
+cuya respuesta de guardado se haya perdido.
+
+Si falla la limpieza, se conserva el formulario y se bloquea otro guardado.
+«Reintentar limpieza» permite volver a borrar los registros del intento sin
+duplicar la entrada. No se debe cerrar esa vista mientras quede una limpieza
+pendiente: el borrador y los identificadores de recuperación permanecen en
+memoria, no sobreviven a una recarga. No es una transacción; un fallo de red o
+una escritura aún en curso puede impedir confirmar el estado completo.
+
+Se ha retirado `nota` de las 18 apariciones de síntomas de los datos ficticios
+y de los ejemplos, sin crear otra copia local por indicación de la estudiante.
+Se mantienen las notas personales del día, las descripciones del catálogo y
+las notas de las tomas de medicación.
+
+**Tomas de tratamientos:**
+
+Se muestran los tratamientos vigentes en la fecha de la entrada, incluyendo
+los días de inicio y fin. Los horarios registrados se proponen como campos
+editables, sin confirmar ninguna toma. Si no existen horarios, se ofrecen
+campos vacíos según la frecuencia del tratamiento.
+
+Solo se guardan las tomas marcadas como confirmadas, con hora válida y la dosis
+del medicamento. Se permite guardar sin confirmar ninguna: esto significa
+únicamente «sin tomas registradas», no ausencia de consumo ni incumplimiento.
+Los tratamientos permanecen intactos.
+
+«Añadir toma» incorpora otra fila dentro del tratamiento, con hora vacía y sin
+confirmar. No modifica sus horarios habituales. Dos tomas confirmadas del mismo
+medicamento (por identificador) a la misma hora bloquean el guardado y muestran
+un error sin borrar datos. Cambiar la hora o desmarcar una toma resuelve el
+duplicado; medicamentos distintos pueden compartir hora.
+
+**Medicación puntual:**
+
+El selector excluye los medicamentos con tratamiento vigente en la fecha de
+la entrada. Al seleccionar otro, desaparece del selector y queda una tarjeta
+con su dosis, botón «Quitar» y tomas con hora vacía y confirmación desmarcada.
+Solo se guardan las tomas puntuales confirmadas. Añadir, modificar o quitar
+una tarjeta puntual conserva todas las tomas de tratamientos. La validación
+de duplicados, el cambio de fecha y la compensación abarcan ambos grupos.
+
+Cambiar la fecha tras modificar cualquier medicación exige confirmar el
+descarte de esa medicación pendiente. Aceptar carga los tratamientos de la
+nueva fecha sin tomas confirmadas; cancelar restaura la fecha y conserva
+todos los datos.
+Los síntomas y demás campos se mantienen. Las tomas guardadas se consultan en
+Historial. Ante un fallo, la compensación incluye las tomas del intento antes
+de borrar la entrada, con los mismos límites de recuperación descritos arriba.
+
+**Edición de datos generales y síntomas:**
+
+Al abrir el formulario y al cambiar la fecha se comprueba si existe una
+entrada para ese día. Con una sola, se muestra su resumen y «Editar entrada»
+sin abrir automáticamente la edición. Antes de crear se repite la
+comprobación. Si la búsqueda falla, el guardado queda bloqueado hasta
+reintentarla; si hay varias entradas para la misma fecha, no se crea ni edita
+ninguna desde ese formulario. La unicidad sigue dependiendo del formulario,
+porque la API no la garantiza.
+
+Al editar, la fecha permanece visible pero bloqueada y el botón principal
+pasa a «Guardar cambios». Se actualizan solo las diferencias: campos
+generales modificados, intensidades, síntomas nuevos y eliminados. Los
+registros que permanecen conservan su identificador, `creadoEn` y campos no
+modificados. Sin cambios efectivos no se escribe en la API. Cancelar compara
+una copia normalizada del estado original y solo pide confirmación si hay
+cambios reales; cancelar no escribe en la API.
+
+Ante un fallo se conservan en memoria la copia original y el diario de
+operaciones para restaurar la entrada mediante operaciones inversas. Si la
+restauración falla, se bloquean el guardado y la cancelación hasta
+reintentarla; no debe abandonarse la vista mientras quede pendiente. No es
+una transacción y no coordina ediciones simultáneas desde distintos clientes.
+
+**Edición de medicación:**
+
+Las tomas editables se cargan confirmadas con su hora real. Se reutiliza un
+horario previsto libre si coinciden medicamento y hora; las demás tomas se
+muestran en el tratamiento vigente o en su tarjeta de medicación puntual.
+Las tomas con nota, con otro estado, con hora no representable o sin
+medicamento disponible se muestran en solo lectura.
+
+Al guardar se crean las tomas nuevas, se actualiza la hora de las que cambian
+y se eliminan las retiradas o desmarcadas. Desmarcar y volver a marcar con la
+misma hora no genera cambios. No se modifican tratamientos ni historiales de
+solo lectura. La validación y la restauración abarcan el guardado completo.
+Arranca la API con `npm run api`: el script carga el middleware que limita los
+borrados de síntomas y tomas al identificador solicitado.
+
+**Información y campos del alcance completo:**
 
 - Fecha del registro.
 - Horas de sueño.
@@ -136,7 +254,7 @@ Cada elemento del listado permitirá acceder a su ficha de detalle.
 - Horas de sueño.
 - Nivel de energía y estrés.
 - Listado de síntomas asociados.
-- Intensidad y observaciones de cada síntoma.
+- Intensidad de cada síntoma.
 - Medicación registrada y estado de cada toma.
 - Notas personales.
 
@@ -146,27 +264,61 @@ Desde esta pantalla se podrá acceder a las opciones de edición y eliminación.
 
 **Objetivo:** consultar y organizar los síntomas que el usuario puede registrar.
 
-**Información mostrada:**
+El catálogo agrupa las tarjetas por categoría. Cada tarjeta muestra el nombre,
+la descripción (o «Sin descripción»), el número de apariciones y la última
+fecha disponible.
 
-- Nombre del síntoma.
-- Categoría (neurológico, digestivo, muscular, general u otros).
-- Descripción.
-- Estado (activo o inactivo).
-
-También permitirá incorporar nuevos síntomas y modificar los existentes.
+El formulario **Nuevo síntoma** pide una categoría existente y un nombre; la
+descripción es opcional. El nombre se guarda en minúsculas y sin espacios en
+los extremos. La comprobación de duplicados aplica la misma regla a todos los
+nombres del catálogo, con independencia de su categoría. Tras guardar, la
+tarjeta aparece sin recargar la página. Si falla la API, el formulario
+conserva los datos para reintentar.
 
 ### 3.6. Medicación
 
-**Objetivo:** gestionar el catálogo personal de medicamentos y consultar su seguimiento.
+**Objetivo:** registrar medicamentos de uso puntual y configurar tratamientos.
 
-**Información mostrada:**
+- **Nuevo medicamento:** pide nombre y dosis obligatorios, sin crear un tratamiento.
+- **Nuevo tratamiento:** permite seleccionar un medicamento existente o crear uno
+  con su nombre y dosis. El desplegable muestra ambos datos para distinguir
+  medicamentos con el mismo nombre y dosis diferentes.
+- La dosis pertenece al medicamento; al seleccionarlo se muestra en un campo de
+  solo lectura. Cambiar su dosis en el futuro afectaría a todos sus tratamientos.
+- El tratamiento pide un número entero de veces al día (1 o más), fecha de inicio
+  obligatoria y fecha de fin opcional, nunca anterior a la de inicio.
+- Al introducir un número válido se generan tantos campos de hora obligatorios
+  como veces al día. Cambiar ese número los regenera vacíos para revisar toda la
+  pauta antes de guardar.
+- Tras guardar se actualizan el selector o las tarjetas sin recargar la página.
+  Los botones se bloquean durante el envío y los formularios conservan los datos
+  si falla la API. Si se crea un medicamento pero falla su tratamiento, el
+  reintento reutiliza el medicamento creado.
+- **Tratamientos actuales:** solo muestra tarjetas si `fechaInicio <= hoy` y,
+  cuando hay fecha de fin, `hoy <= fechaFin`. Se usa la fecha local y se incluyen
+  los días de inicio y fin. El filtro se aplica al cargar y tras guardar.
+  Los futuros y finalizados permanecen guardados, pero no se muestran. Si no
+  hay vigentes aparece «No tienes tratamientos vigentes». Los medicamentos
+  sueltos solo aparecen en el desplegable, nunca generan tarjetas propias.
 
-- Nombre del medicamento.
-- Dosis prescrita, introducida por el usuario.
-- Pauta o horario descriptivo.
-- Fecha de inicio y finalización, cuando corresponda.
-- Estado (activo, pausado o archivado).
-- Historial de tomas registradas.
+**Datos guardados:**
+
+- `medicamentos`: `id`, `nombre` y `dosisPrescritaTexto`, sin fechas, horario,
+  estado, notas ni marcas temporales.
+- `tratamientos`: `id`, `medicamentoId`, `vecesAlDia`, `horas` (array de textos
+  `HH:mm`), `fechaInicio`, `fechaFin` (`null` si no se conoce) y `creadoEn`.
+  La dosis se consulta en el medicamento, no se duplica.
+- `tomasMedicacion` mantiene la dosis y la hora históricas de cada toma.
+
+La migración de los datos ficticios conserva el medicamento `medicamento-003`
+con su dosis original y añade `medicamento-013` con «2 comprimidos», que es la
+dosis del tratamiento existente. Ese tratamiento referencia ahora a la variante,
+conserva sus fechas y tiene `horas: []`: la tarjeta indica «Horarios no
+registrados» porque no se conocen horas concretas. Esta excepción de los datos
+antiguos no permite guardar tratamientos nuevos sin completar sus horarios.
+
+La edición, el borrado y el registro automático de tomas no forman parte de este
+incremento.
 
 ### 3.7. Evolución y estadísticas
 
@@ -337,6 +489,7 @@ Cada colección tiene su propia ruta:
 - `http://localhost:3000/definicionesSintomas`
 - `http://localhost:3000/aparicionesSintomas`
 - `http://localhost:3000/medicamentos`
+- `http://localhost:3000/tratamientos`
 - `http://localhost:3000/tomasMedicacion`
 - `http://localhost:3000/usuarios`
 - `http://localhost:3000/mensajes`

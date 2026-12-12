@@ -27,3 +27,99 @@
 - Alternativas consideradas: Descargar todas las coincidencias al filtrar y paginarlas en el navegador.
 - Consecuencias y limitaciones: Un filtro amplio no obliga a transferir todas las coincidencias; cambiar de página requiere consultar la API.
 - Ayuda de la IA: Comparó ambos flujos y explicó cómo calcular las páginas a partir del total filtrado.
+
+## 2026-12-12 · #19 · Medicamentos independientes y horarios de tratamientos
+
+- Elección: Medicamento con identificador, nombre y dosis; tratamiento con referencia al medicamento, veces al día, horas y vigencia. Alta independiente y regeneración de horarios vacíos al cambiar la frecuencia.
+- Motivo expresado por la estudiante: Separar medicamentos puntuales de tratamientos, evitar inconsistencias y permitir un mismo nombre con dosis diferentes.
+- Alternativas consideradas: Formulario único, dosis duplicada en tratamientos y conservación parcial de horarios.
+- Consecuencias y limitaciones: Sustituye la decisión de #17 sobre dónde guardar la dosis; modificar un medicamento afecta a sus tratamientos asociados. Los medicamentos guardan solo `id`, `nombre` y `dosisPrescritaTexto`. La migración conserva el medicamento original y crea una variante con la dosis del tratamiento existente; este conserva su identificador y fechas, elimina la dosis duplicada y usa `horas: []` con el aviso «Horarios no registrados», sin inventar horas ni alterar tomas históricas. Los tratamientos nuevos deben completar todas las horas. Edición y registro automático de tomas quedan fuera del incremento.
+- Ayuda de la IA: Inspección del código y los datos, comparación de alternativas y propuesta de migración y verificaciones.
+
+## 2026-12-12 · #19 · Mostrar únicamente tratamientos vigentes
+
+- Elección: Incluir un tratamiento si `fechaInicio <= hoy` y no tiene fecha de fin o `hoy <= fechaFin`, usando la fecha local actual.
+- Motivo expresado por la estudiante: No descartar los que se registran y comienzan el mismo día.
+- Alternativas consideradas: Exigir una fecha de inicio estrictamente anterior a hoy.
+- Consecuencias y limitaciones: Inicio y fin incluidos; futuros y finalizados permanecen guardados, pero no aparecen en tarjetas. El filtro se recalcula al cargar y tras guardar, sin actualización automática al cambiar de día. Los medicamentos sueltos siguen disponibles en el desplegable y no generan tarjetas.
+- Ayuda de la IA: Aclaración de los límites de fechas y propuesta de comprobaciones.
+
+## 2026-12-12 · #20 · Normalización de nombres de síntomas
+
+- Elección: Guardar los nombres nuevos con `trim().toLowerCase()` y rechazar duplicados en cualquier categoría comparando ambos nombres normalizados.
+- Motivo expresado por la estudiante: Mantener los datos homogéneos.
+- Alternativas consideradas: Conservar las mayúsculas originales y normalizar únicamente al comparar.
+- Consecuencias y limitaciones: No se migran registros antiguos. La comprobación del formulario no constituye una restricción de unicidad real en `json-server` frente a escrituras simultáneas de distintos clientes.
+- Ayuda de la IA: Aclaración del método de JavaScript y comparación de alternativas.
+
+## 2026-12-12 · #3 · Fecha y unicidad de la entrada diaria
+
+- Elección: Fecha local de hoy por defecto, admitiendo días anteriores y rechazando futuros. Una entrada por fecha; ante un duplicado, avisar sin sobrescribir.
+- Motivo expresado por la estudiante: Lo habitual será registrar al final del día; las fechas futuras no describen un día vivido. El usuario decidirá explícitamente si quiere editar una entrada existente.
+- Alternativas consideradas: Fecha inicialmente vacía y apertura automática de la edición.
+- Consecuencias y limitaciones: La edición queda para otro incremento. `json-server` no garantiza unicidad frente a escrituras simultáneas de distintos clientes.
+- Ayuda de la IA: Aclaración de alternativas, alcance y comprobaciones.
+
+## 2026-12-12 · #3 · Síntomas seleccionados y compensación del guardado
+
+- Elección: Ocultar las opciones seleccionadas y restaurarlas al quitarlas. Mantener las colecciones separadas y compensar los fallos borrando los registros creados en el intento.
+- Motivo expresado por la estudiante: Reducir la carga visual y aproximarse al comportamiento de no guardar la entrada si falla un síntoma.
+- Alternativas consideradas: Opciones visibles deshabilitadas y un único registro con los datos agrupados.
+- Consecuencias y limitaciones: La compensación también puede fallar; no es una transacción ni garantiza «todo o nada». Se conservan el formulario y los identificadores del intento en memoria para reintentar la limpieza antes de permitir otro guardado. No se debe abandonar la vista si la limpieza está pendiente. Se retiran únicamente las 18 notas individuales de apariciones de síntomas, sin crear una copia local adicional por indicación de la estudiante; se mantienen notas personales, descripciones del catálogo y notas de medicación.
+- Ayuda de la IA: Comparación de alternativas y delimitación de recuperación y pruebas.
+
+## 2026-12-12 · #3 · Confirmación de tomas y fecha del registro
+
+- Elección: Mostrar los tratamientos vigentes en la fecha de la entrada, sin confirmar ninguna toma automáticamente. Si faltan horarios, no inventarlos. Guardar únicamente las tomas confirmadas.
+- Motivo expresado por la estudiante: Facilitar el registro sin asumir consumo ni incumplimiento y mantener la coherencia temporal.
+- Alternativas consideradas: Añadir la medicación desde el selector, registrar explícitamente que no hubo tomas y usar la fecha actual.
+- Consecuencias y limitaciones: Ausencia de tomas significa exclusivamente «sin tomas registradas». Cambiar de fecha con medicación modificada exige confirmación: aceptar descarta solo esa medicación pendiente; cancelar conserva fecha y formulario. Los tratamientos no se modifican.
+- Ayuda de la IA: Comparación de alternativas y preparación de criterios y pruebas.
+
+## 2026-12-12 · #3 · Tomas adicionales y prevención de duplicados
+
+- Elección: Botón «Añadir toma» dentro del tratamiento; cada nueva fila comienza con hora vacía y confirmación desmarcada.
+- Motivo expresado por la estudiante: Mantener las tomas agrupadas y evitar búsquedas innecesarias, sin modificar el tratamiento.
+- Alternativas consideradas: Añadir desde el selector de medicación puntual.
+- Consecuencias y limitaciones: Dos tomas confirmadas del mismo medicamento y hora bloquean el guardado, mostrando el error y conservando los datos. La comprobación se aplica a la entrada en el formulario, no constituye una restricción de la API.
+- Ayuda de la IA: Comparación de alternativas y preparación de validaciones y pruebas.
+
+## 2026-12-12 · #3 · Medicación puntual complementaria
+
+- Elección: Sección separada de tratamientos, compartiendo entrada, validación de duplicados y compensación. Excluir del selector los medicamentos con tratamiento vigente en la fecha.
+- Motivo expresado por la estudiante: Mantener visibles medicación habitual y ocasional sin que una modifique la otra.
+- Alternativas consideradas: Una única sección de medicación.
+- Consecuencias y limitaciones: No se crean ni modifican tratamientos. Dos medicamentos con el mismo nombre y distinta dosis son opciones diferentes por identificador.
+- Ayuda de la IA: Comparación de alternativas y delimitación de validación, fecha y recuperación.
+
+## 2026-12-12 · #3 · Edición por diferencias y resumen por fecha
+
+- Elección: Buscar la entrada al abrir, al cambiar la fecha y antes de guardar. Si existe una sola, mostrar su resumen sin abrir automáticamente la edición. Actualizar por diferencias conservando identificadores, `creadoEn` y campos no modificados; bloquear la fecha durante la edición.
+- Motivo expresado por la estudiante: Evitar trabajo innecesario y duplicados, proteger la información histórica y poder restaurar el estado original ante fallos.
+- Alternativas consideradas: Buscar solo al enviar, sustituir todos los registros relacionados, permitir cambiar la fecha y confirmar siempre la cancelación.
+- Consecuencias y limitaciones: La unicidad sigue dependiendo del formulario, no de la API. La restauración se conserva en memoria y tampoco equivale a una transacción. Las tomas históricas no modificadas permanecen intactas en este incremento.
+- Ayuda de la IA: Comprobación del modelo actual y comparación de alternativas.
+
+## 2026-12-12 · #3 · Edición de tomas por diferencias
+
+- Elección: Al guardar, desmarcar una toma registrada elimina ese registro por su identificador. Volver a marcarla antes de guardar conserva su identificador; cancelar no realiza escrituras. Las tomas históricas de solo lectura y los tratamientos quedan intactos.
+- Motivo expresado por la estudiante: «Sin toma registrada» no implica que se haya omitido una dosis.
+- Alternativa considerada: Cambiar el estado a `omitida`.
+- Consecuencias y limitaciones: Si falla el guardado tras un borrado, la restauración intentará recuperar la toma con todos sus campos originales. El diario de recuperación sigue en memoria y no equivale a una transacción.
+- Ayuda de la IA: Comparación de alternativas, reutilización de la actualización por diferencias y comprobación de la restauración.
+
+## 2026-12-12 · #3 · Borrados por identificador en la API simulada
+
+- Elección: Cargar `borrado-registros.cjs` desde `npm run api` para que los borrados de apariciones de síntomas y tomas de medicación afecten solo al identificador solicitado. El resto de operaciones sigue usando el router de `json-server`.
+- Motivo expresado por la estudiante: Conservar las tomas históricas aunque su medicamento ya no exista, sin alterar los datos para ocultar el problema.
+- Alternativas consideradas: Mantener el borrado nativo o reparar las referencias históricas. El borrado nativo de `json-server` 0.17.4 también purga registros con referencias rotas ajenos a la operación; reparar las referencias alteraría los datos históricos.
+- Consecuencias y limitaciones: Se conserva la compatibilidad con los recursos existentes y no se añaden dependencias. La protección se aplica a los dos endpoints de borrado al arrancar con `npm run api`; no convierte la restauración en una transacción.
+- Ayuda de la IA: Reproducción del borrado colateral en datos ficticios y verificación del guardado y la restauración con el middleware.
+
+## 2026-12-12 · #3 · Borrado exacto al limpiar un alta fallida
+
+- Elección: Extender el middleware a `DELETE /entradasDiarias/:id`. La limpieza mantiene el orden: primero las apariciones de síntomas y las tomas del intento, después su entrada.
+- Motivo expresado por la estudiante: La limpieza debe eliminar exclusivamente los registros creados durante el intento y conservar la información histórica ajena.
+- Alternativa considerada: Mantener el borrado nativo para la entrada. La comprobación integral mostró que ese último paso podía purgar una toma histórica con una referencia rota.
+- Consecuencias y limitaciones: Los tres endpoints usados por la compensación borran solo el identificador solicitado. El middleware no borra dependencias automáticamente; el orden de limpieza sigue siendo responsabilidad de `almacen.js`.
+- Ayuda de la IA: Localización del borrado colateral y comprobación con un alta fallida y su reintento en datos ficticios aislados.

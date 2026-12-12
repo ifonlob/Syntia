@@ -169,12 +169,50 @@ export const validarMensaje = (
   return null;
 };
 
+export const normalizarNombreSintoma = (nombre) => nombre.trim().toLowerCase();
+
+export const validarNombreSintoma = (nombre, sintomas) => {
+  const error = validarTextoObligatorio(
+    nombre,
+    "Introduce el nombre del síntoma."
+  );
+  if (error) return error;
+
+  const nombreNormalizado = normalizarNombreSintoma(nombre);
+  return sintomas.some(
+    (sintoma) => normalizarNombreSintoma(sintoma.nombre) === nombreNormalizado
+  )
+    ? "Ya existe un síntoma con ese nombre."
+    : null;
+};
+
+export const validarCategoriaSintoma = (categoria, categorias) =>
+  categorias.includes(categoria) ? null : "Selecciona una categoría existente.";
+
 export const validarNombreMedicamento = (valor) => {
   return validarTextoObligatorio(valor, "Introduce el nombre del medicamento.");
 };
 
-export const validarDosisTratamiento = (valor) => {
+export const validarDosisMedicamento = (valor) => {
   return validarTextoObligatorio(valor, "Introduce la dosis.");
+};
+
+export const validarHoraToma = (valor) => {
+  if (!valor) return "Introduce la hora de la toma.";
+
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(valor)
+    ? null
+    : "Introduce una hora válida (HH:mm).";
+};
+
+// La lista recibida contiene únicamente las tomas confirmadas de la entrada.
+export const validarTomaDuplicada = (medicamentoId, hora, tomas) => {
+  const coincidencias = tomas.filter(
+    (toma) => toma.medicamentoId === medicamentoId && toma.hora === hora
+  );
+  return coincidencias.length > 1
+    ? "Ya hay otra toma confirmada de este medicamento a la misma hora."
+    : null;
 };
 
 export const validarVecesAlDia = (valor) => {
@@ -204,6 +242,50 @@ const esFechaValida = (valor) => {
     fecha.getMonth() === mes - 1 &&
     fecha.getDate() === dia
   );
+};
+
+export const obtenerFechaHoy = () => {
+  const hoy = new Date();
+  const anio = hoy.getFullYear();
+  const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+  const dia = String(hoy.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+};
+
+export const validarFechaEntrada = (valor, hoy = obtenerFechaHoy()) => {
+  if (!valor) return "Introduce la fecha de la entrada.";
+  if (!esFechaValida(valor)) return "Introduce una fecha válida.";
+  return valor > hoy ? "La fecha de la entrada no puede ser futura." : null;
+};
+
+export const validarHorasSueno = (valor) => {
+  if (typeof valor !== "string" || valor.trim() === "") {
+    return "Introduce las horas de sueño.";
+  }
+  const horas = Number(valor);
+  return Number.isFinite(horas) && horas >= 0 && horas <= 24
+    ? null
+    : "Introduce entre 0 y 24 horas de sueño.";
+};
+
+export const validarNivelDiario = (valor) => {
+  if (typeof valor !== "string" || valor.trim() === "") {
+    return "Introduce un nivel del 1 al 10.";
+  }
+  const nivel = Number(valor);
+  return Number.isInteger(nivel) && nivel >= 1 && nivel <= 10
+    ? null
+    : "Introduce un número entero del 1 al 10.";
+};
+
+export const validarIntensidadSintoma = (valor) => {
+  if (typeof valor !== "string" || valor.trim() === "") {
+    return "Introduce la intensidad del síntoma.";
+  }
+  const intensidad = Number(valor);
+  return Number.isInteger(intensidad) && intensidad >= 0 && intensidad <= 10
+    ? null
+    : "Introduce una intensidad entera de 0 a 10.";
 };
 
 export const validarFechaInicioTratamiento = (valor) => {

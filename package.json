@@ -4,7 +4,7 @@
   "description": "**Syntia** es una aplicación web diseñada para ayudar a personas con enfermedades crónicas a registrar y consultar su evolución diaria. Su objetivo es facilitar el seguimiento personal de síntomas, niveles de energía, descanso, estrés y medicación, permitiendo que el usuario observe cómo evoluciona su estado a lo largo del tiempo.",
   "main": "index.js",
   "scripts": {
-    "api": "json-server --watch db.json",
+    "api": "json-server --watch db.json --middlewares ./borrado-registros.cjs",
     "test": "echo \"Error: no test specified\" && exit 1",
     "lint": "eslint .",
     "format": "prettier --write .",

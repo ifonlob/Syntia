@@ -1,14 +1,14 @@
 "use strict";
 
-import { cargarListadoDeSintomas } from "./ui.js";
 import { inicializarHistorial } from "./historial.js";
-import { obtenerTodos } from "./almacen.js";
+import { inicializarSintomas } from "./sintomas.js";
 import { inicializarFormularioRegistro } from "./registro.js";
 import { inicializarFormularioLogin } from "./login.js";
 import { inicializarFormularioContacto } from "./contacto.js";
 import { inicializarMensajes } from "./mensajes.js";
 import { inicializarPerfil } from "./perfil.js";
 import { inicializarMedicacion } from "./medicacion.js";
+import { inicializarNuevaEntrada } from "./nueva-entrada.js";
 import { inicializarCabeceraSesion } from "./sesion.js";
 
 const paginaActual = document.body.dataset.page;
@@ -20,24 +20,22 @@ const cargarSeccion = async (seccionActual) => {
 
   try {
     switch (seccionActual) {
+      case "nuevo-registro":
+        await inicializarNuevaEntrada(async () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set("seccion", "historial");
+          window.history.replaceState(null, "", url);
+          await cargarSeccion("historial");
+        });
+        break;
+
       case "historial":
         await inicializarHistorial(estadoSeccion);
         return;
 
-      case "sintomas": {
-        const [entradasDiarias, definicionesSintomas, aparicionesSintomas] =
-          await Promise.all([
-            obtenerTodos("entradasDiarias"),
-            obtenerTodos("definicionesSintomas"),
-            obtenerTodos("aparicionesSintomas"),
-          ]);
-        cargarListadoDeSintomas(
-          entradasDiarias,
-          definicionesSintomas,
-          aparicionesSintomas
-        );
+      case "sintomas":
+        await inicializarSintomas();
         break;
-      }
 
       case "perfil":
         await inicializarPerfil(estadoSeccion);

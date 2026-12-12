@@ -47,7 +47,7 @@ const mostrarDetalles = (
   modal.showModal();
 };
 
-const cargarSintomas = (
+export const cargarSintomas = (
   entrada,
   definicionesSintomas,
   aparicionesSintomas,
@@ -76,19 +76,16 @@ const cargarSintomas = (
     elemento.textContent = `${nombreSintoma}
 Intensidad: ${aparicion.intensidad}`;
 
-    if (aparicion.nota) {
-      elemento.textContent += `\nNota: ${aparicion.nota}`;
-    }
-
     contenedorSintomas.append(elemento);
   });
 };
 
-const cargarMedicacion = (
+export const cargarMedicacion = (
   entrada,
   medicamentos,
   tomasMedicacion,
-  contenedorMedicacion
+  contenedorMedicacion,
+  { usarNombreRegistrado = false } = {}
 ) => {
   const tomasEntrada = tomasMedicacion.filter(
     (toma) => toma.entradaId === entrada.id
@@ -110,9 +107,11 @@ const cargarMedicacion = (
       (medicamento) => medicamento.id === toma.medicamentoId
     );
 
-    const nombreMedicamento = medicamento
-      ? medicamento.nombre
-      : toma.nombreMedicamentoRegistrado;
+    const nombreMedicamento =
+      (usarNombreRegistrado && toma.nombreMedicamentoRegistrado) ||
+      medicamento?.nombre ||
+      toma.nombreMedicamentoRegistrado ||
+      "Medicamento no disponible";
 
     elemento.textContent = `${nombreMedicamento}
     Dosis: ${toma.dosisTexto}
@@ -566,76 +565,68 @@ export const cargarMensajes = (mensajes) => {
 };
 
 export const cargarListadoDeSintomas = (
+  contenedor,
   entradasDiarias,
   definicionesSintomas,
   aparicionesSintomas
 ) => {
-  const contenedorPrincipal = document.querySelector(".contenido-seccion");
+  contenedor.replaceChildren();
 
-  if (!contenedorPrincipal) return;
-
-  contenedorPrincipal.replaceChildren();
-
-  const definicionesSintomasFiltrado = definicionesSintomas.filter(
-    (sintoma) => {
-      return sintoma.categoria === "general";
-    }
-  );
-
-  if (definicionesSintomasFiltrado.length === 0) {
+  if (definicionesSintomas.length === 0) {
     const mensajeVacio = document.createElement("p");
     mensajeVacio.classList.add("estado-vacio");
-    mensajeVacio.textContent = "No hay síntomas generales para mostrar.";
-    contenedorPrincipal.append(mensajeVacio);
+    mensajeVacio.textContent = "Todavía no hay síntomas en el catálogo.";
+    contenedor.append(mensajeVacio);
     return;
   }
 
-  const obtenerFechaEntradaMasReciente = (
-    entradasDiarias,
-    definicionSintoma,
-    aparicionesSintomas
-  ) => {
-    const aparicionesSintoma = aparicionesSintomas.filter(
-      (aparicion) => definicionSintoma.id === aparicion.definicionSintomaId
-    );
-
-    const aparicionesSintomaOrdenadas = [...aparicionesSintoma].sort((a, b) =>
-      a.creadoEn.localeCompare(b.creadoEn)
-    );
-
-    return entradasDiarias.find(
-      (entrada) => entrada.id === aparicionesSintomaOrdenadas.at(-1)?.entradaId
-    )?.fecha;
-  };
-  definicionesSintomasFiltrado.forEach((definicionSintoma) => {
-    const numeroDeApariciones = aparicionesSintomas.filter(
-      (aparicionSintoma) =>
-        aparicionSintoma.definicionSintomaId === definicionSintoma.id
-    );
-
-    const tarjeta = document.createElement("article");
-    const nombreDefinicionSintoma = document.createElement("h3");
-    const aparicionesSintoma = document.createElement("p");
-    const fechaEntradaMasRecienteDelSintoma = document.createElement("time");
-
-    nombreDefinicionSintoma.textContent = definicionSintoma.nombre;
-    aparicionesSintoma.textContent = numeroDeApariciones.length;
-    if (numeroDeApariciones.length > 0) {
-      fechaEntradaMasRecienteDelSintoma.textContent =
-        obtenerFechaEntradaMasReciente(
-          entradasDiarias,
-          definicionSintoma,
-          aparicionesSintomas
-        ) ?? "No está disponible la fecha de la última aparición";
-    } else {
-      fechaEntradaMasRecienteDelSintoma.textContent =
-        "No existen entradas para este síntoma";
+  const porCategoria = new Map();
+  definicionesSintomas.forEach((sintoma) => {
+    if (!porCategoria.has(sintoma.categoria)) {
+      porCategoria.set(sintoma.categoria, []);
     }
+    porCategoria.get(sintoma.categoria).push(sintoma);
+  });
 
-    tarjeta.append(nombreDefinicionSintoma);
-    tarjeta.append(aparicionesSintoma);
-    tarjeta.append(fechaEntradaMasRecienteDelSintoma);
+  porCategoria.forEach((sintomas, categoria) => {
+    const seccion = document.createElement("section");
+    const titulo = document.createElement("h3");
+    const lista = document.createElement("ul");
+    seccion.classList.add("catalogo-sintomas__categoria");
+    titulo.textContent = categoria;
+    lista.classList.add("catalogo-sintomas__tarjetas");
 
-    contenedorPrincipal.append(tarjeta);
+    sintomas.forEach((sintoma) => {
+      const apariciones = aparicionesSintomas.filter(
+        (aparicion) => aparicion.definicionSintomaId === sintoma.id
+      );
+      apariciones.sort((a, b) => a.creadoEn.localeCompare(b.creadoEn));
+      const ultimaAparicion = apariciones.at(-1);
+      const fecha = entradasDiarias.find(
+        (entrada) => entrada.id === ultimaAparicion?.entradaId
+      )?.fecha;
+
+      const elemento = document.createElement("li");
+      const tarjeta = document.createElement("article");
+      const nombre = document.createElement("h4");
+      const descripcion = document.createElement("p");
+      const contador = document.createElement("p");
+      const ultimaFecha = document.createElement("p");
+
+      tarjeta.classList.add("tarjeta-mensaje");
+      nombre.classList.add("tarjeta-mensaje__titulo");
+      nombre.textContent = sintoma.nombre;
+      descripcion.textContent = sintoma.descripcion || "Sin descripción";
+      contador.textContent = `Apariciones: ${apariciones.length}`;
+      ultimaFecha.textContent = fecha
+        ? `Última aparición: ${fecha}`
+        : "Última aparición: no disponible";
+      tarjeta.append(nombre, descripcion, contador, ultimaFecha);
+      elemento.append(tarjeta);
+      lista.append(elemento);
+    });
+
+    seccion.append(titulo, lista);
+    contenedor.append(seccion);
   });
 };
