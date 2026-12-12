@@ -344,9 +344,16 @@ export const inicializarMedicacion = async () => {
   );
 
   formulario.append(grupo, botonGuardar, estadoFormulario);
+  const tituloTratamientos = crearElemento(
+    "h2",
+    "seccion-introduccion__titulo",
+    "Tratamientos actuales"
+  );
+  tituloTratamientos.id = "titulo-tratamientos";
   const listado = crearElemento("section", "tratamientos__listado");
+  listado.setAttribute("aria-labelledby", tituloTratamientos.id);
   const medicamentosActuales = [];
-  const tratamientosActuales = [...tratamientos];
+  const tratamientosRegistrados = [...tratamientos];
 
   const registrarMedicamento = (medicamento) => {
     medicamentosActuales.push(medicamento);
@@ -363,24 +370,29 @@ export const inicializarMedicacion = async () => {
     cabecera,
     formularioMedicamento,
     formulario,
+    tituloTratamientos,
     listado
   );
 
   const renderizarTratamientos = () => {
     listado.replaceChildren();
+    const hoy = obtenerFechaHoy();
+    const vigentes = tratamientosRegistrados.filter((tratamiento) => {
+      // Las fechas YYYY-MM-DD permiten comparar los días incluyendo ambos límites.
+      return (
+        tratamiento.fechaInicio <= hoy &&
+        (!tratamiento.fechaFin || hoy <= tratamiento.fechaFin)
+      );
+    });
 
-    if (tratamientosActuales.length === 0) {
+    if (vigentes.length === 0) {
       listado.append(
-        crearElemento(
-          "p",
-          "estado-vacio",
-          "Todavía no has registrado ningún tratamiento."
-        )
+        crearElemento("p", "estado-vacio", "No tienes tratamientos vigentes")
       );
       return;
     }
 
-    const ordenados = [...tratamientosActuales].sort((a, b) => {
+    const ordenados = vigentes.sort((a, b) => {
       return (Date.parse(b.creadoEn) || 0) - (Date.parse(a.creadoEn) || 0);
     });
 
@@ -666,7 +678,7 @@ export const inicializarMedicacion = async () => {
         creadoEn: ahora,
       });
 
-      tratamientosActuales.push(nuevoTratamiento);
+      tratamientosRegistrados.push(nuevoTratamiento);
       renderizarTratamientos();
 
       formulario.reset();

@@ -174,6 +174,12 @@ También permitirá incorporar nuevos síntomas y modificar los existentes.
   Los botones se bloquean durante el envío y los formularios conservan los datos
   si falla la API. Si se crea un medicamento pero falla su tratamiento, el
   reintento reutiliza el medicamento creado.
+- **Tratamientos actuales:** solo muestra tarjetas si `fechaInicio <= hoy` y,
+  cuando hay fecha de fin, `hoy <= fechaFin`. Se usa la fecha local y se incluyen
+  los días de inicio y fin. El filtro se aplica al cargar y tras guardar.
+  Los futuros y finalizados permanecen guardados, pero no se muestran. Si no
+  hay vigentes aparece «No tienes tratamientos vigentes». Los medicamentos
+  sueltos solo aparecen en el desplegable, nunca generan tarjetas propias.
 
 **Datos guardados:**
 

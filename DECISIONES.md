@@ -35,3 +35,11 @@
 - Alternativas consideradas: Formulario único, dosis duplicada en tratamientos y conservación parcial de horarios.
 - Consecuencias y limitaciones: Sustituye la decisión de #17 sobre dónde guardar la dosis; modificar un medicamento afecta a sus tratamientos asociados. Los medicamentos guardan solo `id`, `nombre` y `dosisPrescritaTexto`. La migración conserva el medicamento original y crea una variante con la dosis del tratamiento existente; este conserva su identificador y fechas, elimina la dosis duplicada y usa `horas: []` con el aviso «Horarios no registrados», sin inventar horas ni alterar tomas históricas. Los tratamientos nuevos deben completar todas las horas. Edición y registro automático de tomas quedan fuera del incremento.
 - Ayuda de la IA: Inspección del código y los datos, comparación de alternativas y propuesta de migración y verificaciones.
+
+## 2026-12-12 · #19 · Mostrar únicamente tratamientos vigentes
+
+- Elección: Incluir un tratamiento si `fechaInicio <= hoy` y no tiene fecha de fin o `hoy <= fechaFin`, usando la fecha local actual.
+- Motivo expresado por la estudiante: No descartar los que se registran y comienzan el mismo día.
+- Alternativas consideradas: Exigir una fecha de inicio estrictamente anterior a hoy.
+- Consecuencias y limitaciones: Inicio y fin incluidos; futuros y finalizados permanecen guardados, pero no aparecen en tarjetas. El filtro se recalcula al cargar y tras guardar, sin actualización automática al cambiar de día. Los medicamentos sueltos siguen disponibles en el desplegable y no generan tarjetas.
+- Ayuda de la IA: Aclaración de los límites de fechas y propuesta de comprobaciones.
