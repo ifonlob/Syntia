@@ -561,6 +561,7 @@
       "actualizadoEn": "2026-10-20T09:00:00"
     }
   ],
+  "tratamientos": [],
   "tomasMedicacion": [
     {
       "id": "toma-001",
