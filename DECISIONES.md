@@ -67,3 +67,11 @@
 - Alternativas consideradas: Opciones visibles deshabilitadas y un único registro con los datos agrupados.
 - Consecuencias y limitaciones: La compensación también puede fallar; no es una transacción ni garantiza «todo o nada». Se conservan el formulario y los identificadores del intento en memoria para reintentar la limpieza antes de permitir otro guardado. No se debe abandonar la vista si la limpieza está pendiente. Se retiran únicamente las 18 notas individuales de apariciones de síntomas, sin crear una copia local adicional por indicación de la estudiante; se mantienen notas personales, descripciones del catálogo y notas de medicación.
 - Ayuda de la IA: Comparación de alternativas y delimitación de recuperación y pruebas.
+
+## 2026-12-12 · #3 · Confirmación de tomas y fecha del registro
+
+- Elección: Mostrar los tratamientos vigentes en la fecha de la entrada, sin confirmar ninguna toma automáticamente. Si faltan horarios, no inventarlos. Guardar únicamente las tomas confirmadas.
+- Motivo expresado por la estudiante: Facilitar el registro sin asumir consumo ni incumplimiento y mantener la coherencia temporal.
+- Alternativas consideradas: Añadir la medicación desde el selector, registrar explícitamente que no hubo tomas y usar la fecha actual.
+- Consecuencias y limitaciones: Ausencia de tomas significa exclusivamente «sin tomas registradas». Cambiar de fecha con medicación modificada exige confirmación: aceptar descarta solo esa medicación pendiente; cancelar conserva fecha y formulario. Los tratamientos no se modifican.
+- Ayuda de la IA: Comparación de alternativas y preparación de criterios y pruebas.

@@ -86,6 +86,9 @@ export const limpiarIntentoEntrada = async (intento) => {
   for (const id of intento.aparicionesIds) {
     await borrarSiExiste("aparicionesSintomas", id);
   }
+  for (const id of intento.tomasIds ?? []) {
+    await borrarSiExiste("tomasMedicacion", id);
+  }
   // Si falla el borrado de un hijo, se conserva la entrada para no dejarlo huérfano.
   if (intento.entradaIntentada) {
     await borrarSiExiste("entradasDiarias", intento.entradaId);
@@ -95,12 +98,14 @@ export const limpiarIntentoEntrada = async (intento) => {
 export const crearEntradaConSintomas = async (
   entrada,
   sintomas,
-  sesionValida
+  sesionValida,
+  tomas = []
 ) => {
   const intento = {
     entradaId: `entrada-${crypto.randomUUID()}`,
     entradaIntentada: false,
     aparicionesIds: [],
+    tomasIds: [],
   };
   const comprobarSesion = () => {
     if (!sesionValida()) throw new Error("La sesión ha cambiado.");
@@ -125,6 +130,21 @@ export const crearEntradaConSintomas = async (
         definicionSintomaId: sintoma.id,
         nombreRegistrado: sintoma.nombre,
         intensidad: sintoma.intensidad,
+        creadoEn: entrada.creadoEn,
+      });
+    }
+    for (const toma of tomas) {
+      comprobarSesion();
+      const id = `toma-${crypto.randomUUID()}`;
+      intento.tomasIds.push(id);
+      await crear("tomasMedicacion", {
+        id,
+        entradaId: intento.entradaId,
+        medicamentoId: toma.medicamentoId,
+        nombreMedicamentoRegistrado: toma.nombreMedicamentoRegistrado,
+        dosisTexto: toma.dosisTexto,
+        hora: toma.hora,
+        estado: "tomada",
         creadoEn: entrada.creadoEn,
       });
     }

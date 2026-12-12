@@ -8,6 +8,7 @@ import {
   obtenerFechaHoy,
   validarFechaEntrada,
   validarHorasSueno,
+  validarHoraToma,
   validarIntensidadSintoma,
   validarNivelDiario,
 } from "./validacion.js";
@@ -35,7 +36,11 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   if (!sesionInicial) return;
 
   avisoSesion.hidden = true;
-  const catalogo = await obtenerTodos("definicionesSintomas");
+  const [catalogo, tratamientos, medicamentos] = await Promise.all([
+    obtenerTodos("definicionesSintomas"),
+    obtenerTodos("tratamientos"),
+    obtenerTodos("medicamentos"),
+  ]);
   if (obtenerSesion()?.id !== sesionInicial.id) {
     avisoSesion.hidden = false;
     return;
@@ -91,6 +96,13 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
         <p class="entrada-sintomas__estado" role="status"></p>
         <ul class="entrada-sintomas__lista"></ul>
       </section>
+      <section class="entrada-medicacion campo-entrada campo-entrada--ancho">
+        <h3>Tomas de tratamientos</h3>
+        <p>Revisa las horas y confirma solo las tomas realizadas.
+          Sin confirmar significa únicamente «sin tomas registradas».</p>
+        <p class="entrada-medicacion__estado" role="status"></p>
+        <ul class="entrada-medicacion__lista"></ul>
+      </section>
     </fieldset>
     <button class="boton boton--principal formulario-entrada__enviar" type="submit">
       Guardar entrada
@@ -110,10 +122,21 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   const listaSintomas = formulario.querySelector(".entrada-sintomas__lista");
   const avisoSintomas = formulario.querySelector(".entrada-sintomas__estado");
   const seleccionados = new Map();
+  const listaMedicacion = formulario.querySelector(
+    ".entrada-medicacion__lista"
+  );
+  const avisoMedicacion = formulario.querySelector(
+    ".entrada-medicacion__estado"
+  );
+  let tomasPendientes = [];
+  let medicacionModificada = false;
   let contadorSintomas = 0;
   const obtenerCampos = () => [
     ...camposBase,
     ...[...seleccionados.values()].map((item) => item.campo),
+    ...tomasPendientes
+      .filter((toma) => toma.confirmacion.checked)
+      .map((toma) => toma.campo),
   ];
   const botonHistorial = document.createElement("button");
   botonHistorial.classList.add("boton", "boton--principal");
@@ -130,6 +153,7 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
 
   fecha.value = obtenerFechaHoy();
   fecha.max = obtenerFechaHoy();
+  let fechaAplicada = fecha.value;
   const tocados = new Set();
   let enviando = false;
   let guardado = false;
@@ -151,6 +175,8 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
         return validarHorasSueno(campo.value);
       case "intensidad":
         return validarIntensidadSintoma(campo.value);
+      case "horaToma":
+        return validarHoraToma(campo.value);
       default:
         return validarNivelDiario(campo.value);
     }
@@ -173,15 +199,130 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
       enviando ||
       guardado ||
       Boolean(limpiezaPendiente) ||
+      fecha.value !== fechaAplicada ||
       obtenerCampos().some(obtenerError);
     botonLimpiar.hidden = !limpiezaPendiente;
     botonLimpiar.disabled = enviando || !limpiezaPendiente;
+    if (listaMedicacion.childElementCount) {
+      const confirmadas = tomasPendientes.filter(
+        (toma) => toma.confirmacion.checked
+      ).length;
+      avisoMedicacion.textContent =
+        `Tratamientos vigentes el ${fechaAplicada}. ` +
+        `Tomas confirmadas: ${confirmadas}.`;
+    }
   };
 
   const mostrarEstado = (mensaje, error = false) => {
     estado.textContent = mensaje;
     estado.dataset.error = String(error);
   };
+
+  const cargarTratamientos = () => {
+    tomasPendientes.forEach(({ campo }) => tocados.delete(campo));
+    tomasPendientes = [];
+    medicacionModificada = false;
+    listaMedicacion.replaceChildren();
+    const vigentes = tratamientos.filter(
+      (tratamiento) =>
+        tratamiento.fechaInicio <= fechaAplicada &&
+        (!tratamiento.fechaFin || fechaAplicada <= tratamiento.fechaFin)
+    );
+    avisoMedicacion.textContent = vigentes.length
+      ? `Tratamientos vigentes el ${fechaAplicada}. Ninguna toma confirmada.`
+      : "No hay tratamientos vigentes para esta fecha.";
+
+    vigentes.forEach((tratamiento, indiceTratamiento) => {
+      const medicamento = medicamentos.find(
+        (item) => item.id === tratamiento.medicamentoId
+      );
+      const tarjeta = document.createElement("li");
+      tarjeta.classList.add("entrada-medicacion__tratamiento");
+      const nombre = document.createElement("h4");
+      nombre.textContent = medicamento?.nombre ?? "Medicamento no disponible";
+      const dosis = document.createElement("p");
+      dosis.textContent = medicamento
+        ? `Dosis: ${medicamento.dosisPrescritaTexto}`
+        : "No se pueden registrar tomas sin el medicamento asociado.";
+      tarjeta.append(nombre, dosis);
+      listaMedicacion.append(tarjeta);
+      if (!medicamento) return;
+
+      const horas = tratamiento.horas ?? [];
+      const cantidad = Math.max(horas.length, tratamiento.vecesAlDia);
+      for (let indice = 0; indice < cantidad; indice++) {
+        const fila = document.createElement("div");
+        fila.classList.add("entrada-medicacion__toma");
+        const campo = document.createElement("input");
+        campo.type = "time";
+        campo.name = "horaToma";
+        campo.id = `entrada-toma-${indiceTratamiento}-${indice}`;
+        campo.value = horas[indice] ?? "";
+        campo.setAttribute("aria-invalid", "false");
+        const etiqueta = document.createElement("label");
+        etiqueta.htmlFor = campo.id;
+        etiqueta.textContent = `Hora de ${medicamento.nombre}, toma ${indice + 1}`;
+        const error = document.createElement("p");
+        error.id = `error-${campo.id}`;
+        error.classList.add("campo-entrada__error");
+        campo.setAttribute("aria-describedby", error.id);
+        const contenedorHora = document.createElement("div");
+        contenedorHora.classList.add("campo-entrada");
+        contenedorHora.append(etiqueta, campo, error);
+        const confirmacion = document.createElement("input");
+        confirmacion.type = "checkbox";
+        confirmacion.id = `confirmar-${campo.id}`;
+        const etiquetaConfirmacion = document.createElement("label");
+        etiquetaConfirmacion.classList.add("entrada-medicacion__confirmacion");
+        etiquetaConfirmacion.htmlFor = confirmacion.id;
+        etiquetaConfirmacion.append(
+          confirmacion,
+          `Confirmo la toma ${indice + 1} de ${medicamento.nombre}`
+        );
+        campo.addEventListener("input", () => {
+          medicacionModificada = true;
+        });
+        confirmacion.addEventListener("change", () => {
+          medicacionModificada = true;
+          campo.required = confirmacion.checked;
+          if (!confirmacion.checked) {
+            tocados.delete(campo);
+            error.textContent = "";
+            campo.setAttribute("aria-invalid", "false");
+          }
+          actualizarSesion();
+        });
+        fila.append(contenedorHora, etiquetaConfirmacion);
+        tarjeta.append(fila);
+        tomasPendientes.push({ medicamento, campo, confirmacion });
+      }
+    });
+  };
+
+  const aplicarFecha = () => {
+    if (validarFechaEntrada(fecha.value)) return false;
+    if (fecha.value === fechaAplicada) return true;
+    if (
+      medicacionModificada &&
+      !window.confirm(
+        "Cambiar la fecha descartará los datos de medicación pendientes. " +
+          "Se conservarán los síntomas y los demás campos. ¿Quieres cambiar la fecha?"
+      )
+    ) {
+      fecha.value = fechaAplicada;
+    } else {
+      fechaAplicada = fecha.value;
+      cargarTratamientos();
+    }
+    fechaDuplicada = null;
+    mostrarError(fecha);
+    actualizarSesion();
+    return true;
+  };
+
+  fecha.addEventListener("change", () => {
+    if (!enviando && !guardado && !limpiezaPendiente) aplicarFecha();
+  });
 
   const actualizarSelectorSintomas = () => {
     const disponibles = catalogo.filter(
@@ -314,6 +455,11 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
       return;
     }
 
+    if (!aplicarFecha()) {
+      mostrarError(fecha);
+      actualizarSesion();
+      return;
+    }
     fecha.max = obtenerFechaHoy();
     obtenerCampos().forEach((campo) => tocados.add(campo));
     const invalidos = obtenerCampos().filter((campo) => mostrarError(campo));
@@ -368,7 +514,15 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
           nombre: sintoma.nombre,
           intensidad: Number(campo.value),
         })),
-        sesionValida
+        sesionValida,
+        tomasPendientes
+          .filter((toma) => toma.confirmacion.checked)
+          .map(({ medicamento, campo }) => ({
+            medicamentoId: medicamento.id,
+            nombreMedicamentoRegistrado: medicamento.nombre,
+            dosisTexto: medicamento.dosisPrescritaTexto,
+            hora: campo.value,
+          }))
       );
       guardado = true;
       mostrarEstado("Entrada guardada correctamente.");
@@ -392,5 +546,6 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   });
 
   actualizarSelectorSintomas();
+  cargarTratamientos();
   actualizarSesion();
 };

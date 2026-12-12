@@ -144,7 +144,26 @@ y de los ejemplos, sin crear otra copia local por indicación de la estudiante.
 Se mantienen las notas personales del día, las descripciones del catálogo y
 las notas de las tomas de medicación.
 
-**Ampliaciones previstas:** tomas de medicación y edición de entradas
+**Tomas de tratamientos:**
+
+Se muestran los tratamientos vigentes en la fecha de la entrada, incluyendo
+los días de inicio y fin. Los horarios registrados se proponen como campos
+editables, sin confirmar ninguna toma. Si no existen horarios, se ofrecen
+campos vacíos según la frecuencia del tratamiento.
+
+Solo se guardan las tomas marcadas como confirmadas, con hora válida y la dosis
+del medicamento. Se permite guardar sin confirmar ninguna: esto significa
+únicamente «sin tomas registradas», no ausencia de consumo ni incumplimiento.
+Los tratamientos permanecen intactos.
+
+Cambiar la fecha tras modificar la medicación exige confirmar el descarte de
+esa medicación pendiente. Aceptar carga los tratamientos de la nueva fecha sin
+tomas confirmadas; cancelar restaura la fecha y conserva todos los datos.
+Los síntomas y demás campos se mantienen. Las tomas guardadas se consultan en
+Historial. Ante un fallo, la compensación incluye las tomas del intento antes
+de borrar la entrada, con los mismos límites de recuperación descritos arriba.
+
+**Ampliaciones previstas:** medicación puntual y edición de entradas
 (incluida la opción «Editar entrada» cuando ya existe una para ese día).
 
 **Información y campos del alcance completo:**

@@ -4069,6 +4069,41 @@
     list-style: none;
   }
 
+  .entrada-medicacion__lista {
+    display: grid;
+    gap: var(--space-4);
+    list-style: none;
+  }
+
+  .entrada-medicacion__tratamiento {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .entrada-medicacion__toma {
+    display: grid;
+    gap: var(--space-3);
+  }
+
+  .entrada-medicacion__confirmacion {
+    display: flex;
+    align-items: start;
+    gap: var(--space-3);
+  }
+
+  .entrada-medicacion__confirmacion input {
+    inline-size: 1.25rem;
+    block-size: 1.25rem;
+    padding: 0;
+    flex-shrink: 0;
+  }
+
   .entrada-sintomas__seleccion {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
