@@ -72,3 +72,71 @@ export const borrar = async (coleccion, id) => {
 
   return true;
 };
+
+// Solo recibe identificadores propios de un intento; nunca busca datos por fecha.
+export const limpiarIntentoEntrada = async (intento) => {
+  const borrarSiExiste = async (coleccion, id) => {
+    try {
+      await borrar(coleccion, id);
+    } catch (error) {
+      if (error.status !== 404) throw error;
+    }
+  };
+
+  for (const id of intento.aparicionesIds) {
+    await borrarSiExiste("aparicionesSintomas", id);
+  }
+  // Si falla el borrado de un hijo, se conserva la entrada para no dejarlo huérfano.
+  if (intento.entradaIntentada) {
+    await borrarSiExiste("entradasDiarias", intento.entradaId);
+  }
+};
+
+export const crearEntradaConSintomas = async (
+  entrada,
+  sintomas,
+  sesionValida
+) => {
+  const intento = {
+    entradaId: `entrada-${crypto.randomUUID()}`,
+    entradaIntentada: false,
+    aparicionesIds: [],
+  };
+  const comprobarSesion = () => {
+    if (!sesionValida()) throw new Error("La sesión ha cambiado.");
+  };
+
+  try {
+    comprobarSesion();
+    intento.entradaIntentada = true;
+    const creada = await crear("entradasDiarias", {
+      ...entrada,
+      id: intento.entradaId,
+    });
+
+    for (const sintoma of sintomas) {
+      comprobarSesion();
+      const id = `aparicion-${crypto.randomUUID()}`;
+      // Se registra antes del POST: su respuesta podría perderse tras guardar.
+      intento.aparicionesIds.push(id);
+      await crear("aparicionesSintomas", {
+        id,
+        entradaId: intento.entradaId,
+        definicionSintomaId: sintoma.id,
+        nombreRegistrado: sintoma.nombre,
+        intensidad: sintoma.intensidad,
+        creadoEn: entrada.creadoEn,
+      });
+    }
+    comprobarSesion();
+    return creada;
+  } catch (error) {
+    try {
+      await limpiarIntentoEntrada(intento);
+    } catch (errorLimpieza) {
+      error.intentoPendiente = intento;
+      error.errorLimpieza = errorLimpieza;
+    }
+    throw error;
+  }
+};

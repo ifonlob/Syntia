@@ -1,13 +1,18 @@
-import { crear, obtenerTodos } from "./almacen.js";
+import {
+  crearEntradaConSintomas,
+  limpiarIntentoEntrada,
+  obtenerTodos,
+} from "./almacen.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import {
   obtenerFechaHoy,
   validarFechaEntrada,
   validarHorasSueno,
+  validarIntensidadSintoma,
   validarNivelDiario,
 } from "./validacion.js";
 
-export const inicializarNuevaEntrada = (verHistorial) => {
+export const inicializarNuevaEntrada = async (verHistorial) => {
   const contenedor = document.querySelector(".contenido-seccion");
   if (!contenedor) return;
 
@@ -28,6 +33,13 @@ export const inicializarNuevaEntrada = (verHistorial) => {
 
   const sesionInicial = obtenerSesion();
   if (!sesionInicial) return;
+
+  avisoSesion.hidden = true;
+  const catalogo = await obtenerTodos("definicionesSintomas");
+  if (obtenerSesion()?.id !== sesionInicial.id) {
+    avisoSesion.hidden = false;
+    return;
+  }
 
   const formulario = document.createElement("form");
   formulario.classList.add("formulario-entrada");
@@ -68,6 +80,17 @@ export const inicializarNuevaEntrada = (verHistorial) => {
         <label for="entrada-notas">Nota personal (opcional)</label>
         <textarea id="entrada-notas" name="notas" rows="4"></textarea>
       </div>
+      <section class="entrada-sintomas campo-entrada campo-entrada--ancho">
+        <h3>Síntomas del día</h3>
+        <label for="entrada-sintoma">Añadir un síntoma (opcional)</label>
+        <select id="entrada-sintoma" aria-describedby="ayuda-entrada-sintomas"></select>
+        <p id="ayuda-entrada-sintomas">
+          Selecciona un síntoma e indica su intensidad de 0 a 10.
+          Puedes quitarlo antes de guardar.
+        </p>
+        <p class="entrada-sintomas__estado" role="status"></p>
+        <ul class="entrada-sintomas__lista"></ul>
+      </section>
     </fieldset>
     <button class="boton boton--principal formulario-entrada__enviar" type="submit">
       Guardar entrada
@@ -75,20 +98,34 @@ export const inicializarNuevaEntrada = (verHistorial) => {
     <p class="formulario-entrada__estado" role="status"></p>
   `;
   const grupo = formulario.querySelector("fieldset");
-  const campos = [...formulario.querySelectorAll("input")];
+  const camposBase = [...formulario.querySelectorAll("input")];
   const fecha = formulario.querySelector('[name="fecha"]');
   const horasSueno = formulario.querySelector('[name="horasSueno"]');
   const nivelEnergia = formulario.querySelector('[name="nivelEnergia"]');
   const nivelEstres = formulario.querySelector('[name="nivelEstres"]');
   const notas = formulario.querySelector('[name="notas"]');
   const botonGuardar = formulario.querySelector('button[type="submit"]');
-  const estado = formulario.querySelector('[role="status"]');
+  const estado = formulario.querySelector(".formulario-entrada__estado");
+  const selectorSintomas = formulario.querySelector("#entrada-sintoma");
+  const listaSintomas = formulario.querySelector(".entrada-sintomas__lista");
+  const avisoSintomas = formulario.querySelector(".entrada-sintomas__estado");
+  const seleccionados = new Map();
+  let contadorSintomas = 0;
+  const obtenerCampos = () => [
+    ...camposBase,
+    ...[...seleccionados.values()].map((item) => item.campo),
+  ];
   const botonHistorial = document.createElement("button");
   botonHistorial.classList.add("boton", "boton--principal");
   botonHistorial.type = "button";
   botonHistorial.textContent = "Ver Historial";
   botonHistorial.hidden = true;
-  formulario.append(botonHistorial);
+  const botonLimpiar = document.createElement("button");
+  botonLimpiar.type = "button";
+  botonLimpiar.classList.add("boton", "boton--principal");
+  botonLimpiar.textContent = "Reintentar limpieza";
+  botonLimpiar.hidden = true;
+  formulario.append(botonHistorial, botonLimpiar);
   contenedor.append(formulario);
 
   fecha.value = obtenerFechaHoy();
@@ -97,6 +134,7 @@ export const inicializarNuevaEntrada = (verHistorial) => {
   let enviando = false;
   let guardado = false;
   let fechaDuplicada = null;
+  let limpiezaPendiente = null;
 
   const sesionValida = () => obtenerSesion()?.id === sesionInicial.id;
 
@@ -111,6 +149,8 @@ export const inicializarNuevaEntrada = (verHistorial) => {
         );
       case "horasSueno":
         return validarHorasSueno(campo.value);
+      case "intensidad":
+        return validarIntensidadSintoma(campo.value);
       default:
         return validarNivelDiario(campo.value);
     }
@@ -126,9 +166,16 @@ export const inicializarNuevaEntrada = (verHistorial) => {
   const actualizarSesion = () => {
     const valida = sesionValida();
     avisoSesion.hidden = valida;
-    grupo.disabled = !valida || enviando || guardado;
+    grupo.disabled =
+      !valida || enviando || guardado || Boolean(limpiezaPendiente);
     botonGuardar.disabled =
-      !valida || enviando || guardado || campos.some(obtenerError);
+      !valida ||
+      enviando ||
+      guardado ||
+      Boolean(limpiezaPendiente) ||
+      obtenerCampos().some(obtenerError);
+    botonLimpiar.hidden = !limpiezaPendiente;
+    botonLimpiar.disabled = enviando || !limpiezaPendiente;
   };
 
   const mostrarEstado = (mensaje, error = false) => {
@@ -136,21 +183,121 @@ export const inicializarNuevaEntrada = (verHistorial) => {
     estado.dataset.error = String(error);
   };
 
+  const actualizarSelectorSintomas = () => {
+    const disponibles = catalogo.filter(
+      (sintoma) => !seleccionados.has(String(sintoma.id))
+    );
+    selectorSintomas.replaceChildren(
+      new Option(
+        disponibles.length
+          ? "Selecciona un síntoma"
+          : "No hay más síntomas disponibles",
+        ""
+      ),
+      ...disponibles.map(
+        (sintoma) => new Option(sintoma.nombre, String(sintoma.id))
+      )
+    );
+    selectorSintomas.disabled = disponibles.length === 0;
+  };
+
+  selectorSintomas.addEventListener("change", () => {
+    if (enviando || guardado || limpiezaPendiente) return;
+    const id = selectorSintomas.value;
+    const sintoma = catalogo.find((item) => String(item.id) === id);
+    if (!sintoma || seleccionados.has(id)) return;
+
+    contadorSintomas++;
+    const elemento = document.createElement("li");
+    elemento.classList.add("entrada-sintomas__seleccion");
+    const nombre = document.createElement("h4");
+    nombre.textContent = sintoma.nombre;
+    const campo = document.createElement("input");
+    campo.type = "number";
+    campo.name = "intensidad";
+    campo.min = "0";
+    campo.max = "10";
+    campo.step = "1";
+    campo.required = true;
+    campo.id = `entrada-intensidad-${contadorSintomas}`;
+    campo.setAttribute("aria-invalid", "false");
+    const etiqueta = document.createElement("label");
+    etiqueta.htmlFor = campo.id;
+    etiqueta.textContent = `Intensidad de ${sintoma.nombre} (0–10)`;
+    const error = document.createElement("p");
+    error.id = `error-${campo.id}`;
+    error.classList.add("campo-entrada__error");
+    campo.setAttribute("aria-describedby", error.id);
+    const campoContenedor = document.createElement("div");
+    campoContenedor.classList.add("campo-entrada");
+    campoContenedor.append(etiqueta, campo, error);
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.classList.add("boton", "boton--principal");
+    quitar.textContent = "Quitar";
+    quitar.setAttribute("aria-label", `Quitar ${sintoma.nombre}`);
+    quitar.addEventListener("click", () => {
+      if (enviando || guardado || limpiezaPendiente) return;
+      seleccionados.delete(id);
+      tocados.delete(campo);
+      elemento.remove();
+      actualizarSelectorSintomas();
+      actualizarSesion();
+      avisoSintomas.textContent = `${sintoma.nombre} quitado de la entrada.`;
+      selectorSintomas.focus();
+    });
+    elemento.append(nombre, campoContenedor, quitar);
+    seleccionados.set(id, { sintoma, campo });
+    listaSintomas.append(elemento);
+    actualizarSelectorSintomas();
+    actualizarSesion();
+    avisoSintomas.textContent = `${sintoma.nombre} añadido a la entrada.`;
+  });
+
   document.addEventListener(EVENTO_SESION, actualizarSesion);
   botonHistorial.addEventListener("click", () => {
     document.removeEventListener(EVENTO_SESION, actualizarSesion);
     verHistorial();
   });
 
+  botonLimpiar.addEventListener("click", async () => {
+    if (!limpiezaPendiente || enviando) return;
+    enviando = true;
+    actualizarSesion();
+    mostrarEstado("Reintentando la limpieza…");
+    try {
+      await limpiarIntentoEntrada(limpiezaPendiente);
+      limpiezaPendiente = null;
+      mostrarEstado(
+        "Limpieza completada. Se conserva el formulario para reintentar el guardado."
+      );
+    } catch (error) {
+      console.error("No se pudo completar la limpieza:", error);
+      mostrarEstado(
+        "La limpieza sigue pendiente. Puede haber datos parciales. No cierres esta vista y vuelve a reintentar la limpieza.",
+        true
+      );
+    } finally {
+      enviando = false;
+      actualizarSesion();
+    }
+  });
+
   formulario.addEventListener("focusout", ({ target }) => {
-    if (!campos.includes(target) || enviando || guardado) return;
+    if (
+      !obtenerCampos().includes(target) ||
+      enviando ||
+      guardado ||
+      limpiezaPendiente
+    )
+      return;
     tocados.add(target);
     mostrarError(target);
     actualizarSesion();
   });
 
   formulario.addEventListener("input", ({ target }) => {
-    if (enviando || guardado) return;
+    if (enviando || guardado || limpiezaPendiente) return;
     fecha.max = obtenerFechaHoy();
     if (target === fecha) fechaDuplicada = null;
     mostrarEstado("");
@@ -161,15 +308,15 @@ export const inicializarNuevaEntrada = (verHistorial) => {
 
   formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    if (enviando || guardado) return;
+    if (enviando || guardado || limpiezaPendiente) return;
     if (!sesionValida()) {
       actualizarSesion();
       return;
     }
 
     fecha.max = obtenerFechaHoy();
-    campos.forEach((campo) => tocados.add(campo));
-    const invalidos = campos.filter((campo) => mostrarError(campo));
+    obtenerCampos().forEach((campo) => tocados.add(campo));
+    const invalidos = obtenerCampos().filter((campo) => mostrarError(campo));
     actualizarSesion();
     if (invalidos.length) {
       invalidos[0].focus();
@@ -206,24 +353,35 @@ export const inicializarNuevaEntrada = (verHistorial) => {
       comprobandoFecha = false;
       mostrarEstado("Guardando la entrada…");
       const ahora = new Date().toISOString();
-      await crear("entradasDiarias", {
-        fecha: fecha.value,
-        horasSueno: Number(horasSueno.value),
-        nivelEnergia: Number(nivelEnergia.value),
-        nivelEstres: Number(nivelEstres.value),
-        notas: notas.value.trim(),
-        creadoEn: ahora,
-        actualizadoEn: ahora,
-      });
+      await crearEntradaConSintomas(
+        {
+          fecha: fecha.value,
+          horasSueno: Number(horasSueno.value),
+          nivelEnergia: Number(nivelEnergia.value),
+          nivelEstres: Number(nivelEstres.value),
+          notas: notas.value.trim(),
+          creadoEn: ahora,
+          actualizadoEn: ahora,
+        },
+        [...seleccionados.values()].map(({ sintoma, campo }) => ({
+          id: sintoma.id,
+          nombre: sintoma.nombre,
+          intensidad: Number(campo.value),
+        })),
+        sesionValida
+      );
       guardado = true;
       mostrarEstado("Entrada guardada correctamente.");
       botonHistorial.hidden = false;
     } catch (error) {
       console.error("No se pudo guardar la entrada:", error);
+      limpiezaPendiente = error.intentoPendiente ?? null;
       mostrarEstado(
         comprobandoFecha
           ? "No se ha podido comprobar si existe una entrada para ese día. Inténtalo de nuevo."
-          : "No se ha podido guardar la entrada. Inténtalo de nuevo.",
+          : limpiezaPendiente
+            ? "No se ha podido guardar la entrada completa ni terminar la limpieza. Puede haber datos parciales. No cierres esta vista y pulsa Reintentar limpieza."
+            : "No se ha podido guardar la entrada completa. Se ha completado la limpieza del intento. Se conserva el formulario para reintentar.",
         true
       );
     } finally {
@@ -233,5 +391,6 @@ export const inicializarNuevaEntrada = (verHistorial) => {
     }
   });
 
+  actualizarSelectorSintomas();
   actualizarSesion();
 };

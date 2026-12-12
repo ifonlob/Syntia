@@ -118,9 +118,34 @@ La sesión solo controla la interfaz; no protege la API ni convierte los datos
 del prototipo en privados por usuario. La comprobación de fecha no es una
 restricción de unicidad real frente a escrituras simultáneas de varios clientes.
 
-**Ampliaciones previstas:** síntomas, tomas de medicación y edición de entradas
+**Síntomas en la entrada:**
+
+El selector permite añadir síntomas del catálogo a una previsualización, cada
+uno con intensidad entera obligatoria de 0 a 10 y botón «Quitar». Las opciones
+seleccionadas desaparecen y vuelven al quitarlas; no se borra el catálogo. Se
+permite guardar sin síntomas.
+
+La entrada y sus apariciones se guardan en colecciones separadas, con
+identificadores propios generados antes de cada envío. Si falla el guardado
+de la entrada, de una aparición o cambia la sesión durante el proceso, se
+intenta compensar borrando únicamente los registros de ese intento, primero
+las apariciones y después la entrada. Esto también permite localizar registros
+cuya respuesta de guardado se haya perdido.
+
+Si falla la limpieza, se conserva el formulario y se bloquea otro guardado.
+«Reintentar limpieza» permite volver a borrar los registros del intento sin
+duplicar la entrada. No se debe cerrar esa vista mientras quede una limpieza
+pendiente: el borrador y los identificadores de recuperación permanecen en
+memoria, no sobreviven a una recarga. No es una transacción; un fallo de red o
+una escritura aún en curso puede impedir confirmar el estado completo.
+
+Se ha retirado `nota` de las 18 apariciones de síntomas de los datos ficticios
+y de los ejemplos, sin crear otra copia local por indicación de la estudiante.
+Se mantienen las notas personales del día, las descripciones del catálogo y
+las notas de las tomas de medicación.
+
+**Ampliaciones previstas:** tomas de medicación y edición de entradas
 (incluida la opción «Editar entrada» cuando ya existe una para ese día).
-Este primer incremento no modifica las apariciones de síntomas ni las tomas.
 
 **Información y campos del alcance completo:**
 
@@ -158,7 +183,7 @@ Cada elemento del listado permitirá acceder a su ficha de detalle.
 - Horas de sueño.
 - Nivel de energía y estrés.
 - Listado de síntomas asociados.
-- Intensidad y observaciones de cada síntoma.
+- Intensidad de cada síntoma.
 - Medicación registrada y estado de cada toma.
 - Notas personales.
 

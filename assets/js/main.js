@@ -21,7 +21,7 @@ const cargarSeccion = async (seccionActual) => {
   try {
     switch (seccionActual) {
       case "nuevo-registro":
-        inicializarNuevaEntrada(async () => {
+        await inicializarNuevaEntrada(async () => {
           const url = new URL(window.location.href);
           url.searchParams.set("seccion", "historial");
           window.history.replaceState(null, "", url);

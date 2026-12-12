@@ -76,10 +76,6 @@ const cargarSintomas = (
     elemento.textContent = `${nombreSintoma}
 Intensidad: ${aparicion.intensidad}`;
 
-    if (aparicion.nota) {
-      elemento.textContent += `\nNota: ${aparicion.nota}`;
-    }
-
     contenedorSintomas.append(elemento);
   });
 };

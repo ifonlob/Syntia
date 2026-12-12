@@ -286,7 +286,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-002",
     nombreRegistrado: "Fatiga",
     intensidad: 3,
-    nota: "Leve al final de la tarde.",
     creadoEn: "2026-11-01T20:10:00",
   },
   {
@@ -295,7 +294,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-001",
     nombreRegistrado: "Dolor de cabeza",
     intensidad: 5,
-    nota: "Molestia moderada por la mañana.",
     creadoEn: "2026-11-02T21:05:00",
   },
   {
@@ -304,7 +302,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-002",
     nombreRegistrado: "Fatiga",
     intensidad: 6,
-    nota: "Cansancio durante varias horas.",
     creadoEn: "2026-11-02T21:05:00",
   },
   {
@@ -313,7 +310,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-004",
     nombreRegistrado: "Molestias digestivas",
     intensidad: 2,
-    nota: "Molestia breve después de comer.",
     creadoEn: "2026-11-03T20:45:00",
   },
   {
@@ -322,7 +318,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-001",
     nombreRegistrado: "Dolor de cabeza",
     intensidad: 7,
-    nota: "Mayor intensidad al final del día.",
     creadoEn: "2026-11-04T21:20:00",
   },
   {
@@ -331,7 +326,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-005",
     nombreRegistrado: "Mareo",
     intensidad: 3,
-    nota: "Sensación pasajera.",
     creadoEn: "2026-11-04T21:20:00",
   },
   {
@@ -340,7 +334,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-003",
     nombreRegistrado: "Dolor muscular",
     intensidad: 4,
-    nota: "Tensión en la zona cervical.",
     creadoEn: "2026-11-05T20:30:00",
   },
   {
@@ -349,7 +342,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-002",
     nombreRegistrado: "Fatiga",
     intensidad: 2,
-    nota: "Leve y puntual.",
     creadoEn: "2026-11-06T19:55:00",
   },
   {
@@ -358,7 +350,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-001",
     nombreRegistrado: "Dolor de cabeza",
     intensidad: 6,
-    nota: "Molestia más intensa por la mañana.",
     creadoEn: "2026-11-08T21:00:00",
   },
   {
@@ -367,7 +358,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-002",
     nombreRegistrado: "Fatiga",
     intensidad: 5,
-    nota: "Menos energía de lo habitual.",
     creadoEn: "2026-11-08T21:00:00",
   },
   {
@@ -376,7 +366,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-004",
     nombreRegistrado: "Molestias digestivas",
     intensidad: 3,
-    nota: "Molestias leves.",
     creadoEn: "2026-11-09T20:15:00",
   },
   {
@@ -385,7 +374,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-001",
     nombreRegistrado: "Dolor de cabeza",
     intensidad: 5,
-    nota: "Presión moderada.",
     creadoEn: "2026-11-10T21:15:00",
   },
   {
@@ -394,7 +382,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-003",
     nombreRegistrado: "Dolor muscular",
     intensidad: 4,
-    nota: "Molestias en espalda y hombros.",
     creadoEn: "2026-11-12T20:40:00",
   },
   {
@@ -403,7 +390,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-002",
     nombreRegistrado: "Fatiga",
     intensidad: 2,
-    nota: "Sensación de cansancio leve.",
     creadoEn: "2026-11-13T20:25:00",
   },
   {
@@ -412,7 +398,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-006",
     nombreRegistrado: "Cansancio",
     intensidad: 5,
-    nota: "Más notable al terminar la jornada.",
     creadoEn: "2026-11-15T21:10:00",
   },
   {
@@ -421,7 +406,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-003",
     nombreRegistrado: "Dolor muscular",
     intensidad: 3,
-    nota: "Molestia muscular puntual.",
     creadoEn: "2026-11-15T21:10:00",
   },
   {
@@ -430,7 +414,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-001",
     nombreRegistrado: "Dolor de cabeza",
     intensidad: 6,
-    nota: "Dolor de cabeza durante la mañana.",
     creadoEn: "2026-11-16T09:42:00",
   },
   {
@@ -439,7 +422,6 @@ export const aparicionesSintomas = [
     definicionSintomaId: "sintoma-002",
     nombreRegistrado: "Fatiga",
     intensidad: 4,
-    nota: "Fatiga ligera.",
     creadoEn: "2026-11-16T09:42:00",
   },
 ];

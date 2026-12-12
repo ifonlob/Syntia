@@ -3913,7 +3913,7 @@
     font-weight: 450;
   }
 
-  .campo-entrada :is(input, textarea),
+  .campo-entrada :is(input, select, textarea),
   .campo-sintomas :is(input, select, textarea),
   .campo-medicacion__control {
     inline-size: 100%;
@@ -3936,13 +3936,13 @@
     opacity: 1;
   }
 
-  .campo-entrada :is(input, textarea):hover,
+  .campo-entrada :is(input, select, textarea):hover,
   .campo-sintomas :is(input, select, textarea):hover,
   .campo-medicacion__control:hover {
     border-color: var(--border-default);
   }
 
-  .campo-entrada :is(input, textarea):focus-visible,
+  .campo-entrada :is(input, select, textarea):focus-visible,
   .campo-sintomas :is(input, select, textarea):focus-visible,
   .campo-medicacion__control:focus-visible {
     border-color: var(--focus-ring);
@@ -4061,6 +4061,33 @@
   .campo-entrada textarea,
   .campo-sintomas textarea {
     resize: vertical;
+  }
+
+  .entrada-sintomas__lista {
+    display: grid;
+    gap: var(--space-4);
+    list-style: none;
+  }
+
+  .entrada-sintomas__seleccion {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    overflow-wrap: anywhere;
+  }
+
+  .entrada-sintomas__seleccion > .campo-entrada {
+    grid-column: 1;
+  }
+
+  .entrada-sintomas__seleccion > button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 
   /* ==========================================

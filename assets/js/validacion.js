@@ -268,6 +268,16 @@ export const validarNivelDiario = (valor) => {
     : "Introduce un número entero del 1 al 10.";
 };
 
+export const validarIntensidadSintoma = (valor) => {
+  if (typeof valor !== "string" || valor.trim() === "") {
+    return "Introduce la intensidad del síntoma.";
+  }
+  const intensidad = Number(valor);
+  return Number.isInteger(intensidad) && intensidad >= 0 && intensidad <= 10
+    ? null
+    : "Introduce una intensidad entera de 0 a 10.";
+};
+
 export const validarFechaInicioTratamiento = (valor) => {
   if (!valor) {
     return "Introduce la fecha de inicio.";
