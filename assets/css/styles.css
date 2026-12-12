@@ -3877,6 +3877,14 @@
     display: none;
   }
 
+  .formulario-medicacion__horarios {
+    grid-column: 1 / -1;
+  }
+
+  .formulario-medicacion__horarios[hidden] {
+    display: none;
+  }
+
   .campo-medicacion--ancho {
     grid-column: 1 / -1;
   }

@@ -27,3 +27,11 @@
 - Alternativas consideradas: Descargar todas las coincidencias al filtrar y paginarlas en el navegador.
 - Consecuencias y limitaciones: Un filtro amplio no obliga a transferir todas las coincidencias; cambiar de página requiere consultar la API.
 - Ayuda de la IA: Comparó ambos flujos y explicó cómo calcular las páginas a partir del total filtrado.
+
+## 2026-12-12 · #19 · Medicamentos independientes y horarios de tratamientos
+
+- Elección: Medicamento con identificador, nombre y dosis; tratamiento con referencia al medicamento, veces al día, horas y vigencia. Alta independiente y regeneración de horarios vacíos al cambiar la frecuencia.
+- Motivo expresado por la estudiante: Separar medicamentos puntuales de tratamientos, evitar inconsistencias y permitir un mismo nombre con dosis diferentes.
+- Alternativas consideradas: Formulario único, dosis duplicada en tratamientos y conservación parcial de horarios.
+- Consecuencias y limitaciones: Sustituye la decisión de #17 sobre dónde guardar la dosis; modificar un medicamento afecta a sus tratamientos asociados. Los medicamentos guardan solo `id`, `nombre` y `dosisPrescritaTexto`. La migración conserva el medicamento original y crea una variante con la dosis del tratamiento existente; este conserva su identificador y fechas, elimina la dosis duplicada y usa `horas: []` con el aviso «Horarios no registrados», sin inventar horas ni alterar tomas históricas. Los tratamientos nuevos deben completar todas las horas. Edición y registro automático de tomas quedan fuera del incremento.
+- Ayuda de la IA: Inspección del código y los datos, comparación de alternativas y propuesta de migración y verificaciones.

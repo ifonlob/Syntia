@@ -3,8 +3,9 @@
 import { obtenerTodos, crear } from "./almacen.js";
 import {
   validarNombreMedicamento,
-  validarDosisTratamiento,
+  validarDosisMedicamento,
   validarVecesAlDia,
+  validarHoraToma,
   validarFechaInicioTratamiento,
   validarVigenciaTratamiento,
 } from "./validacion.js";
@@ -36,6 +37,7 @@ const crearCampo = ({
   ayuda,
   opcional = false,
   anchoCompleto = false,
+  prefijo = "tratamiento",
 }) => {
   const contenedor = crearElemento(
     "section",
@@ -43,7 +45,7 @@ const crearCampo = ({
       ? "campo-medicacion campo-medicacion--ancho"
       : "campo-medicacion"
   );
-  const identificador = `tratamiento-${nombre}`;
+  const identificador = `${prefijo}-${nombre}`;
   const idError = `error-${identificador}`;
 
   const etiquetaElemento = crearElemento(
@@ -74,6 +76,7 @@ const crearCampo = ({
   control.classList.add("campo-medicacion__control");
   control.id = identificador;
   control.name = nombre;
+  control.required = !opcional;
   control.setAttribute("aria-invalid", "false");
   control.setAttribute("aria-describedby", idError);
 
@@ -84,10 +87,133 @@ const crearCampo = ({
 
   if (ayuda) {
     const elementoAyuda = crearElemento("p", "campo-medicacion__ayuda", ayuda);
+    elementoAyuda.id = `ayuda-${identificador}`;
+    control.setAttribute("aria-describedby", `${elementoAyuda.id} ${idError}`);
     contenedor.insertBefore(elementoAyuda, error);
   }
 
   return { contenedor, control, error };
+};
+
+const mostrarError = (campo, mensajeError) => {
+  const elementoError = document.getElementById(`error-${campo.id}`);
+
+  if (elementoError) elementoError.textContent = mensajeError ?? "";
+  campo.setAttribute("aria-invalid", String(Boolean(mensajeError)));
+};
+
+const crearFormularioMedicamento = (alGuardar) => {
+  const formulario = crearElemento("form", "formulario-medicacion");
+  formulario.method = "post";
+  formulario.noValidate = true;
+
+  const grupo = crearElemento("fieldset", "formulario-medicacion__grupo");
+  grupo.append(
+    crearElemento(
+      "legend",
+      "formulario-medicacion__leyenda",
+      "Nuevo medicamento"
+    )
+  );
+
+  const campoNombre = crearCampo({
+    nombre: "nombre",
+    etiqueta: "Nombre del medicamento",
+    prefijo: "medicamento",
+  });
+  const campoDosis = crearCampo({
+    nombre: "dosis",
+    etiqueta: "Dosis",
+    prefijo: "medicamento",
+  });
+  campoDosis.control.maxLength = 80;
+  campoDosis.control.placeholder = "Por ejemplo, 1 comprimido";
+  grupo.append(campoNombre.contenedor, campoDosis.contenedor);
+
+  const botonGuardar = crearElemento(
+    "button",
+    "boton boton--principal formulario-medicacion__enviar",
+    "Guardar medicamento"
+  );
+  botonGuardar.type = "submit";
+  const estado = crearElemento("p", "formulario-medicacion__estado");
+  estado.setAttribute("role", "status");
+  formulario.append(grupo, botonGuardar, estado);
+
+  const campos = [campoNombre.control, campoDosis.control];
+  const camposTocados = new Set();
+  let enviando = false;
+
+  const obtenerError = (campo) =>
+    campo === campoNombre.control
+      ? validarNombreMedicamento(campo.value)
+      : validarDosisMedicamento(campo.value);
+
+  const actualizarBoton = () => {
+    botonGuardar.disabled = enviando || campos.some(obtenerError);
+  };
+
+  formulario.addEventListener("focusout", (evento) => {
+    const campo = evento.target;
+    if (!campos.includes(campo)) return;
+
+    camposTocados.add(campo);
+    mostrarError(campo, obtenerError(campo));
+    actualizarBoton();
+  });
+
+  formulario.addEventListener("input", (evento) => {
+    const campo = evento.target;
+    if (!campos.includes(campo)) return;
+
+    estado.textContent = "";
+    if (camposTocados.has(campo)) mostrarError(campo, obtenerError(campo));
+    actualizarBoton();
+  });
+
+  formulario.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    if (enviando) return;
+
+    campos.forEach((campo) => {
+      camposTocados.add(campo);
+      mostrarError(campo, obtenerError(campo));
+    });
+    const invalido = campos.find(obtenerError);
+    if (invalido) {
+      actualizarBoton();
+      invalido.focus();
+      return;
+    }
+
+    enviando = true;
+    grupo.disabled = true;
+    actualizarBoton();
+    estado.textContent = "Guardando el medicamento…";
+
+    try {
+      const medicamento = await crear("medicamentos", {
+        nombre: campoNombre.control.value.trim(),
+        dosisPrescritaTexto: campoDosis.control.value.trim(),
+      });
+      alGuardar(medicamento);
+      formulario.reset();
+      camposTocados.clear();
+      campos.forEach((campo) => mostrarError(campo, null));
+      estado.textContent = "Medicamento guardado correctamente.";
+    } catch (error) {
+      console.error("No se pudo guardar el medicamento:", error);
+      estado.textContent =
+        "No se ha podido guardar el medicamento. Inténtalo de nuevo.";
+    } finally {
+      grupo.disabled = false;
+      enviando = false;
+      actualizarBoton();
+    }
+  });
+
+  actualizarBoton();
+  return formulario;
 };
 
 export const inicializarMedicacion = async () => {
@@ -108,7 +234,7 @@ export const inicializarMedicacion = async () => {
     crearElemento(
       "p",
       "seccion-introduccion__subtitulo",
-      "Registra tu tratamiento actual para premarcarlo en tus entradas diarias"
+      "Añade medicamentos de uso puntual o configura tus tratamientos y sus horarios."
     )
   );
 
@@ -137,13 +263,6 @@ export const inicializarMedicacion = async () => {
   opcionVacia.textContent = "Selecciona un medicamento";
   campoMedicamento.control.append(opcionVacia);
 
-  medicamentos.forEach((medicamento) => {
-    const opcion = document.createElement("option");
-    opcion.value = String(medicamento.id);
-    opcion.textContent = medicamento.nombre;
-    campoMedicamento.control.append(opcion);
-  });
-
   const opcionNuevo = document.createElement("option");
   opcionNuevo.value = VALOR_NUEVO_MEDICAMENTO;
   opcionNuevo.textContent = "Crear un medicamento nuevo…";
@@ -171,6 +290,18 @@ export const inicializarMedicacion = async () => {
   campoVeces.control.min = "1";
   campoVeces.control.step = "1";
   campoVeces.control.inputMode = "numeric";
+
+  const grupoHoras = crearElemento(
+    "fieldset",
+    "formulario-medicacion__grupo formulario-medicacion__horarios"
+  );
+  const leyendaHoras = crearElemento(
+    "legend",
+    "formulario-medicacion__leyenda",
+    "Horas de las tomas"
+  );
+  grupoHoras.append(leyendaHoras);
+  grupoHoras.hidden = true;
 
   const campoFechaInicio = crearCampo({
     nombre: "fechaInicio",
@@ -207,19 +338,33 @@ export const inicializarMedicacion = async () => {
     campoNombreNuevo.contenedor,
     campoDosis.contenedor,
     campoVeces.contenedor,
+    grupoHoras,
     campoFechaInicio.contenedor,
     campoFechaFin.contenedor
   );
 
   formulario.append(grupo, botonGuardar, estadoFormulario);
-  contenedorPrincipal.append(cabecera, formulario);
-
   const listado = crearElemento("section", "tratamientos__listado");
-  contenedorPrincipal.append(listado);
-
-  const medicamentosActuales = [...medicamentos];
+  const medicamentosActuales = [];
   const tratamientosActuales = [...tratamientos];
-  let medicamentoCreadoEnIntento = null;
+
+  const registrarMedicamento = (medicamento) => {
+    medicamentosActuales.push(medicamento);
+    const opcion = document.createElement("option");
+    opcion.value = String(medicamento.id);
+    opcion.textContent = `${medicamento.nombre} — ${medicamento.dosisPrescritaTexto}`;
+    campoMedicamento.control.insertBefore(opcion, opcionNuevo);
+  };
+
+  medicamentos.forEach(registrarMedicamento);
+  const formularioMedicamento =
+    crearFormularioMedicamento(registrarMedicamento);
+  contenedorPrincipal.append(
+    cabecera,
+    formularioMedicamento,
+    formulario,
+    listado
+  );
 
   const renderizarTratamientos = () => {
     listado.replaceChildren();
@@ -259,10 +404,16 @@ export const inicializarMedicacion = async () => {
 
       const listaDatos = crearElemento("ul", "tarjeta-mensaje__lista");
       const datos = [
-        { etiqueta: "Dosis", valor: tratamiento.dosisTexto },
+        { etiqueta: "Dosis", valor: medicamento?.dosisPrescritaTexto },
         {
           etiqueta: "Veces al día",
           valor: String(tratamiento.vecesAlDia ?? "No indicado"),
+        },
+        {
+          etiqueta: "Horas de las tomas",
+          valor: tratamiento.horas?.length
+            ? tratamiento.horas.join(", ")
+            : "Horarios no registrados",
         },
         { etiqueta: "Desde", valor: tratamiento.fechaInicio },
         {
@@ -291,7 +442,7 @@ export const inicializarMedicacion = async () => {
 
   renderizarTratamientos();
 
-  const campos = [
+  const camposBase = [
     campoMedicamento.control,
     campoNombreNuevo.control,
     campoDosis.control,
@@ -300,15 +451,52 @@ export const inicializarMedicacion = async () => {
     campoFechaFin.control,
   ];
   const camposTocados = new Set();
+  let camposHoras = [];
+  let valorVecesAnterior = "";
   let enviando = false;
 
   const esMedicamentoNuevo = () =>
     campoMedicamento.control.value === VALOR_NUEVO_MEDICAMENTO;
 
+  const obtenerMedicamentoSeleccionado = () =>
+    medicamentosActuales.find(
+      (medicamento) => String(medicamento.id) === campoMedicamento.control.value
+    );
+
+  const obtenerCampos = () => [
+    ...camposBase,
+    ...camposHoras.map((campo) => campo.control),
+  ];
+
+  const actualizarCamposHoras = () => {
+    const valor = campoVeces.control.value;
+    if (valor === valorVecesAnterior) return;
+    valorVecesAnterior = valor;
+
+    // Cambiar la frecuencia exige revisar todas las horas, no conservar una pauta parcial.
+    camposHoras.forEach((campo) => camposTocados.delete(campo.control));
+    camposHoras = [];
+    grupoHoras.replaceChildren(leyendaHoras);
+    grupoHoras.hidden = Boolean(validarVecesAlDia(valor));
+    if (grupoHoras.hidden) return;
+
+    for (let numero = 1; numero <= Number(valor); numero++) {
+      const campo = crearCampo({
+        nombre: `hora-${numero}`,
+        etiqueta: `Hora de la toma ${numero}`,
+        tipo: "time",
+      });
+      camposHoras.push(campo);
+      grupoHoras.append(campo.contenedor);
+    }
+  };
+
   const obtenerErrorCampo = (campo) => {
+    if (campo.type === "time") return validarHoraToma(campo.value);
+
     switch (campo.name) {
       case "medicamento":
-        return campo.value
+        return esMedicamentoNuevo() || obtenerMedicamentoSeleccionado()
           ? null
           : "Selecciona un medicamento o crea uno nuevo.";
 
@@ -318,7 +506,9 @@ export const inicializarMedicacion = async () => {
           : null;
 
       case "dosis":
-        return validarDosisTratamiento(campo.value);
+        return esMedicamentoNuevo()
+          ? validarDosisMedicamento(campo.value)
+          : null;
 
       case "vecesAlDia":
         return validarVecesAlDia(campo.value);
@@ -337,16 +527,6 @@ export const inicializarMedicacion = async () => {
     }
   };
 
-  const mostrarError = (campo, mensajeError) => {
-    const identificador = campo.getAttribute("aria-describedby");
-    const elementoError = identificador
-      ? document.getElementById(identificador)
-      : null;
-
-    if (elementoError) elementoError.textContent = mensajeError ?? "";
-    campo.setAttribute("aria-invalid", String(Boolean(mensajeError)));
-  };
-
   const validarCampo = (campo) => {
     const mensajeError = obtenerErrorCampo(campo);
     mostrarError(campo, mensajeError);
@@ -354,30 +534,43 @@ export const inicializarMedicacion = async () => {
   };
 
   const actualizarBotonGuardar = () => {
-    botonGuardar.disabled = enviando || campos.some(obtenerErrorCampo);
+    botonGuardar.disabled =
+      enviando ||
+      obtenerCampos().some(obtenerErrorCampo) ||
+      camposHoras.length !== Number(campoVeces.control.value);
   };
 
-  const actualizarVisibilidadNombreNuevo = () => {
-    campoNombreNuevo.contenedor.hidden = !esMedicamentoNuevo();
+  const actualizarMedicamentoSeleccionado = () => {
+    const nuevo = esMedicamentoNuevo();
+    campoNombreNuevo.contenedor.hidden = !nuevo;
+    campoNombreNuevo.control.disabled = !nuevo;
+    campoDosis.control.readOnly = !nuevo;
+    campoDosis.control.value = nuevo
+      ? ""
+      : (obtenerMedicamentoSeleccionado()?.dosisPrescritaTexto ?? "");
+    campoDosis.control.placeholder = nuevo
+      ? "Por ejemplo, 1 comprimido"
+      : "La dosis se obtiene del medicamento seleccionado";
+    mostrarError(campoNombreNuevo.control, null);
+    mostrarError(campoDosis.control, null);
   };
 
-  actualizarVisibilidadNombreNuevo();
+  actualizarMedicamentoSeleccionado();
   actualizarBotonGuardar();
 
   formulario.addEventListener("change", (evento) => {
     const campo = evento.target;
 
-    if (!campos.includes(campo)) return;
+    if (!obtenerCampos().includes(campo)) return;
 
     camposTocados.add(campo);
 
     if (campo === campoMedicamento.control) {
-      actualizarVisibilidadNombreNuevo();
-      if (esMedicamentoNuevo()) {
-        mostrarError(campoNombreNuevo.control, null);
-      }
+      actualizarMedicamentoSeleccionado();
     }
 
+    if (campo === campoVeces.control) actualizarCamposHoras();
+    estadoFormulario.textContent = "";
     validarCampo(campo);
 
     if (
@@ -393,9 +586,10 @@ export const inicializarMedicacion = async () => {
   formulario.addEventListener("input", (evento) => {
     const campo = evento.target;
 
-    if (!campos.includes(campo)) return;
+    if (!obtenerCampos().includes(campo)) return;
 
     estadoFormulario.textContent = "";
+    if (campo === campoVeces.control) actualizarCamposHoras();
 
     if (camposTocados.has(campo)) validarCampo(campo);
 
@@ -409,13 +603,24 @@ export const inicializarMedicacion = async () => {
     actualizarBotonGuardar();
   });
 
+  formulario.addEventListener("focusout", (evento) => {
+    const campo = evento.target;
+    if (!obtenerCampos().includes(campo)) return;
+
+    camposTocados.add(campo);
+    validarCampo(campo);
+  });
+
   formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
 
     if (enviando) return;
 
-    campos.forEach((campo) => camposTocados.add(campo));
-    const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
+    actualizarCamposHoras();
+    obtenerCampos().forEach((campo) => camposTocados.add(campo));
+    const camposInvalidos = obtenerCampos().filter(
+      (campo) => !validarCampo(campo)
+    );
 
     if (camposInvalidos.length > 0) {
       actualizarBotonGuardar();
@@ -425,9 +630,11 @@ export const inicializarMedicacion = async () => {
 
     const dosis = campoDosis.control.value.trim();
     const vecesAlDia = Number(campoVeces.control.value);
+    const horas = camposHoras.map((campo) => campo.control.value);
     const fechaInicio = campoFechaInicio.control.value;
     const fechaFin = campoFechaFin.control.value || null;
     const ahora = new Date().toISOString();
+    let medicamentoCreado = false;
 
     enviando = true;
     actualizarBotonGuardar();
@@ -438,53 +645,40 @@ export const inicializarMedicacion = async () => {
       let medicamentoId = campoMedicamento.control.value;
 
       if (esMedicamentoNuevo()) {
-        if (!medicamentoCreadoEnIntento) {
-          medicamentoCreadoEnIntento = await crear("medicamentos", {
-            nombre: campoNombreNuevo.control.value.trim(),
-            dosisPrescritaTexto: dosis,
-            horarioTexto:
-              vecesAlDia === 1 ? "1 vez al día" : `${vecesAlDia} veces al día`,
-            notas: "",
-            estado: "activo",
-            fechaInicio,
-            fechaFin,
-            creadoEn: ahora,
-            actualizadoEn: ahora,
-          });
-
-          medicamentosActuales.push(medicamentoCreadoEnIntento);
-
-          const opcion = document.createElement("option");
-          opcion.value = String(medicamentoCreadoEnIntento.id);
-          opcion.textContent = medicamentoCreadoEnIntento.nombre;
-          campoMedicamento.control.append(opcion);
-        }
-
-        medicamentoId = medicamentoCreadoEnIntento.id;
+        const nuevoMedicamento = await crear("medicamentos", {
+          nombre: campoNombreNuevo.control.value.trim(),
+          dosisPrescritaTexto: dosis,
+        });
+        registrarMedicamento(nuevoMedicamento);
+        medicamentoId = nuevoMedicamento.id;
+        medicamentoCreado = true;
+        // Si falla el tratamiento, el reintento usa el medicamento ya creado.
+        campoMedicamento.control.value = String(medicamentoId);
+        actualizarMedicamentoSeleccionado();
       }
 
       const nuevoTratamiento = await crear("tratamientos", {
         medicamentoId,
-        dosisTexto: dosis,
         vecesAlDia,
+        horas,
         fechaInicio,
         fechaFin,
         creadoEn: ahora,
       });
 
       tratamientosActuales.push(nuevoTratamiento);
-      medicamentoCreadoEnIntento = null;
       renderizarTratamientos();
 
       formulario.reset();
       campoFechaInicio.control.value = obtenerFechaHoy();
-      actualizarVisibilidadNombreNuevo();
+      actualizarMedicamentoSeleccionado();
+      actualizarCamposHoras();
       camposTocados.clear();
-      campos.forEach((campo) => mostrarError(campo, null));
+      obtenerCampos().forEach((campo) => mostrarError(campo, null));
       estadoFormulario.textContent = "Tratamiento guardado correctamente.";
     } catch (error) {
       console.error("No se pudo guardar el tratamiento:", error);
-      estadoFormulario.textContent = medicamentoCreadoEnIntento
+      estadoFormulario.textContent = medicamentoCreado
         ? "El medicamento se ha creado, pero no se ha podido guardar el tratamiento. Inténtalo de nuevo."
         : "No se ha podido guardar el tratamiento. Inténtalo de nuevo.";
     } finally {

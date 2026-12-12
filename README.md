@@ -33,7 +33,7 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 | Edición de entradas             | Permitir modificar la información de una entrada ya registrada.                                      | Los cambios se reflejan al consultar nuevamente el registro.                          |
 | Eliminación de entradas         | Incorporar una opción para eliminar una entrada diaria.                                              | La entrada desaparece del historial y sus datos asociados se gestionan correctamente. |
 | Catálogo de síntomas            | Crear una sección para consultar y gestionar los síntomas disponibles.                               | Se pueden visualizar los síntomas registrados y sus categorías.                       |
-| Catálogo de medicamentos        | Crear una sección para consultar los medicamentos registrados por el usuario.                        | Se muestra el nombre, la pauta descriptiva y el estado de cada medicamento.           |
+| Catálogo de medicamentos        | Registrar medicamentos sin necesidad de crear un tratamiento.                                        | Se guardan nombre y dosis y aparecen inmediatamente en el selector de tratamientos.   |
 | Registro de tomas de medicación | Permitir registrar las tomas realizadas u omitidas y la hora correspondiente.                        | Las tomas quedan relacionadas con su medicamento y entrada diaria.                    |
 | Persistencia de datos (hecho)   | Guardar los datos en `db.json` a través de `json-server`.                                            | Los registros permanecen después de cerrar y volver a abrir la aplicación.            |
 | Historial y filtros (parcial)   | Buscar por texto, filtrar por fechas y ordenar el historial. Queda el filtro específico por síntoma. | El listado muestra únicamente los registros que cumplen los criterios elegidos.       |
@@ -157,16 +157,42 @@ También permitirá incorporar nuevos síntomas y modificar los existentes.
 
 ### 3.6. Medicación
 
-**Objetivo:** gestionar el catálogo personal de medicamentos y consultar su seguimiento.
+**Objetivo:** registrar medicamentos de uso puntual y configurar tratamientos.
 
-**Información mostrada:**
+- **Nuevo medicamento:** pide nombre y dosis obligatorios, sin crear un tratamiento.
+- **Nuevo tratamiento:** permite seleccionar un medicamento existente o crear uno
+  con su nombre y dosis. El desplegable muestra ambos datos para distinguir
+  medicamentos con el mismo nombre y dosis diferentes.
+- La dosis pertenece al medicamento; al seleccionarlo se muestra en un campo de
+  solo lectura. Cambiar su dosis en el futuro afectaría a todos sus tratamientos.
+- El tratamiento pide un número entero de veces al día (1 o más), fecha de inicio
+  obligatoria y fecha de fin opcional, nunca anterior a la de inicio.
+- Al introducir un número válido se generan tantos campos de hora obligatorios
+  como veces al día. Cambiar ese número los regenera vacíos para revisar toda la
+  pauta antes de guardar.
+- Tras guardar se actualizan el selector o las tarjetas sin recargar la página.
+  Los botones se bloquean durante el envío y los formularios conservan los datos
+  si falla la API. Si se crea un medicamento pero falla su tratamiento, el
+  reintento reutiliza el medicamento creado.
 
-- Nombre del medicamento.
-- Dosis prescrita, introducida por el usuario.
-- Pauta o horario descriptivo.
-- Fecha de inicio y finalización, cuando corresponda.
-- Estado (activo, pausado o archivado).
-- Historial de tomas registradas.
+**Datos guardados:**
+
+- `medicamentos`: `id`, `nombre` y `dosisPrescritaTexto`, sin fechas, horario,
+  estado, notas ni marcas temporales.
+- `tratamientos`: `id`, `medicamentoId`, `vecesAlDia`, `horas` (array de textos
+  `HH:mm`), `fechaInicio`, `fechaFin` (`null` si no se conoce) y `creadoEn`.
+  La dosis se consulta en el medicamento, no se duplica.
+- `tomasMedicacion` mantiene la dosis y la hora históricas de cada toma.
+
+La migración de los datos ficticios conserva el medicamento `medicamento-003`
+con su dosis original y añade `medicamento-013` con «2 comprimidos», que es la
+dosis del tratamiento existente. Ese tratamiento referencia ahora a la variante,
+conserva sus fechas y tiene `horas: []`: la tarjeta indica «Horarios no
+registrados» porque no se conocen horas concretas. Esta excepción de los datos
+antiguos no permite guardar tratamientos nuevos sin completar sus horarios.
+
+La edición, el borrado y el registro automático de tomas no forman parte de este
+incremento.
 
 ### 3.7. Evolución y estadísticas
 
@@ -337,6 +363,7 @@ Cada colección tiene su propia ruta:
 - `http://localhost:3000/definicionesSintomas`
 - `http://localhost:3000/aparicionesSintomas`
 - `http://localhost:3000/medicamentos`
+- `http://localhost:3000/tratamientos`
 - `http://localhost:3000/tomasMedicacion`
 - `http://localhost:3000/usuarios`
 - `http://localhost:3000/mensajes`

@@ -173,8 +173,16 @@ export const validarNombreMedicamento = (valor) => {
   return validarTextoObligatorio(valor, "Introduce el nombre del medicamento.");
 };
 
-export const validarDosisTratamiento = (valor) => {
+export const validarDosisMedicamento = (valor) => {
   return validarTextoObligatorio(valor, "Introduce la dosis.");
+};
+
+export const validarHoraToma = (valor) => {
+  if (!valor) return "Introduce la hora de la toma.";
+
+  return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(valor)
+    ? null
+    : "Introduce una hora válida (HH:mm).";
 };
 
 export const validarVecesAlDia = (valor) => {
