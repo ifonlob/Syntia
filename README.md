@@ -146,14 +146,16 @@ Desde esta pantalla se podrá acceder a las opciones de edición y eliminación.
 
 **Objetivo:** consultar y organizar los síntomas que el usuario puede registrar.
 
-**Información mostrada:**
+El catálogo agrupa las tarjetas por categoría. Cada tarjeta muestra el nombre,
+la descripción (o «Sin descripción»), el número de apariciones y la última
+fecha disponible.
 
-- Nombre del síntoma.
-- Categoría (neurológico, digestivo, muscular, general u otros).
-- Descripción.
-- Estado (activo o inactivo).
-
-También permitirá incorporar nuevos síntomas y modificar los existentes.
+El formulario **Nuevo síntoma** pide una categoría existente y un nombre; la
+descripción es opcional. El nombre se guarda en minúsculas y sin espacios en
+los extremos. La comprobación de duplicados aplica la misma regla a todos los
+nombres del catálogo, con independencia de su categoría. Tras guardar, la
+tarjeta aparece sin recargar la página. Si falla la API, el formulario
+conserva los datos para reintentar.
 
 ### 3.6. Medicación
 

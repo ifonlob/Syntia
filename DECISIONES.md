@@ -43,3 +43,11 @@
 - Alternativas consideradas: Exigir una fecha de inicio estrictamente anterior a hoy.
 - Consecuencias y limitaciones: Inicio y fin incluidos; futuros y finalizados permanecen guardados, pero no aparecen en tarjetas. El filtro se recalcula al cargar y tras guardar, sin actualización automática al cambiar de día. Los medicamentos sueltos siguen disponibles en el desplegable y no generan tarjetas.
 - Ayuda de la IA: Aclaración de los límites de fechas y propuesta de comprobaciones.
+
+## 2026-12-12 · #20 · Normalización de nombres de síntomas
+
+- Elección: Guardar los nombres nuevos con `trim().toLowerCase()` y rechazar duplicados en cualquier categoría comparando ambos nombres normalizados.
+- Motivo expresado por la estudiante: Mantener los datos homogéneos.
+- Alternativas consideradas: Conservar las mayúsculas originales y normalizar únicamente al comparar.
+- Consecuencias y limitaciones: No se migran registros antiguos. La comprobación del formulario no constituye una restricción de unicidad real en `json-server` frente a escrituras simultáneas de distintos clientes.
+- Ayuda de la IA: Aclaración del método de JavaScript y comparación de alternativas.

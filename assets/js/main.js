@@ -1,8 +1,7 @@
 "use strict";
 
-import { cargarListadoDeSintomas } from "./ui.js";
 import { inicializarHistorial } from "./historial.js";
-import { obtenerTodos } from "./almacen.js";
+import { inicializarSintomas } from "./sintomas.js";
 import { inicializarFormularioRegistro } from "./registro.js";
 import { inicializarFormularioLogin } from "./login.js";
 import { inicializarFormularioContacto } from "./contacto.js";
@@ -24,20 +23,9 @@ const cargarSeccion = async (seccionActual) => {
         await inicializarHistorial(estadoSeccion);
         return;
 
-      case "sintomas": {
-        const [entradasDiarias, definicionesSintomas, aparicionesSintomas] =
-          await Promise.all([
-            obtenerTodos("entradasDiarias"),
-            obtenerTodos("definicionesSintomas"),
-            obtenerTodos("aparicionesSintomas"),
-          ]);
-        cargarListadoDeSintomas(
-          entradasDiarias,
-          definicionesSintomas,
-          aparicionesSintomas
-        );
+      case "sintomas":
+        await inicializarSintomas();
         break;
-      }
 
       case "perfil":
         await inicializarPerfil(estadoSeccion);

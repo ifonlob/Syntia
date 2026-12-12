@@ -169,6 +169,26 @@ export const validarMensaje = (
   return null;
 };
 
+export const normalizarNombreSintoma = (nombre) => nombre.trim().toLowerCase();
+
+export const validarNombreSintoma = (nombre, sintomas) => {
+  const error = validarTextoObligatorio(
+    nombre,
+    "Introduce el nombre del síntoma."
+  );
+  if (error) return error;
+
+  const nombreNormalizado = normalizarNombreSintoma(nombre);
+  return sintomas.some(
+    (sintoma) => normalizarNombreSintoma(sintoma.nombre) === nombreNormalizado
+  )
+    ? "Ya existe un síntoma con ese nombre."
+    : null;
+};
+
+export const validarCategoriaSintoma = (categoria, categorias) =>
+  categorias.includes(categoria) ? null : "Selecciona una categoría existente.";
+
 export const validarNombreMedicamento = (valor) => {
   return validarTextoObligatorio(valor, "Introduce el nombre del medicamento.");
 };
