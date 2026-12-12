@@ -51,3 +51,11 @@
 - Alternativas consideradas: Conservar las mayúsculas originales y normalizar únicamente al comparar.
 - Consecuencias y limitaciones: No se migran registros antiguos. La comprobación del formulario no constituye una restricción de unicidad real en `json-server` frente a escrituras simultáneas de distintos clientes.
 - Ayuda de la IA: Aclaración del método de JavaScript y comparación de alternativas.
+
+## 2026-12-12 · #3 · Fecha y unicidad de la entrada diaria
+
+- Elección: Fecha local de hoy por defecto, admitiendo días anteriores y rechazando futuros. Una entrada por fecha; ante un duplicado, avisar sin sobrescribir.
+- Motivo expresado por la estudiante: Lo habitual será registrar al final del día; las fechas futuras no describen un día vivido. El usuario decidirá explícitamente si quiere editar una entrada existente.
+- Alternativas consideradas: Fecha inicialmente vacía y apertura automática de la edición.
+- Consecuencias y limitaciones: La edición queda para otro incremento. `json-server` no garantiza unicidad frente a escrituras simultáneas de distintos clientes.
+- Ayuda de la IA: Aclaración de alternativas, alcance y comprobaciones.

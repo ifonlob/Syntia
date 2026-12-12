@@ -234,6 +234,40 @@ const esFechaValida = (valor) => {
   );
 };
 
+export const obtenerFechaHoy = () => {
+  const hoy = new Date();
+  const anio = hoy.getFullYear();
+  const mes = String(hoy.getMonth() + 1).padStart(2, "0");
+  const dia = String(hoy.getDate()).padStart(2, "0");
+  return `${anio}-${mes}-${dia}`;
+};
+
+export const validarFechaEntrada = (valor, hoy = obtenerFechaHoy()) => {
+  if (!valor) return "Introduce la fecha de la entrada.";
+  if (!esFechaValida(valor)) return "Introduce una fecha válida.";
+  return valor > hoy ? "La fecha de la entrada no puede ser futura." : null;
+};
+
+export const validarHorasSueno = (valor) => {
+  if (typeof valor !== "string" || valor.trim() === "") {
+    return "Introduce las horas de sueño.";
+  }
+  const horas = Number(valor);
+  return Number.isFinite(horas) && horas >= 0 && horas <= 24
+    ? null
+    : "Introduce entre 0 y 24 horas de sueño.";
+};
+
+export const validarNivelDiario = (valor) => {
+  if (typeof valor !== "string" || valor.trim() === "") {
+    return "Introduce un nivel del 1 al 10.";
+  }
+  const nivel = Number(valor);
+  return Number.isInteger(nivel) && nivel >= 1 && nivel <= 10
+    ? null
+    : "Introduce un número entero del 1 al 10.";
+};
+
 export const validarFechaInicioTratamiento = (valor) => {
   if (!valor) {
     return "Introduce la fecha de inicio.";

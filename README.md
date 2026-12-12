@@ -100,7 +100,29 @@ Syntia contará con diferentes vistas organizadas en torno a la consulta y gesti
 
 **Objetivo:** permitir registrar cómo se ha encontrado el usuario durante el día.
 
-**Información y campos:**
+**Alta básica disponible:**
+
+Desde «Nuevo registro» se puede crear una entrada con sesión simulada activa.
+La fecha local de hoy aparece por defecto y se puede elegir un día anterior,
+nunca futuro. Las horas de sueño son obligatorias, de 0 a 24 y con decimales;
+energía y estrés son enteros obligatorios del 1 al 10. La nota personal es
+opcional.
+
+Antes de guardar se consulta si existe una entrada para la fecha elegida.
+Si existe, se informa sin crear otra ni sobrescribirla. El formulario conserva
+los valores ante un fallo de consulta o guardado y bloquea envíos simultáneos.
+Tras guardar, «Ver Historial» carga esa vista y actualiza la URL sin recargar
+el documento. La entrada permanece visible tras una recarga manual.
+
+La sesión solo controla la interfaz; no protege la API ni convierte los datos
+del prototipo en privados por usuario. La comprobación de fecha no es una
+restricción de unicidad real frente a escrituras simultáneas de varios clientes.
+
+**Ampliaciones previstas:** síntomas, tomas de medicación y edición de entradas
+(incluida la opción «Editar entrada» cuando ya existe una para ese día).
+Este primer incremento no modifica las apariciones de síntomas ni las tomas.
+
+**Información y campos del alcance completo:**
 
 - Fecha del registro.
 - Horas de sueño.

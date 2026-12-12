@@ -8,6 +8,7 @@ import { inicializarFormularioContacto } from "./contacto.js";
 import { inicializarMensajes } from "./mensajes.js";
 import { inicializarPerfil } from "./perfil.js";
 import { inicializarMedicacion } from "./medicacion.js";
+import { inicializarNuevaEntrada } from "./nueva-entrada.js";
 import { inicializarCabeceraSesion } from "./sesion.js";
 
 const paginaActual = document.body.dataset.page;
@@ -19,6 +20,15 @@ const cargarSeccion = async (seccionActual) => {
 
   try {
     switch (seccionActual) {
+      case "nuevo-registro":
+        inicializarNuevaEntrada(async () => {
+          const url = new URL(window.location.href);
+          url.searchParams.set("seccion", "historial");
+          window.history.replaceState(null, "", url);
+          await cargarSeccion("historial");
+        });
+        break;
+
       case "historial":
         await inicializarHistorial(estadoSeccion);
         return;
