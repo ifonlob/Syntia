@@ -162,14 +162,24 @@ medicamento (por identificador) a la misma hora bloquean el guardado y muestran
 un error sin borrar datos. Cambiar la hora o desmarcar una toma resuelve el
 duplicado; medicamentos distintos pueden compartir hora.
 
-Cambiar la fecha tras modificar la medicación exige confirmar el descarte de
-esa medicación pendiente. Aceptar carga los tratamientos de la nueva fecha sin
-tomas confirmadas; cancelar restaura la fecha y conserva todos los datos.
+**Medicación puntual:**
+
+El selector excluye los medicamentos con tratamiento vigente en la fecha de
+la entrada. Al seleccionar otro, desaparece del selector y queda una tarjeta
+con su dosis, botón «Quitar» y tomas con hora vacía y confirmación desmarcada.
+Solo se guardan las tomas puntuales confirmadas. Añadir, modificar o quitar
+una tarjeta puntual conserva todas las tomas de tratamientos. La validación
+de duplicados, el cambio de fecha y la compensación abarcan ambos grupos.
+
+Cambiar la fecha tras modificar cualquier medicación exige confirmar el
+descarte de esa medicación pendiente. Aceptar carga los tratamientos de la
+nueva fecha sin tomas confirmadas; cancelar restaura la fecha y conserva
+todos los datos.
 Los síntomas y demás campos se mantienen. Las tomas guardadas se consultan en
 Historial. Ante un fallo, la compensación incluye las tomas del intento antes
 de borrar la entrada, con los mismos límites de recuperación descritos arriba.
 
-**Ampliaciones previstas:** medicación puntual y edición de entradas
+**Ampliaciones previstas:** edición de entradas
 (incluida la opción «Editar entrada» cuando ya existe una para ese día).
 
 **Información y campos del alcance completo:**

@@ -83,3 +83,11 @@
 - Alternativas consideradas: Añadir desde el selector de medicación puntual.
 - Consecuencias y limitaciones: Dos tomas confirmadas del mismo medicamento y hora bloquean el guardado, mostrando el error y conservando los datos. La comprobación se aplica a la entrada en el formulario, no constituye una restricción de la API.
 - Ayuda de la IA: Comparación de alternativas y preparación de validaciones y pruebas.
+
+## 2026-12-12 · #3 · Medicación puntual complementaria
+
+- Elección: Sección separada de tratamientos, compartiendo entrada, validación de duplicados y compensación. Excluir del selector los medicamentos con tratamiento vigente en la fecha.
+- Motivo expresado por la estudiante: Mantener visibles medicación habitual y ocasional sin que una modifique la otra.
+- Alternativas consideradas: Una única sección de medicación.
+- Consecuencias y limitaciones: No se crean ni modifican tratamientos. Dos medicamentos con el mismo nombre y distinta dosis son opciones diferentes por identificador.
+- Ayuda de la IA: Comparación de alternativas y delimitación de validación, fecha y recuperación.

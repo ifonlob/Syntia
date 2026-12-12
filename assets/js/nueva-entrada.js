@@ -104,6 +104,17 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
         <p class="entrada-medicacion__estado" role="status"></p>
         <ul class="entrada-medicacion__lista"></ul>
       </section>
+      <section class="entrada-medicacion-puntual campo-entrada campo-entrada--ancho">
+        <h3>Medicación puntual</h3>
+        <label for="entrada-medicamento-puntual">Añadir un medicamento puntual (opcional)</label>
+        <select id="entrada-medicamento-puntual" aria-describedby="ayuda-entrada-medicamento-puntual"></select>
+        <p id="ayuda-entrada-medicamento-puntual">
+          Los medicamentos con tratamiento vigente en la fecha aparecen
+          en la sección anterior. Aquí solo se guardan las tomas confirmadas.
+        </p>
+        <p class="entrada-medicacion-puntual__estado" role="status"></p>
+        <ul class="entrada-medicacion-puntual__lista entrada-medicacion__lista"></ul>
+      </section>
     </fieldset>
     <button class="boton boton--principal formulario-entrada__enviar" type="submit">
       Guardar entrada
@@ -129,6 +140,16 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   const avisoMedicacion = formulario.querySelector(
     ".entrada-medicacion__estado"
   );
+  const selectorPuntual = formulario.querySelector(
+    "#entrada-medicamento-puntual"
+  );
+  const listaPuntual = formulario.querySelector(
+    ".entrada-medicacion-puntual__lista"
+  );
+  const avisoPuntual = formulario.querySelector(
+    ".entrada-medicacion-puntual__estado"
+  );
+  const tarjetasPuntuales = new Map();
   let tomasPendientes = [];
   let medicacionModificada = false;
   let contadorSintomas = 0;
@@ -249,7 +270,8 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     medicamento,
     indiceTratamiento,
     indice,
-    hora = ""
+    hora = "",
+    origen = "tratamiento"
   ) => {
     const fila = document.createElement("div");
     fila.classList.add("entrada-medicacion__toma");
@@ -295,21 +317,141 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
       actualizarSesion();
     });
     fila.append(contenedorHora, etiquetaConfirmacion);
-    tarjeta.insertBefore(fila, tarjeta.querySelector("button"));
-    tomasPendientes.push({ medicamento, campo, confirmacion });
+    tarjeta.insertBefore(
+      fila,
+      tarjeta.querySelector(":scope > .entrada-medicacion__acciones") ??
+        tarjeta.querySelector(":scope > button")
+    );
+    tomasPendientes.push({ medicamento, campo, confirmacion, origen });
     return campo;
+  };
+
+  const obtenerTratamientosVigentes = () =>
+    tratamientos.filter(
+      (tratamiento) =>
+        tratamiento.fechaInicio <= fechaAplicada &&
+        (!tratamiento.fechaFin || fechaAplicada <= tratamiento.fechaFin)
+    );
+
+  const actualizarSelectorPuntual = () => {
+    const medicamentosVigentes = new Set(
+      obtenerTratamientosVigentes().map((tratamiento) =>
+        String(tratamiento.medicamentoId)
+      )
+    );
+    const disponibles = medicamentos.filter(
+      (medicamento) =>
+        !medicamentosVigentes.has(String(medicamento.id)) &&
+        !tarjetasPuntuales.has(String(medicamento.id))
+    );
+    selectorPuntual.replaceChildren(
+      new Option(
+        disponibles.length
+          ? "Selecciona un medicamento"
+          : "No hay medicamentos puntuales disponibles",
+        ""
+      ),
+      ...disponibles.map(
+        (medicamento) =>
+          new Option(
+            `${medicamento.nombre} — ${medicamento.dosisPrescritaTexto}`,
+            String(medicamento.id)
+          )
+      )
+    );
+    selectorPuntual.disabled = disponibles.length === 0;
+  };
+
+  const crearTarjetaPuntual = (medicamento) => {
+    const id = String(medicamento.id);
+    if (tarjetasPuntuales.has(id)) return null;
+
+    const tarjeta = document.createElement("li");
+    tarjeta.classList.add(
+      "entrada-medicacion__tratamiento",
+      "entrada-medicacion-puntual__tarjeta"
+    );
+    const nombre = document.createElement("h4");
+    nombre.textContent = medicamento.nombre;
+    const dosis = document.createElement("p");
+    dosis.textContent = `Dosis: ${medicamento.dosisPrescritaTexto}`;
+    const acciones = document.createElement("div");
+    acciones.classList.add("entrada-medicacion__acciones");
+    const quitar = document.createElement("button");
+    quitar.type = "button";
+    quitar.classList.add("boton", "boton--principal");
+    quitar.textContent = "Quitar";
+    quitar.setAttribute("aria-label", `Quitar ${medicamento.nombre}`);
+    const botonAnadir = document.createElement("button");
+    botonAnadir.type = "button";
+    botonAnadir.classList.add("boton", "boton--principal");
+    botonAnadir.textContent = "Añadir toma";
+    botonAnadir.setAttribute(
+      "aria-label",
+      `Añadir toma de ${medicamento.nombre}`
+    );
+    acciones.append(quitar, botonAnadir);
+    tarjeta.append(nombre, dosis, acciones);
+    listaPuntual.append(tarjeta);
+    tarjetasPuntuales.set(id, { medicamento, tarjeta });
+
+    let siguienteIndice = 0;
+    crearToma(
+      tarjeta,
+      medicamento,
+      `puntual-${id}`,
+      siguienteIndice++,
+      "",
+      "puntual"
+    );
+    botonAnadir.addEventListener("click", () => {
+      if (!sesionValida() || enviando || guardado || limpiezaPendiente) return;
+      const campo = crearToma(
+        tarjeta,
+        medicamento,
+        `puntual-${id}`,
+        siguienteIndice++,
+        "",
+        "puntual"
+      );
+      medicacionModificada = true;
+      actualizarSesion();
+      campo.focus();
+    });
+    quitar.addEventListener("click", () => {
+      if (!sesionValida() || enviando || guardado || limpiezaPendiente) return;
+      tomasPendientes
+        .filter(
+          (toma) =>
+            toma.origen === "puntual" && String(toma.medicamento.id) === id
+        )
+        .forEach(({ campo }) => tocados.delete(campo));
+      tomasPendientes = tomasPendientes.filter(
+        (toma) =>
+          !(toma.origen === "puntual" && String(toma.medicamento.id) === id)
+      );
+      tarjetasPuntuales.delete(id);
+      tarjeta.remove();
+      medicacionModificada = true;
+      actualizarSelectorPuntual();
+      actualizarErroresTomas();
+      actualizarSesion();
+      avisoPuntual.textContent = `${medicamento.nombre} quitado de la entrada.`;
+      selectorPuntual.focus();
+    });
+    return tarjeta;
   };
 
   const cargarTratamientos = () => {
     tomasPendientes.forEach(({ campo }) => tocados.delete(campo));
     tomasPendientes = [];
+    tarjetasPuntuales.clear();
     medicacionModificada = false;
     listaMedicacion.replaceChildren();
-    const vigentes = tratamientos.filter(
-      (tratamiento) =>
-        tratamiento.fechaInicio <= fechaAplicada &&
-        (!tratamiento.fechaFin || fechaAplicada <= tratamiento.fechaFin)
-    );
+    listaPuntual.replaceChildren();
+    avisoPuntual.textContent = "Sin medicamentos puntuales añadidos.";
+    const vigentes = obtenerTratamientosVigentes();
+    actualizarSelectorPuntual();
     avisoMedicacion.textContent = vigentes.length
       ? `Tratamientos vigentes el ${fechaAplicada}. Ninguna toma confirmada.`
       : "No hay tratamientos vigentes para esta fecha.";
@@ -390,6 +532,21 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
 
   fecha.addEventListener("change", () => {
     if (!enviando && !guardado && !limpiezaPendiente) aplicarFecha();
+  });
+
+  selectorPuntual.addEventListener("change", () => {
+    if (!sesionValida() || enviando || guardado || limpiezaPendiente) return;
+    const medicamento = medicamentos.find(
+      (item) => String(item.id) === selectorPuntual.value
+    );
+    if (!medicamento || tarjetasPuntuales.has(String(medicamento.id))) return;
+
+    crearTarjetaPuntual(medicamento);
+    medicacionModificada = true;
+    actualizarSelectorPuntual();
+    actualizarErroresTomas();
+    actualizarSesion();
+    avisoPuntual.textContent = `${medicamento.nombre} añadido a la entrada.`;
   });
 
   const actualizarSelectorSintomas = () => {
