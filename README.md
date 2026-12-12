@@ -201,10 +201,22 @@ Ante un fallo se conservan en memoria la copia original y el diario de
 operaciones para restaurar la entrada mediante operaciones inversas. Si la
 restauración falla, se bloquean el guardado y la cancelación hasta
 reintentarla; no debe abandonarse la vista mientras quede pendiente. No es
-una transacción. En este incremento la medicación se muestra en el resumen
-pero permanece intacta; su edición queda para el siguiente trozo.
+una transacción y no coordina ediciones simultáneas desde distintos clientes.
 
-**Ampliación prevista:** edición de la medicación de una entrada existente.
+**Edición de medicación:**
+
+Las tomas editables se cargan confirmadas con su hora real. Se reutiliza un
+horario previsto libre si coinciden medicamento y hora; las demás tomas se
+muestran en el tratamiento vigente o en su tarjeta de medicación puntual.
+Las tomas con nota, con otro estado, con hora no representable o sin
+medicamento disponible se muestran en solo lectura.
+
+Al guardar se crean las tomas nuevas, se actualiza la hora de las que cambian
+y se eliminan las retiradas o desmarcadas. Desmarcar y volver a marcar con la
+misma hora no genera cambios. No se modifican tratamientos ni historiales de
+solo lectura. La validación y la restauración abarcan el guardado completo.
+Arranca la API con `npm run api`: el script carga el middleware que limita los
+borrados de síntomas y tomas al identificador solicitado.
 
 **Información y campos del alcance completo:**
 

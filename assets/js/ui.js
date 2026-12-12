@@ -84,7 +84,8 @@ export const cargarMedicacion = (
   entrada,
   medicamentos,
   tomasMedicacion,
-  contenedorMedicacion
+  contenedorMedicacion,
+  { usarNombreRegistrado = false } = {}
 ) => {
   const tomasEntrada = tomasMedicacion.filter(
     (toma) => toma.entradaId === entrada.id
@@ -106,9 +107,11 @@ export const cargarMedicacion = (
       (medicamento) => medicamento.id === toma.medicamentoId
     );
 
-    const nombreMedicamento = medicamento
-      ? medicamento.nombre
-      : toma.nombreMedicamentoRegistrado;
+    const nombreMedicamento =
+      (usarNombreRegistrado && toma.nombreMedicamentoRegistrado) ||
+      medicamento?.nombre ||
+      toma.nombreMedicamentoRegistrado ||
+      "Medicamento no disponible";
 
     elemento.textContent = `${nombreMedicamento}
     Dosis: ${toma.dosisTexto}

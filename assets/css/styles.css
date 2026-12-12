@@ -4099,6 +4099,11 @@
     font-size: 0.85rem;
   }
 
+  .entrada-medicacion-historica li {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
   .entrada-sintomas__lista {
     display: grid;
     gap: var(--space-4);

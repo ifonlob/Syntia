@@ -99,3 +99,19 @@
 - Alternativas consideradas: Buscar solo al enviar, sustituir todos los registros relacionados, permitir cambiar la fecha y confirmar siempre la cancelación.
 - Consecuencias y limitaciones: La unicidad sigue dependiendo del formulario, no de la API. La restauración se conserva en memoria y tampoco equivale a una transacción. Las tomas históricas no modificadas permanecen intactas en este incremento.
 - Ayuda de la IA: Comprobación del modelo actual y comparación de alternativas.
+
+## 2026-12-12 · #3 · Edición de tomas por diferencias
+
+- Elección: Al guardar, desmarcar una toma registrada elimina ese registro por su identificador. Volver a marcarla antes de guardar conserva su identificador; cancelar no realiza escrituras. Las tomas históricas de solo lectura y los tratamientos quedan intactos.
+- Motivo expresado por la estudiante: «Sin toma registrada» no implica que se haya omitido una dosis.
+- Alternativa considerada: Cambiar el estado a `omitida`.
+- Consecuencias y limitaciones: Si falla el guardado tras un borrado, la restauración intentará recuperar la toma con todos sus campos originales. El diario de recuperación sigue en memoria y no equivale a una transacción.
+- Ayuda de la IA: Comparación de alternativas, reutilización de la actualización por diferencias y comprobación de la restauración.
+
+## 2026-12-12 · #3 · Borrados por identificador en la API simulada
+
+- Elección: Cargar `borrado-registros.cjs` desde `npm run api` para que los borrados de apariciones de síntomas y tomas de medicación afecten solo al identificador solicitado. El resto de operaciones sigue usando el router de `json-server`.
+- Motivo expresado por la estudiante: Conservar las tomas históricas aunque su medicamento ya no exista, sin alterar los datos para ocultar el problema.
+- Alternativas consideradas: Mantener el borrado nativo o reparar las referencias históricas. El borrado nativo de `json-server` 0.17.4 también purga registros con referencias rotas ajenos a la operación; reparar las referencias alteraría los datos históricos.
+- Consecuencias y limitaciones: Se conserva la compatibilidad con los recursos existentes y no se añaden dependencias. La protección se aplica a los dos endpoints de borrado al arrancar con `npm run api`; no convierte la restauración en una transacción.
+- Ayuda de la IA: Reproducción del borrado colateral en datos ficticios y verificación del guardado y la restauración con el middleware.

@@ -10,7 +10,7 @@ const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
   url.search = new URLSearchParams(parametros).toString();
   const opciones = { method: metodo };
 
-  if (metodo === "POST" || metodo === "PATCH") {
+  if (metodo === "POST" || metodo === "PATCH" || metodo === "PUT") {
     opciones.headers = { "Content-Type": "application/json" };
     opciones.body = JSON.stringify(dato);
   }
@@ -161,53 +161,91 @@ export const crearEntradaConSintomas = async (
   }
 };
 
-const clonarDato = (valor) => structuredClone(valor);
-
-const borrarSiExisteEnEdicion = async (coleccion, id) => {
+const obtenerSiExiste = async (coleccion, id) => {
   try {
-    await borrar(coleccion, id);
+    return await obtenerPorId(coleccion, id);
   } catch (error) {
     if (error.status !== 404) throw error;
+    return null;
   }
 };
 
-// Revierte solo las operaciones registradas, en orden inverso a su efecto.
+// Conserva las operaciones pendientes si falla una restauración.
 export const restaurarIntentoEdicion = async (intento) => {
-  for (const id of [...intento.creadasIds].reverse()) {
-    await borrarSiExisteEnEdicion("aparicionesSintomas", id);
+  while (intento.length) {
+    await intento.at(-1)();
+    intento.pop();
   }
+};
 
-  for (const { id, original } of [...intento.modificadas].reverse()) {
-    await actualizar("aparicionesSintomas", id, {
-      intensidad: original.intensidad,
-    });
+const restaurarCampos = async (coleccion, original, campos) => {
+  const anteriores = Object.fromEntries(
+    campos
+      .filter((campo) => Object.hasOwn(original, campo))
+      .map((campo) => [campo, original[campo]])
+  );
+  if (Object.keys(anteriores).length === campos.length) {
+    await actualizar(coleccion, original.id, anteriores);
+    return;
   }
+  // PATCH no puede devolver un campo al estado «ausente».
+  const actual = await obtenerPorId(coleccion, original.id);
+  for (const campo of campos) {
+    delete actual[campo];
+  }
+  await solicitar(coleccion, "PUT", {
+    id: original.id,
+    dato: { ...actual, ...anteriores },
+  });
+};
 
-  for (const original of [...intento.eliminadas].reverse()) {
-    let existe = true;
-    try {
-      await obtenerPorId("aparicionesSintomas", original.id);
-    } catch (error) {
-      if (error.status !== 404) throw error;
-      existe = false;
+const aplicarDiferencias = async ({
+  coleccion,
+  originales,
+  registros,
+  campoEditable,
+  crearRegistro,
+  ejecutar,
+}) => {
+  const conservados = new Set();
+  for (const registro of registros) {
+    const original = originales.find((dato) => dato.id === registro.idOriginal);
+    if (original) {
+      conservados.add(original.id);
+      if (original[campoEditable] !== registro[campoEditable]) {
+        await ejecutar(
+          () =>
+            actualizar(coleccion, original.id, {
+              [campoEditable]: registro[campoEditable],
+            }),
+          () => restaurarCampos(coleccion, original, [campoEditable])
+        );
+      }
+    } else {
+      const dato = crearRegistro(registro);
+      await ejecutar(
+        () => crear(coleccion, dato),
+        async () => {
+          try {
+            await borrar(coleccion, dato.id);
+          } catch (error) {
+            if (error.status !== 404) throw error;
+          }
+        }
+      );
     }
-    if (!existe) {
-      await crear("aparicionesSintomas", clonarDato(original));
-    }
   }
-
-  if (intento.entradaModificada) {
-    const { fecha, horasSueno, nivelEnergia, nivelEstres, notas, creadoEn } =
-      intento.entradaOriginal;
-    await actualizar("entradasDiarias", intento.entradaId, {
-      fecha,
-      horasSueno,
-      nivelEnergia,
-      nivelEstres,
-      notas,
-      creadoEn,
-      actualizadoEn: intento.entradaOriginal.actualizadoEn,
-    });
+  for (const original of originales) {
+    if (!conservados.has(original.id)) {
+      await ejecutar(
+        () => borrar(coleccion, original.id),
+        async () => {
+          if (!(await obtenerSiExiste(coleccion, original.id))) {
+            await crear(coleccion, original);
+          }
+        }
+      );
+    }
   }
 };
 
@@ -217,83 +255,77 @@ export const guardarEdicionEntrada = async ({
   idsProtegidos = [],
   entrada,
   sintomas,
+  tomasOriginales = [],
+  tomas = [],
   sesionValida,
 }) => {
-  const intento = {
-    entradaId: entradaOriginal.id,
-    entradaOriginal: clonarDato(entradaOriginal),
-    creadasIds: [],
-    modificadas: [],
-    eliminadas: [],
-    entradaModificada: false,
-  };
+  const intento = [];
   const comprobarSesion = () => {
     if (!sesionValida()) throw new Error("La sesión ha cambiado.");
   };
+  const ejecutar = async (operacion, deshacer) => {
+    comprobarSesion();
+    // La respuesta puede perderse después de que la API aplique el cambio.
+    intento.push(deshacer);
+    return operacion();
+  };
   const ahora = new Date().toISOString();
-  const originalesPorId = new Map(
-    aparicionesOriginales.map((aparicion) => [String(aparicion.id), aparicion])
-  );
   const protegidos = new Set(idsProtegidos.map(String));
-  const deseadosPorId = new Map(
-    sintomas
-      .filter((sintoma) => sintoma.aparicionId)
-      .map((sintoma) => [String(sintoma.aparicionId), sintoma])
-  );
+  const entradaId = entradaOriginal.id;
 
   try {
     comprobarSesion();
-    await obtenerPorId("entradasDiarias", intento.entradaId);
-
-    for (const sintoma of sintomas) {
-      comprobarSesion();
-      const original = sintoma.aparicionId
-        ? originalesPorId.get(String(sintoma.aparicionId))
-        : null;
-
-      if (original) {
-        if (original.intensidad !== sintoma.intensidad) {
-          // Se registra antes del PATCH: su respuesta podría perderse tras aplicarse.
-          intento.modificadas.push({
-            id: original.id,
-            original: clonarDato(original),
-          });
-          await actualizar("aparicionesSintomas", original.id, {
-            intensidad: sintoma.intensidad,
-          });
-        }
-      } else {
-        const id = `aparicion-${crypto.randomUUID()}`;
-        intento.creadasIds.push(id);
-        await crear("aparicionesSintomas", {
-          id,
-          entradaId: intento.entradaId,
-          definicionSintomaId: sintoma.id,
-          nombreRegistrado: sintoma.nombre,
-          intensidad: sintoma.intensidad,
-          creadoEn: ahora,
-        });
-      }
-    }
-
-    for (const original of aparicionesOriginales) {
-      if (
-        protegidos.has(String(original.id)) ||
-        deseadosPorId.has(String(original.id))
-      ) {
-        continue;
-      }
-      comprobarSesion();
-      intento.eliminadas.push(clonarDato(original));
-      await borrar("aparicionesSintomas", original.id);
-    }
-
-    comprobarSesion();
-    intento.entradaModificada = true;
-    const actualizada = await actualizar("entradasDiarias", intento.entradaId, {
-      ...entrada,
-      actualizadoEn: ahora,
+    await obtenerPorId("entradasDiarias", entradaId);
+    await aplicarDiferencias({
+      coleccion: "aparicionesSintomas",
+      originales: aparicionesOriginales.filter(
+        (aparicion) => !protegidos.has(String(aparicion.id))
+      ),
+      registros: sintomas.map((sintoma) => ({
+        ...sintoma,
+        idOriginal: sintoma.aparicionId,
+      })),
+      campoEditable: "intensidad",
+      crearRegistro: (sintoma) => ({
+        id: `aparicion-${crypto.randomUUID()}`,
+        entradaId,
+        definicionSintomaId: sintoma.id,
+        nombreRegistrado: sintoma.nombre,
+        intensidad: sintoma.intensidad,
+        creadoEn: ahora,
+      }),
+      ejecutar,
     });
+    await aplicarDiferencias({
+      coleccion: "tomasMedicacion",
+      originales: tomasOriginales,
+      registros: tomas,
+      campoEditable: "hora",
+      crearRegistro: (toma) => ({
+        medicamentoId: toma.medicamentoId,
+        nombreMedicamentoRegistrado: toma.nombreMedicamentoRegistrado,
+        dosisTexto: toma.dosisTexto,
+        hora: toma.hora,
+        id: `toma-${crypto.randomUUID()}`,
+        entradaId,
+        estado: "tomada",
+        creadoEn: ahora,
+      }),
+      ejecutar,
+    });
+    let actualizada = entradaOriginal;
+    if (intento.length || Object.keys(entrada).length) {
+      const cambios = { ...entrada, actualizadoEn: ahora };
+      actualizada = await ejecutar(
+        () => actualizar("entradasDiarias", entradaId, cambios),
+        () =>
+          restaurarCampos(
+            "entradasDiarias",
+            entradaOriginal,
+            Object.keys(cambios)
+          )
+      );
+    }
     comprobarSesion();
     return actualizada;
   } catch (error) {
