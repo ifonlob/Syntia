@@ -179,8 +179,32 @@ Los síntomas y demás campos se mantienen. Las tomas guardadas se consultan en
 Historial. Ante un fallo, la compensación incluye las tomas del intento antes
 de borrar la entrada, con los mismos límites de recuperación descritos arriba.
 
-**Ampliaciones previstas:** edición de entradas
-(incluida la opción «Editar entrada» cuando ya existe una para ese día).
+**Edición de datos generales y síntomas:**
+
+Al abrir el formulario y al cambiar la fecha se comprueba si existe una
+entrada para ese día. Con una sola, se muestra su resumen y «Editar entrada»
+sin abrir automáticamente la edición. Antes de crear se repite la
+comprobación. Si la búsqueda falla, el guardado queda bloqueado hasta
+reintentarla; si hay varias entradas para la misma fecha, no se crea ni edita
+ninguna desde ese formulario. La unicidad sigue dependiendo del formulario,
+porque la API no la garantiza.
+
+Al editar, la fecha permanece visible pero bloqueada y el botón principal
+pasa a «Guardar cambios». Se actualizan solo las diferencias: campos
+generales modificados, intensidades, síntomas nuevos y eliminados. Los
+registros que permanecen conservan su identificador, `creadoEn` y campos no
+modificados. Sin cambios efectivos no se escribe en la API. Cancelar compara
+una copia normalizada del estado original y solo pide confirmación si hay
+cambios reales; cancelar no escribe en la API.
+
+Ante un fallo se conservan en memoria la copia original y el diario de
+operaciones para restaurar la entrada mediante operaciones inversas. Si la
+restauración falla, se bloquean el guardado y la cancelación hasta
+reintentarla; no debe abandonarse la vista mientras quede pendiente. No es
+una transacción. En este incremento la medicación se muestra en el resumen
+pero permanece intacta; su edición queda para el siguiente trozo.
+
+**Ampliación prevista:** edición de la medicación de una entrada existente.
 
 **Información y campos del alcance completo:**
 

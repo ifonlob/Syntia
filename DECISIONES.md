@@ -91,3 +91,11 @@
 - Alternativas consideradas: Una única sección de medicación.
 - Consecuencias y limitaciones: No se crean ni modifican tratamientos. Dos medicamentos con el mismo nombre y distinta dosis son opciones diferentes por identificador.
 - Ayuda de la IA: Comparación de alternativas y delimitación de validación, fecha y recuperación.
+
+## 2026-12-12 · #3 · Edición por diferencias y resumen por fecha
+
+- Elección: Buscar la entrada al abrir, al cambiar la fecha y antes de guardar. Si existe una sola, mostrar su resumen sin abrir automáticamente la edición. Actualizar por diferencias conservando identificadores, `creadoEn` y campos no modificados; bloquear la fecha durante la edición.
+- Motivo expresado por la estudiante: Evitar trabajo innecesario y duplicados, proteger la información histórica y poder restaurar el estado original ante fallos.
+- Alternativas consideradas: Buscar solo al enviar, sustituir todos los registros relacionados, permitir cambiar la fecha y confirmar siempre la cancelación.
+- Consecuencias y limitaciones: La unicidad sigue dependiendo del formulario, no de la API. La restauración se conserva en memoria y tampoco equivale a una transacción. Las tomas históricas no modificadas permanecen intactas en este incremento.
+- Ayuda de la IA: Comprobación del modelo actual y comparación de alternativas.

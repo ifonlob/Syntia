@@ -47,7 +47,7 @@ const mostrarDetalles = (
   modal.showModal();
 };
 
-const cargarSintomas = (
+export const cargarSintomas = (
   entrada,
   definicionesSintomas,
   aparicionesSintomas,
@@ -80,7 +80,7 @@ Intensidad: ${aparicion.intensidad}`;
   });
 };
 
-const cargarMedicacion = (
+export const cargarMedicacion = (
   entrada,
   medicamentos,
   tomasMedicacion,

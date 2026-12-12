@@ -4063,6 +4063,42 @@
     resize: vertical;
   }
 
+  .entrada-resumen {
+    display: grid;
+    gap: var(--space-3);
+    inline-size: min(100%, 56rem);
+    min-inline-size: 0;
+    margin-block-end: var(--space-5);
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-card);
+    overflow-wrap: anywhere;
+  }
+
+  .entrada-resumen[hidden] {
+    display: none;
+  }
+
+  .entrada-resumen__datos,
+  .entrada-resumen__lista {
+    display: grid;
+    gap: var(--space-2);
+    list-style: none;
+  }
+
+  .entrada-resumen__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+  }
+
+  .entrada-sintomas__historicos {
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
   .entrada-sintomas__lista {
     display: grid;
     gap: var(--space-4);

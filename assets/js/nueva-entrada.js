@@ -1,8 +1,11 @@
 import {
   crearEntradaConSintomas,
+  guardarEdicionEntrada,
   limpiarIntentoEntrada,
   obtenerTodos,
+  restaurarIntentoEdicion,
 } from "./almacen.js";
+import { cargarMedicacion, cargarSintomas } from "./ui.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import {
   obtenerFechaHoy,
@@ -55,7 +58,7 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   formulario.innerHTML = `
     <fieldset class="formulario-entrada__grupo">
       <legend class="formulario-entrada__leyenda">Cómo ha ido tu día</legend>
-      <div class="campo-entrada">
+      <div class="campo-entrada campo-entrada--fecha">
         <label for="entrada-fecha">Fecha</label>
         <input id="entrada-fecha" name="fecha" type="date" required
           aria-invalid="false" aria-describedby="error-entrada-fecha">
@@ -96,6 +99,7 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
         </p>
         <p class="entrada-sintomas__estado" role="status"></p>
         <ul class="entrada-sintomas__lista"></ul>
+        <p class="entrada-sintomas__historicos" hidden></p>
       </section>
       <section class="entrada-medicacion campo-entrada campo-entrada--ancho">
         <h3>Tomas de tratamientos</h3>
@@ -149,6 +153,13 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   const avisoPuntual = formulario.querySelector(
     ".entrada-medicacion-puntual__estado"
   );
+  const seccionesMedicacion = [
+    formulario.querySelector(".entrada-medicacion"),
+    formulario.querySelector(".entrada-medicacion-puntual"),
+  ];
+  const historicosSintomas = formulario.querySelector(
+    ".entrada-sintomas__historicos"
+  );
   const tarjetasPuntuales = new Map();
   let tomasPendientes = [];
   let medicacionModificada = false;
@@ -170,8 +181,66 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   botonLimpiar.classList.add("boton", "boton--principal");
   botonLimpiar.textContent = "Reintentar limpieza";
   botonLimpiar.hidden = true;
-  formulario.append(botonHistorial, botonLimpiar);
-  contenedor.append(formulario);
+  const botonCancelarEdicion = document.createElement("button");
+  botonCancelarEdicion.type = "button";
+  botonCancelarEdicion.classList.add("boton", "boton--principal");
+  botonCancelarEdicion.textContent = "Cancelar edición";
+  botonCancelarEdicion.hidden = true;
+  const botonRestaurar = document.createElement("button");
+  botonRestaurar.type = "button";
+  botonRestaurar.classList.add("boton", "boton--principal");
+  botonRestaurar.textContent = "Reintentar restauración";
+  botonRestaurar.hidden = true;
+  formulario.append(
+    botonHistorial,
+    botonCancelarEdicion,
+    botonRestaurar,
+    botonLimpiar
+  );
+
+  const resumen = document.createElement("section");
+  resumen.classList.add("entrada-resumen");
+  resumen.hidden = true;
+  resumen.setAttribute("aria-labelledby", "entrada-resumen-titulo");
+  const tituloResumen = document.createElement("h3");
+  tituloResumen.id = "entrada-resumen-titulo";
+  tituloResumen.textContent = "Entrada existente";
+  const avisoResumen = document.createElement("p");
+  avisoResumen.classList.add("entrada-resumen__aviso");
+  avisoResumen.setAttribute("role", "status");
+  const datosResumen = document.createElement("ul");
+  datosResumen.classList.add("entrada-resumen__datos");
+  const tituloSintomasResumen = document.createElement("h4");
+  tituloSintomasResumen.textContent = "Síntomas registrados";
+  const listaSintomasResumen = document.createElement("ul");
+  listaSintomasResumen.classList.add("entrada-resumen__lista");
+  const tituloMedicacionResumen = document.createElement("h4");
+  tituloMedicacionResumen.textContent = "Medicación registrada";
+  const listaMedicacionResumen = document.createElement("ul");
+  listaMedicacionResumen.classList.add("entrada-resumen__lista");
+  const botonEditarResumen = document.createElement("button");
+  botonEditarResumen.type = "button";
+  botonEditarResumen.classList.add("boton", "boton--principal");
+  botonEditarResumen.textContent = "Editar entrada";
+  const botonReintentarBusqueda = document.createElement("button");
+  botonReintentarBusqueda.type = "button";
+  botonReintentarBusqueda.classList.add("boton", "boton--principal");
+  botonReintentarBusqueda.textContent = "Reintentar búsqueda";
+  botonReintentarBusqueda.hidden = true;
+  const accionesResumen = document.createElement("div");
+  accionesResumen.classList.add("entrada-resumen__acciones");
+  accionesResumen.append(botonEditarResumen, botonReintentarBusqueda);
+  resumen.append(
+    tituloResumen,
+    avisoResumen,
+    datosResumen,
+    tituloSintomasResumen,
+    listaSintomasResumen,
+    tituloMedicacionResumen,
+    listaMedicacionResumen,
+    accionesResumen
+  );
+  contenedor.append(resumen, formulario);
 
   fecha.value = obtenerFechaHoy();
   fecha.max = obtenerFechaHoy();
@@ -181,6 +250,15 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   let guardado = false;
   let fechaDuplicada = null;
   let limpiezaPendiente = null;
+  let editando = false;
+  let entradaExistente = null;
+  let originalesEdicion = null;
+  let estadoOriginalFormulario = null;
+  let secuenciaBusqueda = 0;
+  let buscando = false;
+  let estadoBusqueda = "pendiente";
+  let fechaComprobada = null;
+  let restauracionPendiente = null;
 
   const sesionValida = () => obtenerSesion()?.id === sesionInicial.id;
 
@@ -234,16 +312,64 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     const valida = sesionValida();
     avisoSesion.hidden = valida;
     grupo.disabled =
-      !valida || enviando || guardado || Boolean(limpiezaPendiente);
+      !valida ||
+      enviando ||
+      guardado ||
+      Boolean(limpiezaPendiente) ||
+      Boolean(restauracionPendiente);
+    const bloquearContenido =
+      buscando ||
+      estadoBusqueda === "multiple" ||
+      Boolean(entradaExistente && !editando);
+    [...grupo.children].forEach((elemento) => {
+      if (
+        elemento.tagName === "LEGEND" ||
+        elemento.classList.contains("campo-entrada--fecha")
+      ) {
+        elemento.inert = false;
+      } else {
+        elemento.inert = bloquearContenido;
+      }
+    });
+    seccionesMedicacion.forEach((seccion) => {
+      seccion.inert = bloquearContenido || editando;
+    });
+    fecha.disabled =
+      !valida ||
+      enviando ||
+      guardado ||
+      Boolean(limpiezaPendiente) ||
+      Boolean(restauracionPendiente) ||
+      editando;
     botonGuardar.disabled =
       !valida ||
       enviando ||
       guardado ||
       Boolean(limpiezaPendiente) ||
+      Boolean(restauracionPendiente) ||
+      buscando ||
+      estadoBusqueda !== "ok" ||
       fecha.value !== fechaAplicada ||
+      fecha.value !== fechaComprobada ||
       obtenerCampos().some(obtenerError);
     botonLimpiar.hidden = !limpiezaPendiente;
     botonLimpiar.disabled = enviando || !limpiezaPendiente;
+    botonCancelarEdicion.hidden = !editando || guardado;
+    botonCancelarEdicion.disabled =
+      enviando || Boolean(restauracionPendiente) || !editando;
+    botonRestaurar.hidden = !restauracionPendiente;
+    botonRestaurar.disabled = enviando || !restauracionPendiente;
+    botonEditarResumen.disabled =
+      !valida ||
+      enviando ||
+      guardado ||
+      Boolean(restauracionPendiente) ||
+      buscando ||
+      estadoBusqueda !== "ok" ||
+      !entradaExistente;
+    botonReintentarBusqueda.hidden = estadoBusqueda !== "error";
+    botonReintentarBusqueda.disabled =
+      !valida || enviando || guardado || buscando || editando;
     if (listaMedicacion.childElementCount) {
       const confirmadas = tomasPendientes.filter(
         (toma) => toma.confirmacion.checked
@@ -263,6 +389,215 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     tomasPendientes.forEach(({ campo, confirmacion }) => {
       if (confirmacion.checked) mostrarError(campo);
     });
+  };
+
+  const mostrarResumen = () => {
+    if (!entradaExistente) return;
+    const { entrada, apariciones, tomas } = entradaExistente;
+    tituloResumen.textContent = "Entrada existente";
+    avisoResumen.textContent =
+      "Ya existe una entrada para este día. Puedes editarla o elegir otra fecha.";
+    datosResumen.replaceChildren(
+      ...[
+        `Fecha: ${entrada.fecha}`,
+        `Horas de sueño: ${entrada.horasSueno}`,
+        `Energía: ${entrada.nivelEnergia}/10`,
+        `Estrés: ${entrada.nivelEstres}/10`,
+        `Nota personal: ${entrada.notas || "Sin nota"}`,
+      ].map((texto) => {
+        const elemento = document.createElement("li");
+        elemento.textContent = texto;
+        return elemento;
+      })
+    );
+    cargarSintomas(entrada, catalogo, apariciones, listaSintomasResumen);
+    cargarMedicacion(entrada, medicamentos, tomas, listaMedicacionResumen);
+    botonEditarResumen.hidden = false;
+    resumen.hidden = false;
+    botonHistorial.hidden = false;
+  };
+
+  const mostrarResumenBuscando = () => {
+    tituloResumen.textContent = "Comprobando la fecha";
+    avisoResumen.textContent =
+      "Comprobando si existe una entrada para este día…";
+    datosResumen.replaceChildren();
+    listaSintomasResumen.replaceChildren();
+    listaMedicacionResumen.replaceChildren();
+    botonEditarResumen.hidden = true;
+    resumen.hidden = false;
+    botonHistorial.hidden = true;
+  };
+
+  const mostrarResumenError = () => {
+    tituloResumen.textContent = "No se pudo comprobar la fecha";
+    avisoResumen.textContent =
+      "No se ha podido comprobar si existe una entrada para este día. " +
+      "Tus datos se conservan y el guardado está bloqueado hasta comprobarlo.";
+    datosResumen.replaceChildren();
+    listaSintomasResumen.replaceChildren();
+    listaMedicacionResumen.replaceChildren();
+    botonEditarResumen.hidden = true;
+    resumen.hidden = false;
+    botonHistorial.hidden = false;
+  };
+
+  const mostrarResumenMultiple = () => {
+    tituloResumen.textContent = "Varias entradas para este día";
+    avisoResumen.textContent =
+      "Hay más de una entrada para esta fecha. No se creará ni editará ninguna desde este formulario.";
+    datosResumen.replaceChildren();
+    listaSintomasResumen.replaceChildren();
+    listaMedicacionResumen.replaceChildren();
+    botonEditarResumen.hidden = true;
+    resumen.hidden = false;
+    botonHistorial.hidden = false;
+  };
+
+  const buscarEntradaExistente = async () => {
+    if (
+      editando ||
+      guardado ||
+      enviando ||
+      limpiezaPendiente ||
+      restauracionPendiente
+    ) {
+      return false;
+    }
+    const fechaValor = fecha.value;
+    if (validarFechaEntrada(fechaValor)) {
+      secuenciaBusqueda++;
+      buscando = false;
+      estadoBusqueda = "invalida";
+      fechaComprobada = null;
+      entradaExistente = null;
+      resumen.hidden = true;
+      actualizarSesion();
+      return false;
+    }
+
+    const secuencia = ++secuenciaBusqueda;
+    buscando = true;
+    estadoBusqueda = "buscando";
+    fechaComprobada = null;
+    entradaExistente = null;
+    fechaDuplicada = null;
+    mostrarResumenBuscando();
+    actualizarSesion();
+
+    try {
+      const existentes = await obtenerTodos("entradasDiarias", {
+        fecha: fechaValor,
+      });
+      if (
+        secuencia !== secuenciaBusqueda ||
+        fecha.value !== fechaValor ||
+        !sesionValida()
+      ) {
+        return false;
+      }
+      if (existentes.length === 0) {
+        buscando = false;
+        estadoBusqueda = "ok";
+        fechaComprobada = fechaValor;
+        resumen.hidden = true;
+        botonHistorial.hidden = true;
+        actualizarSesion();
+        return true;
+      }
+      if (existentes.length > 1) {
+        buscando = false;
+        estadoBusqueda = "multiple";
+        fechaComprobada = fechaValor;
+        mostrarResumenMultiple();
+        actualizarSesion();
+        return false;
+      }
+
+      const entrada = existentes[0];
+      const [apariciones, tomas] = await Promise.all([
+        obtenerTodos("aparicionesSintomas", { entradaId: entrada.id }),
+        obtenerTodos("tomasMedicacion", { entradaId: entrada.id }),
+      ]);
+      if (
+        secuencia !== secuenciaBusqueda ||
+        fecha.value !== fechaValor ||
+        !sesionValida()
+      ) {
+        return false;
+      }
+      entradaExistente = {
+        entrada: structuredClone(entrada),
+        apariciones: structuredClone(apariciones),
+        tomas: structuredClone(tomas),
+      };
+      buscando = false;
+      estadoBusqueda = "ok";
+      fechaComprobada = fechaValor;
+      mostrarResumen();
+      actualizarSesion();
+      return false;
+    } catch (error) {
+      if (
+        secuencia !== secuenciaBusqueda ||
+        fecha.value !== fechaValor ||
+        !sesionValida()
+      ) {
+        actualizarSesion();
+        return false;
+      }
+      console.error("No se pudo comprobar la entrada existente:", error);
+      buscando = false;
+      estadoBusqueda = "error";
+      fechaComprobada = null;
+      entradaExistente = null;
+      mostrarResumenError();
+      mostrarEstado(
+        "No se ha podido comprobar si existe una entrada para este día. " +
+          "El guardado está bloqueado hasta comprobarlo.",
+        true
+      );
+      actualizarSesion();
+      return false;
+    }
+  };
+
+  const asegurarFechaComprobada = async ({ forzar = false } = {}) => {
+    if (editando) return true;
+    if (validarFechaEntrada(fecha.value)) {
+      secuenciaBusqueda++;
+      buscando = false;
+      estadoBusqueda = "invalida";
+      fechaComprobada = null;
+      entradaExistente = null;
+      resumen.hidden = true;
+      mostrarError(fecha);
+      actualizarSesion();
+      return false;
+    }
+    if (fecha.value !== fechaAplicada) {
+      if (
+        medicacionModificada &&
+        !window.confirm(
+          "Cambiar la fecha descartará los datos de medicación pendientes. " +
+            "Se conservarán los síntomas y los demás campos. ¿Quieres cambiar la fecha?"
+        )
+      ) {
+        fecha.value = fechaAplicada;
+        mostrarError(fecha);
+        actualizarSesion();
+        return false;
+      }
+      fechaAplicada = fecha.value;
+      fechaComprobada = null;
+      estadoBusqueda = "pendiente";
+      entradaExistente = null;
+      cargarTratamientos();
+    }
+    if (!forzar && estadoBusqueda === "ok" && fechaComprobada === fecha.value) {
+      return !entradaExistente;
+    }
+    return buscarEntradaExistente();
   };
 
   const crearToma = (
@@ -509,29 +844,16 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     });
   };
 
-  const aplicarFecha = () => {
-    if (validarFechaEntrada(fecha.value)) return false;
-    if (fecha.value === fechaAplicada) return true;
-    if (
-      medicacionModificada &&
-      !window.confirm(
-        "Cambiar la fecha descartará los datos de medicación pendientes. " +
-          "Se conservarán los síntomas y los demás campos. ¿Quieres cambiar la fecha?"
-      )
-    ) {
-      fecha.value = fechaAplicada;
-    } else {
-      fechaAplicada = fecha.value;
-      cargarTratamientos();
-    }
-    fechaDuplicada = null;
-    mostrarError(fecha);
-    actualizarSesion();
-    return true;
-  };
-
   fecha.addEventListener("change", () => {
-    if (!enviando && !guardado && !limpiezaPendiente) aplicarFecha();
+    if (
+      !enviando &&
+      !guardado &&
+      !limpiezaPendiente &&
+      !restauracionPendiente &&
+      !editando
+    ) {
+      void asegurarFechaComprobada();
+    }
   });
 
   selectorPuntual.addEventListener("change", () => {
@@ -567,11 +889,13 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     selectorSintomas.disabled = disponibles.length === 0;
   };
 
-  selectorSintomas.addEventListener("change", () => {
-    if (enviando || guardado || limpiezaPendiente) return;
-    const id = selectorSintomas.value;
-    const sintoma = catalogo.find((item) => String(item.id) === id);
-    if (!sintoma || seleccionados.has(id)) return;
+  const anadirSintomaSeleccionado = (
+    sintoma,
+    intensidad = "",
+    aparicionId = null
+  ) => {
+    const id = String(sintoma.id);
+    if (seleccionados.has(id)) return null;
 
     contadorSintomas++;
     const elemento = document.createElement("li");
@@ -586,6 +910,7 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     campo.step = "1";
     campo.required = true;
     campo.id = `entrada-intensidad-${contadorSintomas}`;
+    campo.value = intensidad === null ? "" : String(intensidad);
     campo.setAttribute("aria-invalid", "false");
     const etiqueta = document.createElement("label");
     etiqueta.htmlFor = campo.id;
@@ -603,7 +928,9 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     quitar.textContent = "Quitar";
     quitar.setAttribute("aria-label", `Quitar ${sintoma.nombre}`);
     quitar.addEventListener("click", () => {
-      if (enviando || guardado || limpiezaPendiente) return;
+      if (enviando || guardado || limpiezaPendiente || restauracionPendiente) {
+        return;
+      }
       seleccionados.delete(id);
       tocados.delete(campo);
       elemento.remove();
@@ -613,18 +940,195 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
       selectorSintomas.focus();
     });
     elemento.append(nombre, campoContenedor, quitar);
-    seleccionados.set(id, { sintoma, campo });
+    seleccionados.set(id, { sintoma, campo, aparicionId });
     listaSintomas.append(elemento);
     actualizarSelectorSintomas();
     actualizarSesion();
+    return campo;
+  };
+
+  selectorSintomas.addEventListener("change", () => {
+    if (enviando || guardado || limpiezaPendiente || restauracionPendiente) {
+      return;
+    }
+    const sintoma = catalogo.find(
+      (item) => String(item.id) === selectorSintomas.value
+    );
+    if (!sintoma) return;
+    anadirSintomaSeleccionado(sintoma);
     avisoSintomas.textContent = `${sintoma.nombre} añadido a la entrada.`;
   });
 
-  document.addEventListener(EVENTO_SESION, actualizarSesion);
-  botonHistorial.addEventListener("click", () => {
+  const obtenerEstadoFormulario = () => {
+    const valorNumerico = (campo) =>
+      campo.value.trim() === "" ? null : Number(campo.value);
+    return {
+      horasSueno: valorNumerico(horasSueno),
+      nivelEnergia: valorNumerico(nivelEnergia),
+      nivelEstres: valorNumerico(nivelEstres),
+      notas: notas.value.trim(),
+      sintomas: [...seleccionados.values()]
+        .map(({ sintoma, campo }) => ({
+          definicionSintomaId: String(sintoma.id),
+          intensidad: valorNumerico(campo),
+        }))
+        .sort((a, b) =>
+          a.definicionSintomaId.localeCompare(b.definicionSintomaId)
+        ),
+    };
+  };
+
+  const hayCambiosEdicion = () =>
+    !estadoOriginalFormulario ||
+    JSON.stringify(obtenerEstadoFormulario()) !==
+      JSON.stringify(estadoOriginalFormulario);
+
+  const volverAlHistorial = (confirmarCambios = true) => {
+    if (
+      confirmarCambios &&
+      editando &&
+      !guardado &&
+      hayCambiosEdicion() &&
+      !window.confirm(
+        "Tienes cambios sin guardar. Si vuelves al historial, se descartarán y la entrada original permanecerá intacta."
+      )
+    ) {
+      return;
+    }
     document.removeEventListener(EVENTO_SESION, actualizarSesion);
     verHistorial();
+  };
+
+  const iniciarEdicion = () => {
+    if (
+      !entradaExistente ||
+      editando ||
+      buscando ||
+      estadoBusqueda !== "ok" ||
+      !sesionValida() ||
+      enviando ||
+      guardado ||
+      limpiezaPendiente ||
+      restauracionPendiente
+    ) {
+      return;
+    }
+
+    const { entrada, apariciones } = entradaExistente;
+    originalesEdicion = {
+      entrada: structuredClone(entrada),
+      apariciones: structuredClone(apariciones),
+      idsProtegidos: [],
+    };
+    editando = true;
+    tocados.clear();
+    horasSueno.value = entrada.horasSueno;
+    nivelEnergia.value = entrada.nivelEnergia;
+    nivelEstres.value = entrada.nivelEstres;
+    notas.value = entrada.notas ?? "";
+
+    [...seleccionados.values()].forEach(({ campo }) => tocados.delete(campo));
+    seleccionados.clear();
+    listaSintomas.replaceChildren();
+
+    const protegidos = [];
+    for (const aparicion of apariciones) {
+      const definicion = catalogo.find(
+        (sintoma) =>
+          String(sintoma.id) === String(aparicion.definicionSintomaId)
+      );
+      const campo = definicion
+        ? anadirSintomaSeleccionado(
+            definicion,
+            aparicion.intensidad,
+            aparicion.id
+          )
+        : null;
+      if (!campo) protegidos.push(aparicion);
+    }
+    originalesEdicion.idsProtegidos = protegidos.map(
+      (aparicion) => aparicion.id
+    );
+    historicosSintomas.hidden = protegidos.length === 0;
+    historicosSintomas.textContent = protegidos.length
+      ? `Síntomas históricos no editables: ${protegidos
+          .map((aparicion) => {
+            const definicion = catalogo.find(
+              (sintoma) =>
+                String(sintoma.id) === String(aparicion.definicionSintomaId)
+            );
+            return `${definicion?.nombre ?? aparicion.nombreRegistrado ?? "Síntoma"} (intensidad ${aparicion.intensidad})`;
+          })
+          .join(", ")}. Se conservan sin cambios.`
+      : "";
+
+    estadoOriginalFormulario = obtenerEstadoFormulario();
+    resumen.hidden = true;
+    botonGuardar.textContent = "Guardar cambios";
+    botonHistorial.hidden = true;
+    avisoSintomas.textContent =
+      "Editando los síntomas de la entrada existente.";
+    mostrarEstado("Modo edición: la fecha está bloqueada.");
+    actualizarSesion();
+    horasSueno.focus();
+  };
+
+  botonEditarResumen.addEventListener("click", iniciarEdicion);
+
+  botonReintentarBusqueda.addEventListener("click", () => {
+    if (!editando && !enviando && !guardado && !limpiezaPendiente) {
+      void buscarEntradaExistente();
+    }
   });
+
+  botonCancelarEdicion.addEventListener("click", () => {
+    if (
+      !editando ||
+      enviando ||
+      guardado ||
+      limpiezaPendiente ||
+      restauracionPendiente
+    ) {
+      return;
+    }
+    if (
+      hayCambiosEdicion() &&
+      !window.confirm(
+        "Tienes cambios sin guardar. Si cancelas, se descartarán y la entrada original permanecerá intacta."
+      )
+    ) {
+      return;
+    }
+    volverAlHistorial(false);
+  });
+
+  botonRestaurar.addEventListener("click", async () => {
+    if (!restauracionPendiente || enviando) return;
+    enviando = true;
+    actualizarSesion();
+    mostrarEstado("Reintentando restaurar la entrada original…");
+    try {
+      await restaurarIntentoEdicion(restauracionPendiente);
+      restauracionPendiente = null;
+      mostrarEstado(
+        "La entrada se ha restaurado a su estado anterior. " +
+          "Se conserva el formulario para reintentarlo o cancelar la edición."
+      );
+    } catch (error) {
+      console.error("No se pudo restaurar la entrada:", error);
+      mostrarEstado(
+        "La restauración sigue pendiente. Puede haber cambios parciales. " +
+          "No cierres esta vista y vuelve a pulsar Reintentar restauración.",
+        true
+      );
+    } finally {
+      enviando = false;
+      actualizarSesion();
+    }
+  });
+
+  document.addEventListener(EVENTO_SESION, actualizarSesion);
+  botonHistorial.addEventListener("click", volverAlHistorial);
 
   botonLimpiar.addEventListener("click", async () => {
     if (!limpiezaPendiente || enviando) return;
@@ -654,7 +1158,8 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
       !obtenerCampos().includes(target) ||
       enviando ||
       guardado ||
-      limpiezaPendiente
+      limpiezaPendiente ||
+      restauracionPendiente
     )
       return;
     tocados.add(target);
@@ -663,9 +1168,18 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   });
 
   formulario.addEventListener("input", ({ target }) => {
-    if (enviando || guardado || limpiezaPendiente) return;
+    if (enviando || guardado || limpiezaPendiente || restauracionPendiente)
+      return;
     fecha.max = obtenerFechaHoy();
-    if (target === fecha) fechaDuplicada = null;
+    if (target === fecha) {
+      fechaDuplicada = null;
+      secuenciaBusqueda++;
+      buscando = false;
+      if (fecha.value !== fechaComprobada) {
+        estadoBusqueda = "pendiente";
+        fechaComprobada = null;
+      }
+    }
     mostrarEstado("");
     botonHistorial.hidden = true;
     if (tocados.has(target)) mostrarError(target);
@@ -674,17 +1188,20 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
 
   formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    if (enviando || guardado || limpiezaPendiente) return;
+    if (
+      enviando ||
+      guardado ||
+      limpiezaPendiente ||
+      restauracionPendiente ||
+      buscando
+    ) {
+      return;
+    }
     if (!sesionValida()) {
       actualizarSesion();
       return;
     }
 
-    if (!aplicarFecha()) {
-      mostrarError(fecha);
-      actualizarSesion();
-      return;
-    }
     fecha.max = obtenerFechaHoy();
     obtenerCampos().forEach((campo) => tocados.add(campo));
     const invalidos = obtenerCampos().filter((campo) => mostrarError(campo));
@@ -694,34 +1211,90 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
       return;
     }
 
-    enviando = true;
-    actualizarSesion();
+    if (editando) {
+      if (!hayCambiosEdicion()) {
+        mostrarEstado("No hay cambios para guardar.");
+        botonHistorial.hidden = false;
+        actualizarSesion();
+        return;
+      }
+
+      enviando = true;
+      actualizarSesion();
+      mostrarEstado("Guardando cambios…");
+      try {
+        await guardarEdicionEntrada({
+          entradaOriginal: originalesEdicion.entrada,
+          aparicionesOriginales: originalesEdicion.apariciones,
+          idsProtegidos: originalesEdicion.idsProtegidos,
+          entrada: {
+            horasSueno: Number(horasSueno.value),
+            nivelEnergia: Number(nivelEnergia.value),
+            nivelEstres: Number(nivelEstres.value),
+            notas: notas.value.trim(),
+          },
+          sintomas: [...seleccionados.values()].map(
+            ({ sintoma, campo, aparicionId }) => ({
+              aparicionId,
+              id: sintoma.id,
+              nombre: sintoma.nombre,
+              intensidad: Number(campo.value),
+            })
+          ),
+          sesionValida,
+        });
+        guardado = true;
+        mostrarEstado("Cambios guardados correctamente.");
+        botonHistorial.hidden = false;
+      } catch (error) {
+        console.error("No se pudieron guardar los cambios:", error);
+        restauracionPendiente = error.intentoPendiente ?? null;
+        mostrarEstado(
+          restauracionPendiente
+            ? "No se han podido guardar los cambios ni terminar la restauración. " +
+                "Puede haber cambios parciales. No cierres esta vista y pulsa Reintentar restauración."
+            : "No se han podido guardar los cambios. La entrada se ha restaurado a su estado anterior y se conserva el formulario para reintentar.",
+          true
+        );
+      } finally {
+        enviando = false;
+        actualizarSesion();
+      }
+      return;
+    }
+
     mostrarEstado("Comprobando la fecha…");
     let comprobandoFecha = true;
 
     try {
-      const existentes = await obtenerTodos("entradasDiarias", {
-        fecha: fecha.value,
-      });
+      const sinEntrada = await asegurarFechaComprobada({ forzar: true });
+      if (!sinEntrada) {
+        if (entradaExistente) {
+          mostrarEstado(
+            "Ya existe una entrada para ese día. No se ha creado otra entrada.",
+            true
+          );
+        } else if (estadoBusqueda === "multiple") {
+          mostrarEstado(
+            "Hay más de una entrada para ese día. No se ha creado ninguna entrada.",
+            true
+          );
+        }
+        actualizarSesion();
+        return;
+      }
       if (!sesionValida()) {
         mostrarEstado(
           "La sesión ha cambiado. Vuelve a abrir esta sección.",
           true
         );
-        return;
-      }
-      if (existentes.length > 0) {
-        fechaDuplicada = fecha.value;
-        mostrarError(fecha);
-        mostrarEstado(
-          "Ya existe una entrada para ese día. No se ha creado otra entrada.",
-          true
-        );
-        botonHistorial.hidden = false;
+        actualizarSesion();
         return;
       }
 
       comprobandoFecha = false;
+      enviando = true;
+      actualizarSesion();
       mostrarEstado("Guardando la entrada…");
       const ahora = new Date().toISOString();
       await crearEntradaConSintomas(
@@ -766,4 +1339,5 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   actualizarSelectorSintomas();
   cargarTratamientos();
   actualizarSesion();
+  void buscarEntradaExistente();
 };

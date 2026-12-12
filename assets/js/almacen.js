@@ -160,3 +160,149 @@ export const crearEntradaConSintomas = async (
     throw error;
   }
 };
+
+const clonarDato = (valor) => structuredClone(valor);
+
+const borrarSiExisteEnEdicion = async (coleccion, id) => {
+  try {
+    await borrar(coleccion, id);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+};
+
+// Revierte solo las operaciones registradas, en orden inverso a su efecto.
+export const restaurarIntentoEdicion = async (intento) => {
+  for (const id of [...intento.creadasIds].reverse()) {
+    await borrarSiExisteEnEdicion("aparicionesSintomas", id);
+  }
+
+  for (const { id, original } of [...intento.modificadas].reverse()) {
+    await actualizar("aparicionesSintomas", id, {
+      intensidad: original.intensidad,
+    });
+  }
+
+  for (const original of [...intento.eliminadas].reverse()) {
+    let existe = true;
+    try {
+      await obtenerPorId("aparicionesSintomas", original.id);
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      existe = false;
+    }
+    if (!existe) {
+      await crear("aparicionesSintomas", clonarDato(original));
+    }
+  }
+
+  if (intento.entradaModificada) {
+    const { fecha, horasSueno, nivelEnergia, nivelEstres, notas, creadoEn } =
+      intento.entradaOriginal;
+    await actualizar("entradasDiarias", intento.entradaId, {
+      fecha,
+      horasSueno,
+      nivelEnergia,
+      nivelEstres,
+      notas,
+      creadoEn,
+      actualizadoEn: intento.entradaOriginal.actualizadoEn,
+    });
+  }
+};
+
+export const guardarEdicionEntrada = async ({
+  entradaOriginal,
+  aparicionesOriginales = [],
+  idsProtegidos = [],
+  entrada,
+  sintomas,
+  sesionValida,
+}) => {
+  const intento = {
+    entradaId: entradaOriginal.id,
+    entradaOriginal: clonarDato(entradaOriginal),
+    creadasIds: [],
+    modificadas: [],
+    eliminadas: [],
+    entradaModificada: false,
+  };
+  const comprobarSesion = () => {
+    if (!sesionValida()) throw new Error("La sesión ha cambiado.");
+  };
+  const ahora = new Date().toISOString();
+  const originalesPorId = new Map(
+    aparicionesOriginales.map((aparicion) => [String(aparicion.id), aparicion])
+  );
+  const protegidos = new Set(idsProtegidos.map(String));
+  const deseadosPorId = new Map(
+    sintomas
+      .filter((sintoma) => sintoma.aparicionId)
+      .map((sintoma) => [String(sintoma.aparicionId), sintoma])
+  );
+
+  try {
+    comprobarSesion();
+    await obtenerPorId("entradasDiarias", intento.entradaId);
+
+    for (const sintoma of sintomas) {
+      comprobarSesion();
+      const original = sintoma.aparicionId
+        ? originalesPorId.get(String(sintoma.aparicionId))
+        : null;
+
+      if (original) {
+        if (original.intensidad !== sintoma.intensidad) {
+          // Se registra antes del PATCH: su respuesta podría perderse tras aplicarse.
+          intento.modificadas.push({
+            id: original.id,
+            original: clonarDato(original),
+          });
+          await actualizar("aparicionesSintomas", original.id, {
+            intensidad: sintoma.intensidad,
+          });
+        }
+      } else {
+        const id = `aparicion-${crypto.randomUUID()}`;
+        intento.creadasIds.push(id);
+        await crear("aparicionesSintomas", {
+          id,
+          entradaId: intento.entradaId,
+          definicionSintomaId: sintoma.id,
+          nombreRegistrado: sintoma.nombre,
+          intensidad: sintoma.intensidad,
+          creadoEn: ahora,
+        });
+      }
+    }
+
+    for (const original of aparicionesOriginales) {
+      if (
+        protegidos.has(String(original.id)) ||
+        deseadosPorId.has(String(original.id))
+      ) {
+        continue;
+      }
+      comprobarSesion();
+      intento.eliminadas.push(clonarDato(original));
+      await borrar("aparicionesSintomas", original.id);
+    }
+
+    comprobarSesion();
+    intento.entradaModificada = true;
+    const actualizada = await actualizar("entradasDiarias", intento.entradaId, {
+      ...entrada,
+      actualizadoEn: ahora,
+    });
+    comprobarSesion();
+    return actualizada;
+  } catch (error) {
+    try {
+      await restaurarIntentoEdicion(intento);
+    } catch (errorRestauracion) {
+      error.intentoPendiente = intento;
+      error.errorRestauracion = errorRestauracion;
+    }
+    throw error;
+  }
+};
