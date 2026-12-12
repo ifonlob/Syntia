@@ -75,3 +75,11 @@
 - Alternativas consideradas: Añadir la medicación desde el selector, registrar explícitamente que no hubo tomas y usar la fecha actual.
 - Consecuencias y limitaciones: Ausencia de tomas significa exclusivamente «sin tomas registradas». Cambiar de fecha con medicación modificada exige confirmación: aceptar descarta solo esa medicación pendiente; cancelar conserva fecha y formulario. Los tratamientos no se modifican.
 - Ayuda de la IA: Comparación de alternativas y preparación de criterios y pruebas.
+
+## 2026-12-12 · #3 · Tomas adicionales y prevención de duplicados
+
+- Elección: Botón «Añadir toma» dentro del tratamiento; cada nueva fila comienza con hora vacía y confirmación desmarcada.
+- Motivo expresado por la estudiante: Mantener las tomas agrupadas y evitar búsquedas innecesarias, sin modificar el tratamiento.
+- Alternativas consideradas: Añadir desde el selector de medicación puntual.
+- Consecuencias y limitaciones: Dos tomas confirmadas del mismo medicamento y hora bloquean el guardado, mostrando el error y conservando los datos. La comprobación se aplica a la entrada en el formulario, no constituye una restricción de la API.
+- Ayuda de la IA: Comparación de alternativas y preparación de validaciones y pruebas.

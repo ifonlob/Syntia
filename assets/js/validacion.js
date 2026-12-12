@@ -205,6 +205,16 @@ export const validarHoraToma = (valor) => {
     : "Introduce una hora válida (HH:mm).";
 };
 
+// La lista recibida contiene únicamente las tomas confirmadas de la entrada.
+export const validarTomaDuplicada = (medicamentoId, hora, tomas) => {
+  const coincidencias = tomas.filter(
+    (toma) => toma.medicamentoId === medicamentoId && toma.hora === hora
+  );
+  return coincidencias.length > 1
+    ? "Ya hay otra toma confirmada de este medicamento a la misma hora."
+    : null;
+};
+
 export const validarVecesAlDia = (valor) => {
   if (typeof valor !== "string" || valor.trim() === "") {
     return "Introduce cuántas veces al día.";

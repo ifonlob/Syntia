@@ -156,6 +156,12 @@ del medicamento. Se permite guardar sin confirmar ninguna: esto significa
 únicamente «sin tomas registradas», no ausencia de consumo ni incumplimiento.
 Los tratamientos permanecen intactos.
 
+«Añadir toma» incorpora otra fila dentro del tratamiento, con hora vacía y sin
+confirmar. No modifica sus horarios habituales. Dos tomas confirmadas del mismo
+medicamento (por identificador) a la misma hora bloquean el guardado y muestran
+un error sin borrar datos. Cambiar la hora o desmarcar una toma resuelve el
+duplicado; medicamentos distintos pueden compartir hora.
+
 Cambiar la fecha tras modificar la medicación exige confirmar el descarte de
 esa medicación pendiente. Aceptar carga los tratamientos de la nueva fecha sin
 tomas confirmadas; cancelar restaura la fecha y conserva todos los datos.

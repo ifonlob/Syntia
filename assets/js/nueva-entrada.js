@@ -11,6 +11,7 @@ import {
   validarHoraToma,
   validarIntensidadSintoma,
   validarNivelDiario,
+  validarTomaDuplicada,
 } from "./validacion.js";
 
 export const inicializarNuevaEntrada = async (verHistorial) => {
@@ -162,6 +163,16 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
 
   const sesionValida = () => obtenerSesion()?.id === sesionInicial.id;
 
+  const obtenerTomasConfirmadas = () =>
+    tomasPendientes
+      .filter((toma) => toma.confirmacion.checked)
+      .map(({ medicamento, campo }) => ({
+        medicamentoId: medicamento.id,
+        nombreMedicamentoRegistrado: medicamento.nombre,
+        dosisTexto: medicamento.dosisPrescritaTexto,
+        hora: campo.value,
+      }));
+
   const obtenerError = (campo) => {
     switch (campo.name) {
       case "fecha":
@@ -175,8 +186,17 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
         return validarHorasSueno(campo.value);
       case "intensidad":
         return validarIntensidadSintoma(campo.value);
-      case "horaToma":
-        return validarHoraToma(campo.value);
+      case "horaToma": {
+        const toma = tomasPendientes.find((item) => item.campo === campo);
+        return (
+          validarHoraToma(campo.value) ||
+          validarTomaDuplicada(
+            toma.medicamento.id,
+            campo.value,
+            obtenerTomasConfirmadas()
+          )
+        );
+      }
       default:
         return validarNivelDiario(campo.value);
     }
@@ -218,6 +238,68 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     estado.dataset.error = String(error);
   };
 
+  const actualizarErroresTomas = () => {
+    tomasPendientes.forEach(({ campo, confirmacion }) => {
+      if (confirmacion.checked) mostrarError(campo);
+    });
+  };
+
+  const crearToma = (
+    tarjeta,
+    medicamento,
+    indiceTratamiento,
+    indice,
+    hora = ""
+  ) => {
+    const fila = document.createElement("div");
+    fila.classList.add("entrada-medicacion__toma");
+    const campo = document.createElement("input");
+    campo.type = "time";
+    campo.name = "horaToma";
+    campo.id = `entrada-toma-${indiceTratamiento}-${indice}`;
+    campo.value = hora;
+    campo.setAttribute("aria-invalid", "false");
+    const etiqueta = document.createElement("label");
+    etiqueta.htmlFor = campo.id;
+    etiqueta.textContent = `Hora de ${medicamento.nombre}, toma ${indice + 1}`;
+    const error = document.createElement("p");
+    error.id = `error-${campo.id}`;
+    error.classList.add("campo-entrada__error");
+    campo.setAttribute("aria-describedby", error.id);
+    const contenedorHora = document.createElement("div");
+    contenedorHora.classList.add("campo-entrada");
+    contenedorHora.append(etiqueta, campo, error);
+    const confirmacion = document.createElement("input");
+    confirmacion.type = "checkbox";
+    confirmacion.id = `confirmar-${campo.id}`;
+    const etiquetaConfirmacion = document.createElement("label");
+    etiquetaConfirmacion.classList.add("entrada-medicacion__confirmacion");
+    etiquetaConfirmacion.htmlFor = confirmacion.id;
+    etiquetaConfirmacion.append(
+      confirmacion,
+      `Confirmo la toma ${indice + 1} de ${medicamento.nombre}`
+    );
+    campo.addEventListener("input", () => {
+      medicacionModificada = true;
+      actualizarErroresTomas();
+    });
+    confirmacion.addEventListener("change", () => {
+      medicacionModificada = true;
+      campo.required = confirmacion.checked;
+      if (!confirmacion.checked) {
+        tocados.delete(campo);
+        error.textContent = "";
+        campo.setAttribute("aria-invalid", "false");
+      }
+      actualizarErroresTomas();
+      actualizarSesion();
+    });
+    fila.append(contenedorHora, etiquetaConfirmacion);
+    tarjeta.insertBefore(fila, tarjeta.querySelector("button"));
+    tomasPendientes.push({ medicamento, campo, confirmacion });
+    return campo;
+  };
+
   const cargarTratamientos = () => {
     tomasPendientes.forEach(({ campo }) => tocados.delete(campo));
     tomasPendientes = [];
@@ -251,51 +333,37 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
       const horas = tratamiento.horas ?? [];
       const cantidad = Math.max(horas.length, tratamiento.vecesAlDia);
       for (let indice = 0; indice < cantidad; indice++) {
-        const fila = document.createElement("div");
-        fila.classList.add("entrada-medicacion__toma");
-        const campo = document.createElement("input");
-        campo.type = "time";
-        campo.name = "horaToma";
-        campo.id = `entrada-toma-${indiceTratamiento}-${indice}`;
-        campo.value = horas[indice] ?? "";
-        campo.setAttribute("aria-invalid", "false");
-        const etiqueta = document.createElement("label");
-        etiqueta.htmlFor = campo.id;
-        etiqueta.textContent = `Hora de ${medicamento.nombre}, toma ${indice + 1}`;
-        const error = document.createElement("p");
-        error.id = `error-${campo.id}`;
-        error.classList.add("campo-entrada__error");
-        campo.setAttribute("aria-describedby", error.id);
-        const contenedorHora = document.createElement("div");
-        contenedorHora.classList.add("campo-entrada");
-        contenedorHora.append(etiqueta, campo, error);
-        const confirmacion = document.createElement("input");
-        confirmacion.type = "checkbox";
-        confirmacion.id = `confirmar-${campo.id}`;
-        const etiquetaConfirmacion = document.createElement("label");
-        etiquetaConfirmacion.classList.add("entrada-medicacion__confirmacion");
-        etiquetaConfirmacion.htmlFor = confirmacion.id;
-        etiquetaConfirmacion.append(
-          confirmacion,
-          `Confirmo la toma ${indice + 1} de ${medicamento.nombre}`
+        crearToma(
+          tarjeta,
+          medicamento,
+          indiceTratamiento,
+          indice,
+          horas[indice] ?? ""
         );
-        campo.addEventListener("input", () => {
-          medicacionModificada = true;
-        });
-        confirmacion.addEventListener("change", () => {
-          medicacionModificada = true;
-          campo.required = confirmacion.checked;
-          if (!confirmacion.checked) {
-            tocados.delete(campo);
-            error.textContent = "";
-            campo.setAttribute("aria-invalid", "false");
-          }
-          actualizarSesion();
-        });
-        fila.append(contenedorHora, etiquetaConfirmacion);
-        tarjeta.append(fila);
-        tomasPendientes.push({ medicamento, campo, confirmacion });
       }
+      let siguienteIndice = cantidad;
+      const botonAnadir = document.createElement("button");
+      botonAnadir.type = "button";
+      botonAnadir.classList.add("boton", "boton--principal");
+      botonAnadir.textContent = "Añadir toma";
+      botonAnadir.setAttribute(
+        "aria-label",
+        `Añadir toma de ${medicamento.nombre}`
+      );
+      botonAnadir.addEventListener("click", () => {
+        if (!sesionValida() || enviando || guardado || limpiezaPendiente)
+          return;
+        const campo = crearToma(
+          tarjeta,
+          medicamento,
+          indiceTratamiento,
+          siguienteIndice++
+        );
+        medicacionModificada = true;
+        actualizarSesion();
+        campo.focus();
+      });
+      tarjeta.append(botonAnadir);
     });
   };
 
@@ -515,14 +583,7 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
           intensidad: Number(campo.value),
         })),
         sesionValida,
-        tomasPendientes
-          .filter((toma) => toma.confirmacion.checked)
-          .map(({ medicamento, campo }) => ({
-            medicamentoId: medicamento.id,
-            nombreMedicamentoRegistrado: medicamento.nombre,
-            dosisTexto: medicamento.dosisPrescritaTexto,
-            hora: campo.value,
-          }))
+        obtenerTomasConfirmadas()
       );
       guardado = true;
       mostrarEstado("Entrada guardada correctamente.");
