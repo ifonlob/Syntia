@@ -168,3 +168,66 @@ export const validarMensaje = (
 
   return null;
 };
+
+export const validarNombreMedicamento = (valor) => {
+  return validarTextoObligatorio(valor, "Introduce el nombre del medicamento.");
+};
+
+export const validarDosisTratamiento = (valor) => {
+  return validarTextoObligatorio(valor, "Introduce la dosis.");
+};
+
+export const validarVecesAlDia = (valor) => {
+  if (typeof valor !== "string" || valor.trim() === "") {
+    return "Introduce cuántas veces al día.";
+  }
+
+  const numeroVeces = Number(valor);
+
+  if (!Number.isInteger(numeroVeces) || numeroVeces < 1) {
+    return "Introduce un número entero de veces al día (1 o más).";
+  }
+
+  return null;
+};
+
+const esFechaValida = (valor) => {
+  const patronFecha = /^\d{4}-\d{2}-\d{2}$/;
+
+  if (!patronFecha.test(valor)) return false;
+
+  const [anio, mes, dia] = valor.split("-").map(Number);
+  const fecha = new Date(anio, mes - 1, dia);
+
+  return (
+    fecha.getFullYear() === anio &&
+    fecha.getMonth() === mes - 1 &&
+    fecha.getDate() === dia
+  );
+};
+
+export const validarFechaInicioTratamiento = (valor) => {
+  if (!valor) {
+    return "Introduce la fecha de inicio.";
+  }
+
+  if (!esFechaValida(valor)) {
+    return "Introduce una fecha de inicio válida.";
+  }
+
+  return null;
+};
+
+export const validarVigenciaTratamiento = (fechaInicio, fechaFin) => {
+  if (!fechaFin) return null;
+
+  if (!esFechaValida(fechaFin)) {
+    return "Introduce una fecha de fin válida.";
+  }
+
+  if (esFechaValida(fechaInicio) && fechaFin < fechaInicio) {
+    return "La fecha de fin no puede ser anterior a la de inicio.";
+  }
+
+  return null;
+};

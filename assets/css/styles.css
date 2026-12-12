@@ -3829,6 +3829,161 @@
   }
 
   /* ==========================================
+     MEDICACIÓN Y TRATAMIENTOS
+  ========================================== */
+
+  .formulario-medicacion {
+    display: grid;
+    gap: var(--space-5);
+    inline-size: min(100%, 56rem);
+    min-inline-size: 0;
+    margin-block-end: var(--space-6);
+    padding: clamp(1.25rem, 2.5vw, 2rem);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-xl);
+    background: var(--surface-card);
+    box-shadow: var(--shadow-card);
+  }
+
+  .formulario-medicacion__grupo {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .formulario-medicacion__leyenda {
+    grid-column: 1 / -1;
+    inline-size: 100%;
+    margin-block-end: var(--space-1);
+    padding-block-end: var(--space-2);
+    border-block-end: 1px solid var(--border-subtle);
+    color: var(--text-primary);
+    font-size: 0.83rem;
+    font-weight: 700;
+  }
+
+  .campo-medicacion {
+    display: grid;
+    align-content: start;
+    gap: var(--space-2);
+    min-inline-size: 0;
+  }
+
+  .campo-medicacion[hidden] {
+    display: none;
+  }
+
+  .campo-medicacion--ancho {
+    grid-column: 1 / -1;
+  }
+
+  .campo-medicacion__etiqueta {
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    font-weight: 650;
+  }
+
+  .campo-medicacion__opcional {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    font-weight: 450;
+  }
+
+  .campo-medicacion__control {
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: 3rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--field-surface);
+    color: var(--field-text);
+    accent-color: var(--action-primary);
+    transition:
+      border-color var(--transition-interactive),
+      background var(--transition-interactive),
+      box-shadow var(--transition-interactive);
+  }
+
+  .campo-medicacion__control::placeholder {
+    color: var(--field-placeholder);
+    opacity: 1;
+  }
+
+  .campo-medicacion__control:hover {
+    border-color: var(--border-default);
+  }
+
+  .campo-medicacion__control:focus-visible {
+    border-color: var(--focus-ring);
+  }
+
+  .campo-medicacion__control[aria-invalid="true"] {
+    border-color: var(--status-error);
+  }
+
+  .campo-medicacion__ayuda {
+    color: var(--text-muted);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .campo-medicacion__error {
+    color: var(--status-error);
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.4;
+  }
+
+  .campo-medicacion__error:empty {
+    display: none;
+  }
+
+  .formulario-medicacion__enviar {
+    inline-size: 100%;
+    min-block-size: 3.1rem;
+    cursor: pointer;
+  }
+
+  .formulario-medicacion__enviar:disabled {
+    background: var(--surface-control);
+    color: var(--text-primary);
+    box-shadow: none;
+    transform: none;
+    cursor: not-allowed;
+  }
+
+  .formulario-medicacion__estado {
+    color: var(--status-success);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    text-align: center;
+  }
+
+  .formulario-medicacion__estado:empty {
+    display: none;
+  }
+
+  .tratamientos__listado {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+    align-content: start;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+
+  @media (max-width: 38rem) {
+    .formulario-medicacion__grupo {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  /* ==========================================
      MENSAJES ENVIADOS
   ========================================== */
 

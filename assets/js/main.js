@@ -8,6 +8,7 @@ import { inicializarFormularioLogin } from "./login.js";
 import { inicializarFormularioContacto } from "./contacto.js";
 import { inicializarMensajes } from "./mensajes.js";
 import { inicializarPerfil } from "./perfil.js";
+import { inicializarMedicacion } from "./medicacion.js";
 import { inicializarCabeceraSesion } from "./sesion.js";
 
 const paginaActual = document.body.dataset.page;
@@ -44,6 +45,10 @@ const cargarSeccion = async (seccionActual) => {
 
       case "mensajes":
         await inicializarMensajes(estadoSeccion);
+        break;
+
+      case "medicacion":
+        await inicializarMedicacion();
         break;
     }
 
