@@ -77,8 +77,11 @@ export const inicializarPerfil = async (estadoSeccion) => {
         if (error.sesionCambiada || !intentoValido()) return;
 
         if (error.cuentaInexistente) {
-          estadoPerfil.textContent =
+          const mensaje =
             "Tu cuenta ya no existe, pero no se ha podido confirmar la eliminación completa de tus datos.";
+          estadoPerfil.textContent = mensaje;
+          window.alert(mensaje);
+          if (!intentoValido()) return;
           cerrarSesion();
           window.location.href = "./registro.html";
           return;
