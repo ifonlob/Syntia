@@ -216,7 +216,8 @@ y se eliminan las retiradas o desmarcadas. Desmarcar y volver a marcar con la
 misma hora no genera cambios. No se modifican tratamientos ni historiales de
 solo lectura. La validación y la restauración abarcan el guardado completo.
 Arranca la API con `npm run api`: el script carga el middleware que limita los
-borrados de síntomas y tomas al identificador solicitado.
+borrados de síntomas, tomas, entradas y cuentas al identificador solicitado,
+para evitar la purga de referencias rotas del borrado nativo de `json-server`.
 
 **Información y campos del alcance completo:**
 
@@ -350,6 +351,48 @@ incremento.
 **Objetivo:** consultar y gestionar los datos de la cuenta.
 
 Los ajustes de visualización previstos, como el tema claro u oscuro, se incorporarán a esta pantalla.
+
+**Eliminación de la cuenta:**
+
+Perfil pide una única confirmación y deshabilita el botón mientras la operación
+está en curso. La lógica de persistencia, `eliminarCuenta` en `almacen.js`, no
+conoce el DOM ni la navegación: localiza las entradas cuyo `usuarioId` coincide
+con la sesión activa, comprueba antes de cada borrado la sesión, la existencia
+de la cuenta, la entrada propietaria y el `entradaId` del propio registro, y
+elimina en este orden: apariciones de síntomas y tomas, entradas y finalmente
+la cuenta. El endpoint `DELETE /usuarios/:id` está protegido por el middleware
+de `borrado-registros.cjs`, que borra solo el identificador solicitado.
+
+Solo se eliminan registros cuya propiedad puede comprobarse. Se conservan las
+entradas históricas sin `usuarioId`, los datos de otros usuarios, los catálogos
+de síntomas y medicamentos, los tratamientos y los mensajes de contacto, cuya
+pertenencia a una cuenta no puede acreditarse.
+
+La operación no es atómica y no restaura nada. Si un borrado falla o se pierde
+su respuesta, la eliminación puede quedar parcialmente aplicada; la interfaz
+avisa de ello sin afirmar que los datos sigan intactos. Reintentarlo vuelve a
+consultar la API y reconstruye el trabajo pendiente: un `404` significa
+únicamente que ese registro concreto ya no existe. La sesión se invalida de
+forma irreversible para el intento si cambia durante la operación; el intento
+antiguo no continúa, no modifica la nueva interfaz ni cierra la nueva sesión.
+
+Si la cuenta ya no existe antes de completar las fases anteriores, Perfil
+muestra un aviso que la persona debe aceptar antes de cerrar la sesión y salir;
+ese aviso no se presenta como una eliminación completada correctamente.
+
+**Limitaciones de la API simulada:**
+
+- `json-server` no ofrece transacciones: entre la última comprobación y cada
+  `DELETE`, otro cliente podría modificar o añadir registros. En ese caso la
+  operación se detiene o lo detecta en una comprobación posterior, y el
+  reintento parte del estado actual.
+- La sesión guardada en `sessionStorage` es simulada y no equivale a
+  autorización: cualquier cliente puede llamar directamente a la API. La
+  separación por `usuarioId` es funcional en la aplicación, no una garantía
+  del servidor.
+- Solo los endpoints incluidos en el middleware utilizan el borrado exacto;
+  el borrado nativo de otros recursos puede purgar registros con referencias
+  rotas. Tampoco se garantiza el aislamiento frente a peticiones concurrentes.
 
 ## 4. Organización de la navegación
 

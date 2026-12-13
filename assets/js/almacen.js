@@ -170,6 +170,163 @@ const obtenerSiExiste = async (coleccion, id) => {
   }
 };
 
+// Reconstruye el trabajo pendiente en cada intento; no usa identificadores como autorización.
+export const eliminarCuenta = async (usuarioId, sesionValida) => {
+  const usuarioIdCadena = String(usuarioId ?? "");
+  let activa = true;
+
+  const crearError = (mensaje, marca) => {
+    const error = new Error(mensaje);
+    error[marca] = true;
+    return error;
+  };
+  const comprobarSesion = () => {
+    if (!activa || typeof sesionValida !== "function" || !sesionValida()) {
+      activa = false;
+      throw crearError("La sesión ha cambiado.", "sesionCambiada");
+    }
+  };
+  const borrarSiExiste = async (coleccion, id) => {
+    comprobarSesion();
+    try {
+      await borrar(coleccion, id);
+    } catch (error) {
+      if (error.status !== 404) throw error;
+    }
+  };
+  const comprobarCuenta = async () => {
+    comprobarSesion();
+    const cuenta = await obtenerSiExiste("usuarios", usuarioIdCadena);
+    comprobarSesion();
+    if (!cuenta || String(cuenta.id) !== usuarioIdCadena) {
+      throw crearError("La cuenta ya no existe.", "cuentaInexistente");
+    }
+  };
+  const obtenerEntradasPropias = async () => {
+    comprobarSesion();
+    const candidatas = await obtenerTodos("entradasDiarias", {
+      usuarioId: usuarioIdCadena,
+    });
+    comprobarSesion();
+    return candidatas.filter(
+      (entrada) =>
+        entrada && String(entrada.usuarioId ?? "") === usuarioIdCadena
+    );
+  };
+  const comprobarEntradaPropia = async (entradaId) => {
+    comprobarSesion();
+    const entrada = await obtenerSiExiste("entradasDiarias", entradaId);
+    comprobarSesion();
+    if (
+      !entrada ||
+      String(entrada.id) !== String(entradaId) ||
+      String(entrada.usuarioId ?? "") !== usuarioIdCadena
+    ) {
+      throw crearError(
+        "No se pudo confirmar la propiedad de la entrada.",
+        "propiedadPerdida"
+      );
+    }
+    return entrada;
+  };
+  const obtenerDependientes = async (coleccion, entradaId) => {
+    comprobarSesion();
+    const candidatas = await obtenerTodos(coleccion, { entradaId });
+    comprobarSesion();
+    return candidatas.filter(
+      (registro) =>
+        registro && String(registro.entradaId ?? "") === String(entradaId)
+    );
+  };
+  const comprobarDependiente = async (coleccion, registroId, entradaId) => {
+    comprobarSesion();
+    const registro = await obtenerSiExiste(coleccion, registroId);
+    comprobarSesion();
+    if (!registro) return null;
+    if (
+      String(registro.id) !== String(registroId) ||
+      String(registro.entradaId ?? "") !== String(entradaId)
+    ) {
+      throw crearError(
+        "No se pudo confirmar la propiedad del registro.",
+        "propiedadPerdida"
+      );
+    }
+    await comprobarEntradaPropia(entradaId);
+    await comprobarCuenta();
+    comprobarSesion();
+    return registro;
+  };
+
+  if (!usuarioIdCadena) {
+    throw crearError("La cuenta ya no existe.", "cuentaInexistente");
+  }
+
+  await comprobarCuenta();
+  const entradas = await obtenerEntradasPropias();
+
+  for (const entrada of entradas) {
+    for (const coleccion of ["aparicionesSintomas", "tomasMedicacion"]) {
+      const dependientes = await obtenerDependientes(coleccion, entrada.id);
+      for (const dependiente of dependientes) {
+        const registro = await comprobarDependiente(
+          coleccion,
+          dependiente.id,
+          entrada.id
+        );
+        if (registro) await borrarSiExiste(coleccion, registro.id);
+      }
+    }
+
+    await comprobarEntradaPropia(entrada.id);
+    await comprobarCuenta();
+    for (const coleccion of ["aparicionesSintomas", "tomasMedicacion"]) {
+      if ((await obtenerDependientes(coleccion, entrada.id)).length) {
+        throw crearError(
+          "Todavía quedan registros dependientes.",
+          "quedanRegistrosPropios"
+        );
+      }
+    }
+    await borrarSiExiste("entradasDiarias", entrada.id);
+  }
+
+  if ((await obtenerEntradasPropias()).length) {
+    throw crearError(
+      "Todavía quedan entradas propias.",
+      "quedanRegistrosPropios"
+    );
+  }
+
+  // Desde aquí, este intento ya comprobó hijos y entradas; solo falta la cuenta.
+  comprobarSesion();
+  const cuentaFinal = await obtenerSiExiste("usuarios", usuarioIdCadena);
+  comprobarSesion();
+  if (!cuentaFinal || String(cuentaFinal.id) !== usuarioIdCadena) {
+    return true;
+  }
+
+  try {
+    comprobarSesion();
+    await borrar("usuarios", usuarioIdCadena);
+    return true;
+  } catch (error) {
+    // Una respuesta perdida puede ocultar un borrado ya aplicado.
+    let confirmado;
+    try {
+      confirmado =
+        (await obtenerEntradasPropias()).length === 0 &&
+        !(await obtenerSiExiste("usuarios", usuarioIdCadena));
+      comprobarSesion();
+    } catch (errorVerificacion) {
+      if (errorVerificacion.sesionCambiada) throw errorVerificacion;
+      confirmado = false;
+    }
+    if (confirmado) return true;
+    throw error;
+  }
+};
+
 // Conserva las operaciones pendientes si falla una restauración.
 export const restaurarIntentoEdicion = async (intento) => {
   while (intento.length) {
