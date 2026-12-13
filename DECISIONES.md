@@ -124,6 +124,14 @@
 - Consecuencias y limitaciones: Los tres endpoints usados por la compensación borran solo el identificador solicitado. El middleware no borra dependencias automáticamente; el orden de limpieza sigue siendo responsabilidad de `almacen.js`.
 - Ayuda de la IA: Localización del borrado colateral y comprobación con un alta fallida y su reintento en datos ficticios aislados.
 
+## 2026-12-13 · #23 · Propiedad de las entradas diarias
+
+- Elección: Las entradas nuevas guardan el `usuarioId` activo y la comprobación de duplicados usa el par `usuarioId`–`fecha`. Las apariciones y tomas conservan su vínculo por `entradaId`.
+- Motivo expresado por la estudiante: Conservar intactas las entradas históricas y excluirlas de las vistas personales porque no hay evidencia para atribuirlas.
+- Alternativas consideradas: Asignación mediante correspondencias verificadas y retirada del conjunto histórico del fichero activo.
+- Consecuencias y limitaciones: Las comprobaciones usan datos ficticios con propietarios explícitos. La separación se aplica en la aplicación; no equivale a autorización en la API.
+- Ayuda de la IA: Revisión del modelo y del recorrido de alta, consulta y edición.
+
 ## 2026-12-13 · #24 · Recuperación segura de la eliminación de cuentas
 
 - Elección: Reconstruir el trabajo pendiente en cada reintento consultando de nuevo la API. Antes de cada borrado se comprobarán la sesión activa, la existencia de la cuenta y la propiedad de los registros. Los identificadores del intento anterior solo podrán usarse como referencia temporal, nunca como autorización suficiente. La eliminación se completará progresivamente sin restaurar datos ya borrados.
