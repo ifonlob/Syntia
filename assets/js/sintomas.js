@@ -6,9 +6,8 @@ import {
   validarNombreSintoma,
 } from "./validacion.js";
 
-export const inicializarSintomas = async () => {
-  const contenedor = document.querySelector(".contenido-seccion");
-  if (!contenedor) return;
+export const montarSintomas = async (contenedor, { signal } = {}) => {
+  if (!contenedor || signal?.aborted) return;
 
   const [entradasDiarias, definiciones, aparicionesSintomas] =
     await Promise.all([
@@ -16,6 +15,7 @@ export const inicializarSintomas = async () => {
       obtenerTodos("definicionesSintomas"),
       obtenerTodos("aparicionesSintomas"),
     ]);
+  if (signal?.aborted) return;
   let sintomas = definiciones;
   let categorias = [];
   let guardando = false;
@@ -101,77 +101,98 @@ export const inicializarSintomas = async () => {
     );
   };
 
-  formulario.addEventListener("focusout", ({ target }) => {
-    if (!campos.includes(target) || guardando) return;
-    camposTocados.add(target);
-    mostrarError(target, obtenerError(target));
-  });
+  formulario.addEventListener(
+    "focusout",
+    ({ target }) => {
+      if (!campos.includes(target) || guardando) return;
+      camposTocados.add(target);
+      mostrarError(target, obtenerError(target));
+    },
+    { signal }
+  );
 
-  formulario.addEventListener("input", ({ target }) => {
-    estado.textContent = "";
-    if (camposTocados.has(target)) mostrarError(target, obtenerError(target));
-    actualizarBoton();
-  });
+  formulario.addEventListener(
+    "input",
+    ({ target }) => {
+      estado.textContent = "";
+      if (camposTocados.has(target)) mostrarError(target, obtenerError(target));
+      actualizarBoton();
+    },
+    { signal }
+  );
 
-  formulario.addEventListener("submit", async (evento) => {
-    evento.preventDefault();
-    if (guardando) return;
+  formulario.addEventListener(
+    "submit",
+    async (evento) => {
+      evento.preventDefault();
+      if (guardando || signal?.aborted) return;
 
-    campos.forEach((campo) => {
-      camposTocados.add(campo);
-      mostrarError(campo, obtenerError(campo));
-    });
-    let campoInvalido = campos.find(obtenerError);
-    if (campoInvalido) {
-      campoInvalido.focus();
-      return;
-    }
-
-    guardando = true;
-    grupo.disabled = true;
-    actualizarBoton();
-    estado.dataset.error = "false";
-    estado.textContent = "Guardando el síntoma…";
-
-    try {
-      // El catálogo puede haber cambiado desde que se abrió esta pantalla.
-      sintomas = await obtenerTodos("definicionesSintomas");
-      actualizarCatalogo();
-      campoInvalido = campos.find(obtenerError);
+      campos.forEach((campo) => {
+        camposTocados.add(campo);
+        mostrarError(campo, obtenerError(campo));
+      });
+      let campoInvalido = campos.find(obtenerError);
       if (campoInvalido) {
-        mostrarError(campoInvalido, obtenerError(campoInvalido));
-        estado.textContent = "";
+        campoInvalido.focus();
         return;
       }
 
-      const ahora = new Date().toISOString();
-      const nuevo = await crear("definicionesSintomas", {
-        nombre: normalizarNombreSintoma(campoNombre.value),
-        categoria: campoCategoria.value,
-        descripcion: campoDescripcion.value.trim(),
-        activo: true,
-        creadoEn: ahora,
-        actualizadoEn: ahora,
-      });
-      sintomas.push(nuevo);
-      formulario.reset();
-      camposTocados.clear();
-      campos.forEach((campo) => mostrarError(campo, null));
-      actualizarCatalogo();
-      estado.textContent = "Síntoma guardado correctamente.";
-    } catch (error) {
-      console.error("No se pudo guardar el síntoma:", error);
-      estado.dataset.error = "true";
-      estado.textContent =
-        "No se ha podido guardar el síntoma. Inténtalo de nuevo.";
-    } finally {
-      grupo.disabled = false;
-      guardando = false;
+      guardando = true;
+      grupo.disabled = true;
       actualizarBoton();
-      campoInvalido?.focus();
-    }
-  });
+      estado.dataset.error = "false";
+      estado.textContent = "Guardando el síntoma…";
+
+      try {
+        // El catálogo puede haber cambiado desde que se abrió esta pantalla.
+        sintomas = await obtenerTodos("definicionesSintomas");
+        if (signal?.aborted) return;
+        actualizarCatalogo();
+        campoInvalido = campos.find(obtenerError);
+        if (campoInvalido) {
+          mostrarError(campoInvalido, obtenerError(campoInvalido));
+          estado.textContent = "";
+          return;
+        }
+
+        const ahora = new Date().toISOString();
+        const nuevo = await crear("definicionesSintomas", {
+          nombre: normalizarNombreSintoma(campoNombre.value),
+          categoria: campoCategoria.value,
+          descripcion: campoDescripcion.value.trim(),
+          activo: true,
+          creadoEn: ahora,
+          actualizadoEn: ahora,
+        });
+        if (signal?.aborted) return;
+        sintomas.push(nuevo);
+        formulario.reset();
+        camposTocados.clear();
+        campos.forEach((campo) => mostrarError(campo, null));
+        actualizarCatalogo();
+        estado.textContent = "Síntoma guardado correctamente.";
+      } catch (error) {
+        console.error("No se pudo guardar el síntoma:", error);
+        estado.dataset.error = "true";
+        estado.textContent =
+          "No se ha podido guardar el síntoma. Inténtalo de nuevo.";
+      } finally {
+        grupo.disabled = false;
+        guardando = false;
+        actualizarBoton();
+        campoInvalido?.focus();
+      }
+    },
+    { signal }
+  );
 
   actualizarCatalogo();
   actualizarBoton();
+};
+
+export const inicializarSintomas = async () => {
+  const controlador = new AbortController();
+  await montarSintomas(document.querySelector(".contenido-seccion"), {
+    signal: controlador.signal,
+  });
 };
