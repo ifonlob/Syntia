@@ -1,6 +1,7 @@
 "use strict";
 
 import { inicializarHistorial } from "./historial.js";
+import { inicializarEvolucion } from "./evolucion.js";
 import { inicializarSintomas } from "./sintomas.js";
 import { inicializarFormularioRegistro } from "./registro.js";
 import { inicializarFormularioLogin } from "./login.js";
@@ -32,6 +33,10 @@ const cargarSeccion = async (seccionActual) => {
       case "historial":
         await inicializarHistorial(estadoSeccion);
         return;
+
+      case "evolucion":
+        inicializarEvolucion();
+        break;
 
       case "sintomas":
         await inicializarSintomas();

@@ -1263,6 +1263,103 @@
     opacity: 0.6;
   }
 
+  .evolucion {
+    display: grid;
+    gap: var(--space-5);
+    min-inline-size: 0;
+  }
+
+  .evolucion__semana {
+    display: grid;
+    gap: var(--space-4);
+    min-inline-size: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+  }
+
+  .evolucion__cabecera-semana,
+  .evolucion__controles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .evolucion__cabecera-semana {
+    justify-content: space-between;
+  }
+
+  .evolucion__periodo {
+    display: grid;
+    gap: var(--space-1);
+    min-inline-size: 0;
+  }
+
+  .evolucion__rango {
+    font-size: 1.15rem;
+    line-height: 1.35;
+  }
+
+  .evolucion__referencia {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+  }
+
+  .evolucion__semana[data-actual] .evolucion__referencia {
+    color: var(--action-primary);
+    font-weight: 680;
+  }
+
+  .evolucion__controles .boton {
+    border-color: var(--border-subtle);
+    background: var(--surface-card-soft);
+    color: var(--text-primary);
+  }
+
+  .evolucion__controles .boton:not(:disabled):hover {
+    border-color: var(--action-primary);
+  }
+
+  .evolucion__controles .boton:disabled {
+    color: var(--text-muted);
+    background: transparent;
+    cursor: not-allowed;
+  }
+
+  .evolucion__dias {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: var(--space-1);
+    padding-block-start: var(--space-3);
+    border-block-start: 1px solid var(--border-subtle);
+    list-style: none;
+  }
+
+  .evolucion__dias time {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-1);
+    padding-block: var(--space-2);
+    border-radius: var(--radius-md);
+  }
+
+  .evolucion__dias [aria-current="date"] {
+    background: var(--surface-card-soft);
+    box-shadow: inset 0 0 0 1px var(--border-card-featured);
+  }
+
+  .evolucion__nombre-dia {
+    color: var(--text-secondary);
+    font-size: 0.75rem;
+  }
+
+  .evolucion__numero-dia {
+    font-weight: 680;
+    font-variant-numeric: tabular-nums;
+  }
+
   .historial__listado {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));

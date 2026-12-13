@@ -123,3 +123,11 @@
 - Alternativa considerada: Mantener el borrado nativo para la entrada. La comprobación integral mostró que ese último paso podía purgar una toma histórica con una referencia rota.
 - Consecuencias y limitaciones: Los tres endpoints usados por la compensación borran solo el identificador solicitado. El middleware no borra dependencias automáticamente; el orden de limpieza sigue siendo responsabilidad de `almacen.js`.
 - Ayuda de la IA: Localización del borrado colateral y comprobación con un alta fallida y su reintento en datos ficticios aislados.
+
+## 2026-12-13 · #22 · Desarrollo de Evolución antes de conectar la API
+
+- Elección: Adelantar la navegación, los indicadores, la gráfica y el panel de Evolución. La conexión con la API se hará cuando #23 y #24 estén integradas.
+- Motivo expresado por la estudiante: Poder avanzar con la interfaz y la gráfica sin esperar a la resolución de #24, y reutilizar las fechas del calendario para las consultas, los cálculos y la gráfica.
+- Alternativa considerada: Conectar las lecturas después de la navegación y antes de desarrollar los indicadores y la interfaz.
+- Consecuencias y limitaciones: Los datos ficticios respetarán el contrato previsto para las entradas y apariciones. La conexión posterior sustituirá el origen de prueba sin rehacer los cálculos ni los componentes. Los datos ficticios no se guardarán en `db.json` ni ocultarán fallos de la API.
+- Ayuda de la IA: Revisión de las dependencias, actualización de la planificación y propuesta de comprobaciones para la navegación semanal.
