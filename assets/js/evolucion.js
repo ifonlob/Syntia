@@ -1,3 +1,6 @@
+import { crearEjemploEvolucion } from "./evolucion-ejemplo.js";
+import { calcularIndicadoresSemanales } from "./evolucion-indicadores.js";
+
 // Date trabaja aquí con el calendario local. Cada salto usa días, no horas.
 export const obtenerDiasSemana = (referencia, desplazamiento = 0) => {
   const lunes = new Date(referencia);
@@ -21,6 +24,19 @@ const formatoDia = new Intl.DateTimeFormat("es-ES", { weekday: "short" });
 const formatoFechaCompleta = new Intl.DateTimeFormat("es-ES", {
   dateStyle: "full",
 });
+const formatoFechaTabla = new Intl.DateTimeFormat("es-ES", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+});
+const formatoValor = new Intl.NumberFormat("es-ES", {
+  maximumFractionDigits: 2,
+});
+const estadosDia = {
+  futuro: "Día futuro",
+  "sin-entrada": "Sin entrada",
+  duplicados: "Registros duplicados",
+};
 
 export const formatearRangoSemana = (dias) =>
   formatoRango.formatRange(dias[0], dias[6]);
@@ -29,6 +45,68 @@ const claveFechaLocal = (fecha) => {
   const mes = String(fecha.getMonth() + 1).padStart(2, "0");
   const dia = String(fecha.getDate()).padStart(2, "0");
   return `${fecha.getFullYear()}-${mes}-${dia}`;
+};
+
+const mostrarDetalleDiario = (tabla, fechas, modelo) => {
+  const crearCelda = (texto) => {
+    const celda = document.createElement("td");
+    celda.textContent = texto;
+    return celda;
+  };
+  const crearNota = (texto) => {
+    const nota = document.createElement("span");
+    nota.classList.add("evolucion__nota-dato");
+    nota.textContent = texto;
+    return nota;
+  };
+  const textoIndicador = ({ valor, estado }) => {
+    if (valor !== null) return formatoValor.format(valor);
+    if (estado === "invalido") return "Valor inválido";
+    if (estado === "ausente") return "Sin dato";
+    return "—";
+  };
+
+  tabla.tBodies[0].replaceChildren(
+    ...modelo.dias.map((dia, indice) => {
+      const fila = document.createElement("tr");
+      const encabezado = document.createElement("th");
+      encabezado.scope = "row";
+      const fecha = document.createElement("time");
+      fecha.dateTime = dia.fecha;
+      fecha.textContent = formatoFechaTabla.format(fechas[indice]);
+      encabezado.append(fecha);
+      if (estadosDia[dia.estado]) {
+        encabezado.append(crearNota(estadosDia[dia.estado]));
+      }
+
+      const { intensidad, estres, energia, sueno } = dia.indicadores;
+      const celdaIntensidad = crearCelda(textoIndicador(intensidad));
+      if (dia.sintomasRegistrados === 0) {
+        celdaIntensidad.append(crearNota("Sin síntomas registrados"));
+      } else if (
+        dia.estado === "entrada-unica" &&
+        dia.intensidadesInvalidas > 0
+      ) {
+        celdaIntensidad.append(
+          crearNota(
+            intensidad.valor === null
+              ? "Ninguna intensidad válida"
+              : `Media calculada con ${dia.intensidadesValidas} de ${dia.sintomasRegistrados} intensidades`
+          )
+        );
+      }
+
+      fila.append(
+        encabezado,
+        crearCelda(dia.sintomasRegistrados ?? "—"),
+        celdaIntensidad,
+        ...[estres, energia, sueno].map((indicador) =>
+          crearCelda(textoIndicador(indicador))
+        )
+      );
+      return fila;
+    })
+  );
 };
 
 export const inicializarEvolucion = () => {
@@ -56,17 +134,65 @@ export const inicializarEvolucion = () => {
       </div>
       <ol class="evolucion__dias" aria-label="Días de la semana"></ol>
     </section>
+    <section class="evolucion__detalle" aria-labelledby="evolucion-tabla-titulo">
+      <div class="evolucion__cabecera-semana">
+        <h3 class="evolucion__rango" id="evolucion-tabla-titulo">Detalle diario</h3>
+        <p class="evolucion__recuento"></p>
+      </div>
+      <p class="evolucion__nota-dato">Datos ficticios de demostración.</p>
+      <p class="evolucion__ayuda-tabla" id="evolucion-ayuda-tabla" hidden>
+        Desplaza la tabla horizontalmente para ver todos los indicadores.
+      </p>
+      <div class="evolucion__desplazamiento" role="region"
+        aria-labelledby="evolucion-tabla-titulo">
+        <table class="evolucion__tabla" aria-labelledby="evolucion-tabla-titulo evolucion-rango">
+          <thead>
+            <tr>
+              <th scope="col">Fecha</th>
+              <th scope="col">Síntomas registrados</th>
+              <th scope="col">Intensidad media (0–10)</th>
+              <th scope="col">Estrés (1–10)</th>
+              <th scope="col">Energía (1–10)</th>
+              <th scope="col">Sueño (h)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
   `;
   contenedor.replaceChildren(panel);
 
   const hoy = new Date();
   const hoyLocal = claveFechaLocal(hoy);
+  const ejemplo = crearEjemploEvolucion(
+    obtenerDiasSemana(hoy).map(claveFechaLocal),
+    obtenerDiasSemana(hoy, -1).map(claveFechaLocal),
+    hoyLocal
+  );
   const semana = panel.querySelector(".evolucion__semana");
   const rango = panel.querySelector(".evolucion__rango");
   const referencia = panel.querySelector(".evolucion__referencia");
   const listaDias = panel.querySelector(".evolucion__dias");
+  const tabla = panel.querySelector(".evolucion__tabla");
+  const contenedorTabla = panel.querySelector(".evolucion__desplazamiento");
+  const ayudaTabla = panel.querySelector(".evolucion__ayuda-tabla");
+  const recuento = panel.querySelector(".evolucion__recuento");
   const [anterior, siguiente] = panel.querySelectorAll("button");
   let desplazamiento = 0;
+
+  const actualizarDesplazamiento = () => {
+    const necesitaDesplazamiento =
+      contenedorTabla.scrollWidth > contenedorTabla.clientWidth;
+    ayudaTabla.hidden = !necesitaDesplazamiento;
+    if (necesitaDesplazamiento) {
+      contenedorTabla.tabIndex = 0;
+      contenedorTabla.setAttribute("aria-describedby", ayudaTabla.id);
+    } else {
+      contenedorTabla.removeAttribute("tabindex");
+      contenedorTabla.removeAttribute("aria-describedby");
+    }
+  };
 
   const mostrarSemana = () => {
     const dias = obtenerDiasSemana(hoy, desplazamiento);
@@ -99,6 +225,16 @@ export const inicializarEvolucion = () => {
         return elemento;
       })
     );
+    const modelo = calcularIndicadoresSemanales({
+      ...ejemplo,
+      fechas: dias.map(claveFechaLocal),
+      hoy: hoyLocal,
+    });
+    mostrarDetalleDiario(tabla, dias, modelo);
+    const { diasRegistrados } = modelo.resumen;
+    recuento.textContent = `${diasRegistrados} ${diasRegistrados === 1 ? "día registrado" : "días registrados"}`;
+    contenedorTabla.scrollLeft = 0;
+    actualizarDesplazamiento();
     if (actual && document.activeElement === siguiente) anterior.focus();
     siguiente.disabled = actual;
   };
@@ -112,4 +248,9 @@ export const inicializarEvolucion = () => {
   anterior.addEventListener("click", () => cambiarSemana(-1));
   siguiente.addEventListener("click", () => cambiarSemana(1));
   mostrarSemana();
+  const observador = new ResizeObserver(() => {
+    if (panel.isConnected) actualizarDesplazamiento();
+    else observador.disconnect();
+  });
+  observador.observe(contenedorTabla);
 };

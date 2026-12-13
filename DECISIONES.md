@@ -131,3 +131,11 @@
 - Alternativa considerada: Conectar las lecturas después de la navegación y antes de desarrollar los indicadores y la interfaz.
 - Consecuencias y limitaciones: Los datos ficticios respetarán el contrato previsto para las entradas y apariciones. La conexión posterior sustituirá el origen de prueba sin rehacer los cálculos ni los componentes. Los datos ficticios no se guardarán en `db.json` ni ocultarán fallos de la API.
 - Ayuda de la IA: Revisión de las dependencias, actualización de la planificación y propuesta de comprobaciones para la navegación semanal.
+
+## 2026-12-13 · #22 · Indicadores semanales y calidad de los datos
+
+- Elección: Calcular la intensidad media diaria solo con intensidades válidas, conservar el recuento total de síntomas registrados e indicar cuántas intensidades se usaron. Una entrada sin síntomas aporta una intensidad de 0; si hay síntomas pero todas las intensidades son inválidas, la media es `null`. Distinguir ambos casos de una media válida igual a 0.
+- Motivo expresado por la estudiante: Aprovechar los valores válidos y comunicar sus limitaciones sin descartar todo un día por un único valor incorrecto. Distinguir la frecuencia de registro de la calidad de los datos.
+- Alternativas consideradas: Invalidar toda la media diaria si falla una intensidad y excluir las fechas duplicadas también del recuento de días registrados.
+- Consecuencias y limitaciones: Una fecha duplicada cuenta una sola vez como día registrado, se marca como inconsistente y deja en `null` sus indicadores y su recuento de síntomas. Se excluye de las medias y no impide mostrar el resto de la semana. El modelo compartido separa el estado del día, la validez de cada indicador y su valor. Cada media semanal conserva cuántos días contribuyeron a calcularla. El redondeo se aplica solo al presentar.
+- Ayuda de la IA: Comparación de alternativas, propuesta del modelo compartido y preparación de los casos de verificación.
