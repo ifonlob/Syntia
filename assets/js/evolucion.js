@@ -39,6 +39,18 @@ const estadosDia = {
   duplicados: "Registros duplicados",
 };
 
+const tarjetasResumen = [
+  {
+    clave: "intensidad",
+    nombre: "Intensidad media de síntomas",
+    unidad: "/ 10",
+    icono: "pulso",
+  },
+  { clave: "estres", nombre: "Estrés medio", unidad: "/ 10", icono: "ondas" },
+  { clave: "energia", nombre: "Energía media", unidad: "/ 10", icono: "rayo" },
+  { clave: "sueno", nombre: "Sueño medio", unidad: "h", icono: "cama" },
+];
+
 export const formatearRangoSemana = (dias) =>
   formatoRango.formatRange(dias[0], dias[6]);
 
@@ -46,6 +58,43 @@ const claveFechaLocal = (fecha) => {
   const mes = String(fecha.getMonth() + 1).padStart(2, "0");
   const dia = String(fecha.getDate()).padStart(2, "0");
   return `${fecha.getFullYear()}-${mes}-${dia}`;
+};
+
+const prepararResumen = (panel) => {
+  const recuento = panel.querySelector(".evolucion__recuento");
+  const aviso = panel.querySelector(".evolucion__aviso-duplicados");
+  const mensaje = aviso.querySelector("span");
+  const tarjetas = tarjetasResumen.map(({ clave, unidad }) => {
+    const tarjeta = panel.querySelector(`[data-indicador="${clave}"]`);
+    return {
+      clave,
+      unidad,
+      valorVisible: tarjeta.querySelector(".evolucion__media"),
+      diasVisibles: tarjeta.querySelector(".evolucion__contribuyentes"),
+    };
+  });
+
+  return ({ diasRegistrados, diasConDuplicados, medias }, diasSemana) => {
+    recuento.textContent = `${diasRegistrados} de ${diasSemana} días registrados`;
+    aviso.hidden = diasConDuplicados === 0;
+    mensaje.textContent =
+      diasConDuplicados === 1
+        ? "Hay registros duplicados en 1 día. Ese día cuenta como registrado, pero sus valores no se incluyen en las medias."
+        : `Hay registros duplicados en ${diasConDuplicados} días. Esos días cuentan como registrados, pero sus valores no se incluyen en las medias.`;
+
+    for (const { clave, unidad, valorVisible, diasVisibles } of tarjetas) {
+      const { valor, diasContribuyentes } = medias[clave];
+      valorVisible.dataset.sinValor = String(valor === null);
+      valorVisible.textContent =
+        valor === null
+          ? "Sin valores válidos"
+          : `${formatoValor.format(valor)} ${unidad}`;
+      diasVisibles.textContent =
+        diasContribuyentes === 1
+          ? "1 día contribuyente"
+          : `${diasContribuyentes} días contribuyentes`;
+    }
+  };
 };
 
 const mostrarDetalleDiario = (tabla, fechas, modelo) => {
@@ -141,12 +190,36 @@ export const inicializarEvolucion = () => {
       </div>
       <ol class="evolucion__dias" aria-label="Días de la semana"></ol>
     </section>
-    <section class="evolucion__grafica" aria-labelledby="evolucion-grafica-titulo"
+    <section class="evolucion__resumen" aria-labelledby="evolucion-resumen-titulo"
       aria-describedby="evolucion-demostracion">
       <header class="evolucion__cabecera-semana">
-        <h3 class="evolucion__rango" id="evolucion-grafica-titulo">Gráfica semanal</h3>
+        <h3 class="evolucion__rango" id="evolucion-resumen-titulo">Resumen semanal</h3>
         <p class="evolucion__demostracion" id="evolucion-demostracion">Datos ficticios de demostración.</p>
       </header>
+      <div class="evolucion__cobertura" aria-live="polite">
+        <p class="evolucion__recuento"></p>
+        <p class="evolucion__aviso-duplicados" hidden><span></span></p>
+      </div>
+      <ul class="evolucion__tarjetas" role="list">
+        ${tarjetasResumen
+          .map(
+            ({ clave, nombre, icono }) => `
+          <li class="evolucion__tarjeta" data-indicador="${clave}">
+            <h4 class="evolucion__nombre-indicador">
+              <span class="evolucion__icono-indicador" data-icono="${icono}" aria-hidden="true"></span>
+              ${nombre}
+            </h4>
+            <p class="evolucion__media"></p>
+            <p class="evolucion__contribuyentes"></p>
+          </li>
+        `
+          )
+          .join("")}
+      </ul>
+    </section>
+    <section class="evolucion__grafica" aria-labelledby="evolucion-grafica-titulo"
+      aria-describedby="evolucion-demostracion">
+      <h3 class="evolucion__rango" id="evolucion-grafica-titulo">Gráfica semanal</h3>
       <p class="evolucion__ayuda-grafica" id="evolucion-escalas">
         Lee las puntuaciones en el eje izquierdo y las horas de sueño en el derecho.
       </p>
@@ -165,7 +238,6 @@ export const inicializarEvolucion = () => {
     <section class="evolucion__detalle" aria-labelledby="evolucion-tabla-titulo">
       <div class="evolucion__cabecera-semana">
         <h3 class="evolucion__rango" id="evolucion-tabla-titulo">Detalle diario</h3>
-        <p class="evolucion__recuento"></p>
       </div>
       <p class="evolucion__ayuda-tabla" id="evolucion-ayuda-tabla" hidden>
         Desplaza la tabla horizontalmente para ver todos los indicadores.
@@ -205,7 +277,7 @@ export const inicializarEvolucion = () => {
   const tabla = panel.querySelector(".evolucion__tabla");
   const contenedorTabla = panel.querySelector(".evolucion__desplazamiento");
   const ayudaTabla = panel.querySelector(".evolucion__ayuda-tabla");
-  const recuento = panel.querySelector(".evolucion__recuento");
+  const mostrarResumen = prepararResumen(panel);
   const [anterior, siguiente] = panel.querySelectorAll(
     ".evolucion__controles button"
   );
@@ -264,10 +336,9 @@ export const inicializarEvolucion = () => {
       fechas: dias.map(claveFechaLocal),
       hoy: hoyLocal,
     });
+    mostrarResumen(modelo.resumen, dias.length);
     mostrarDetalleDiario(tabla, dias, modelo);
     grafica.actualizar(modelo, dias);
-    const { diasRegistrados } = modelo.resumen;
-    recuento.textContent = `${diasRegistrados} ${diasRegistrados === 1 ? "día registrado" : "días registrados"}`;
     contenedorTabla.scrollLeft = 0;
     actualizarDesplazamiento();
     if (actual && document.activeElement === siguiente) anterior.focus();

@@ -147,3 +147,11 @@
 - Alternativas consideradas: Separar las magnitudes en dos gráficas, normalizar el sueño a 0–10, restablecer las series en cada cambio de semana o guardar la selección entre visitas.
 - Consecuencias y limitaciones: Las cuatro series se muestran al entrar. La selección se mantiene al cambiar de semana y se restablece al volver a Evolución, sin persistencia. Los dos ejes requieren títulos y trazos claros porque dos puntos a la misma altura pueden representar valores distintos. La gráfica consume el modelo compartido: dibuja los ceros, deja huecos en los valores `null` y conserva la tabla como alternativa accesible.
 - Ayuda de la IA: Comparación de alternativas, propuesta de la leyenda interactiva y preparación de las comprobaciones de accesibilidad y ciclo de vida.
+
+## 2026-12-13 · #22 · Resumen semanal y composición del panel de Evolución
+
+- Elección: Situar el recuento de días registrados y las cuatro tarjetas entre el selector semanal y la gráfica, con la tabla al final. Mostrar cuatro tarjetas en una fila en escritorio y dos por fila en tablet y a 375 px. Pasar a una columna cuando el ancho disponible o la ampliación del texto impidan leer bien el contenido.
+- Motivo expresado por la estudiante: Poder consultar las cuatro medias y llegar a la gráfica sin desplazamiento innecesario, dando prioridad a la legibilidad. Explicar las fechas duplicadas antes de que el usuario interprete las medias, sin obligarle a buscar esa explicación en la tabla.
+- Alternativas consideradas: Usar una sola columna en todos los móviles y mostrar el aviso de duplicados únicamente en la tabla.
+- Consecuencias y limitaciones: Las tarjetas destacan el valor y comparten los colores identificativos de la gráfica, sin asociarlos a valoraciones de salud. El aviso aparece bajo el recuento solo si hay fechas duplicadas, adapta el singular y el plural y no bloquea la consulta. Cada fecha duplicada cuenta una vez como día registrado y queda excluida de las medias. La tabla identifica las fechas concretas. Las tarjetas leen el resumen ya calculado y son independientes de las series visibles.
+- Ayuda de la IA: Comparación de alternativas, propuesta de composición y preparación de las comprobaciones visuales, funcionales y de accesibilidad.
