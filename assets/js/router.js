@@ -1,8 +1,30 @@
+import { montarContacto } from "./contacto.js";
 import { montarEvolucion } from "./evolucion.js";
+import { montarLogin } from "./login.js";
+import { montarRegistro } from "./registro.js";
 import { montarSintomas } from "./sintomas.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 
 const rutas = {
+  "#/login": {
+    titulo: "Iniciar sesión · Syntia",
+    acceso: "invitados",
+    claseBody: "pagina-login",
+    montar: (contenedor, contexto) => montarLogin(contenedor, contexto),
+  },
+  "#/registro": {
+    titulo: "Crear cuenta · Syntia",
+    acceso: "invitados",
+    claseBody: "pagina-registro",
+    montar: (contenedor, contexto) =>
+      montarRegistro(contenedor, { ...contexto, modoEdicion: false }),
+  },
+  "#/contacto": {
+    titulo: "Contacto · Syntia",
+    acceso: "publica",
+    claseBody: "pagina-contacto",
+    montar: montarContacto,
+  },
   "#/sintomas": {
     titulo: "Síntomas · Syntia",
     acceso: "privada",
@@ -19,19 +41,31 @@ const rutas = {
 
 export const inicializarRouter = () => {
   const vista = document.querySelector("#vista-router");
+  const barraLateral = document.querySelector(".barra-lateral");
   const bloquesInicio = document.querySelectorAll(
     ".bienvenida, .cuadricula-resumen, .pie-pagina"
   );
   if (!vista || !bloquesInicio.length) return;
+
+  let controlador;
+  let token = 0;
+
+  const navegar = (ruta) => {
+    window.location.hash = ruta;
+  };
+
+  const aplicarLayout = (definicion) => {
+    const esPublica =
+      definicion?.acceso === "publica" || definicion?.acceso === "invitados";
+    if (barraLateral) barraLateral.hidden = esPublica;
+    document.body.className = esPublica ? definicion.claseBody : "aplicacion";
+  };
 
   const mostrarBloquesInicio = (mostrar) => {
     bloquesInicio.forEach((bloque) => {
       bloque.hidden = !mostrar;
     });
   };
-
-  let controlador;
-  let token = 0;
 
   const marcarEnlaceActivo = (seccion) => {
     document.querySelectorAll(".navegacion__enlace").forEach((enlace) => {
@@ -43,31 +77,28 @@ export const inicializarRouter = () => {
     });
   };
 
-  const enfocarVista = () => {
-    const encabezado = vista.querySelector("h1, h2");
-    if (!encabezado) return;
-    encabezado.tabIndex = -1;
-    encabezado.focus({ preventScroll: true });
+  const enfocar = (elemento) => {
+    if (!elemento) return;
+    elemento.tabIndex = -1;
+    elemento.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   };
 
   const mostrarInicio = (conFoco) => {
     controlador?.abort();
+    controlador = undefined;
     token++;
     vista.hidden = true;
     vista.replaceChildren();
     mostrarBloquesInicio(true);
+    aplicarLayout(null);
     document.title = "Inicio · Syntia";
     marcarEnlaceActivo("inicio");
-    if (conFoco) {
-      const titulo = document.querySelector(".bienvenida__titulo");
-      titulo.tabIndex = -1;
-      titulo.focus({ preventScroll: true });
-      window.scrollTo(0, 0);
-    }
+    if (conFoco) enfocar(document.querySelector(".bienvenida__titulo"));
   };
 
   const mostrar404 = () => {
+    aplicarLayout(obtenerSesion() ? null : rutas["#/login"]);
     mostrarBloquesInicio(false);
     vista.hidden = false;
     document.title = "Página no encontrada · Syntia";
@@ -75,29 +106,41 @@ export const inicializarRouter = () => {
 
     const seccion = document.createElement("section");
     const titulo = document.createElement("h2");
-    titulo.tabIndex = -1;
     titulo.textContent = "Página no encontrada";
     const texto = document.createElement("p");
     texto.textContent =
       "La dirección que has abierto no corresponde a ninguna vista de Syntia.";
     const enlace = document.createElement("a");
     enlace.className = "boton boton--principal";
-    enlace.href = obtenerSesion() ? "#/inicio" : "./index.html";
+    enlace.href = obtenerSesion() ? "#/inicio" : "#/login";
     enlace.textContent = "Volver al inicio";
     seccion.append(titulo, texto, enlace);
     vista.replaceChildren(seccion);
-    titulo.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
+    enfocar(titulo);
+  };
+
+  const accesoDe = (rutaBase, parametros) => {
+    if (rutaBase === "#/registro" && parametros.get("editar") === "1") {
+      return "privada";
+    }
+    return rutas[rutaBase]?.acceso;
   };
 
   const resolverRuta = async (conFoco) => {
-    const ruta = window.location.hash;
-    if (!ruta || ruta === "#/") {
+    const rutaCompleta = window.location.hash;
+    const [rutaBase, query = ""] = rutaCompleta.split("?");
+    const parametros = new URLSearchParams(query);
+
+    if (!rutaCompleta || rutaCompleta === "#/" || rutaBase === "#/inicio") {
+      if (!obtenerSesion()) {
+        navegar("#/login");
+        return;
+      }
       mostrarInicio(conFoco);
       return;
     }
 
-    const definicion = rutas[ruta];
+    const definicion = rutas[rutaBase];
     controlador?.abort();
     controlador = new AbortController();
     const miToken = ++token;
@@ -106,29 +149,50 @@ export const inicializarRouter = () => {
       mostrar404();
       return;
     }
-    if (definicion.acceso === "privada" && !obtenerSesion()) {
-      window.location.href = "./login.html";
+
+    const acceso = accesoDe(rutaBase, parametros);
+    if (acceso === "privada" && !obtenerSesion()) {
+      navegar("#/login");
+      return;
+    }
+    if (acceso === "invitados" && obtenerSesion()) {
+      navegar("#/inicio");
       return;
     }
 
+    const definicionEfectiva =
+      rutaBase === "#/registro" && parametros.get("editar") === "1"
+        ? { ...definicion, acceso, titulo: "Editar perfil · Syntia" }
+        : definicion;
+
+    aplicarLayout(definicionEfectiva);
     mostrarBloquesInicio(false);
     vista.hidden = false;
     vista.replaceChildren();
-    document.title = definicion.titulo;
-    marcarEnlaceActivo(definicion.seccion);
+    document.title = definicionEfectiva.titulo;
+    marcarEnlaceActivo(definicionEfectiva.seccion);
 
-    await definicion.montar(vista, { signal: controlador.signal });
+    const contexto = { signal: controlador.signal, navegar };
+    if (rutaBase === "#/registro" && parametros.get("editar") === "1") {
+      await montarRegistro(vista, { ...contexto, modoEdicion: true });
+    } else {
+      await definicion.montar(vista, contexto);
+    }
     if (miToken !== token || controlador.signal.aborted) return;
-    if (conFoco) enfocarVista();
+    if (conFoco) enfocar(vista.querySelector("h1, h2"));
   };
 
   window.addEventListener("hashchange", () => resolverRuta(true));
   document.addEventListener(EVENTO_SESION, () => {
-    const ruta = window.location.hash;
-    if (rutas[ruta]?.acceso === "privada" && !obtenerSesion()) {
+    const [rutaBase, query = ""] = window.location.hash.split("?");
+    const acceso = accesoDe(rutaBase, new URLSearchParams(query));
+    const sesion = obtenerSesion();
+    if (acceso === "privada" && !sesion) {
       controlador?.abort();
-      window.location.href = "./login.html";
+      navegar("#/login");
     }
+    // En rutas de invitados no se redirige aquí: el propio login/registro
+    // navega al terminar, para no interrumpir su temporizador ni su mensaje.
   });
 
   resolverRuta(false);

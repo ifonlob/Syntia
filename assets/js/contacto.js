@@ -10,9 +10,7 @@ import {
 
 import { crear } from "./almacen.js";
 
-export const inicializarFormularioContacto = async () => {
-  const formulario = document.querySelector("#formulario-contacto");
-
+const montarFormularioContacto = async (formulario, { signal } = {}) => {
   if (!formulario) return;
 
   const campos = [
@@ -139,8 +137,10 @@ export const inicializarFormularioContacto = async () => {
 
   actualizarContador();
   actualizarBotonEnvio();
-  window.addEventListener("pageshow", actualizarBotonEnvio);
-  formulario.addEventListener("focusin", actualizarBotonEnvio);
+  if (!signal) {
+    window.addEventListener("pageshow", actualizarBotonEnvio);
+  }
+  formulario.addEventListener("focusin", actualizarBotonEnvio, { signal });
 
   formulario.addEventListener("focusout", (evento) => {
     const campo = evento.target;
@@ -181,76 +181,81 @@ export const inicializarFormularioContacto = async () => {
     actualizarBotonEnvio();
   });
 
-  formulario.addEventListener("submit", async (evento) => {
-    evento.preventDefault();
+  formulario.addEventListener(
+    "submit",
+    async (evento) => {
+      evento.preventDefault();
 
-    if (enviando) return;
-
-    if (estadoContacto) {
-      estadoContacto.textContent = "";
-    }
-
-    campos.forEach((campo) => camposTocados.add(campo));
-
-    const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
-
-    if (camposInvalidos.length > 0) {
-      actualizarBotonEnvio();
-      camposInvalidos[0].focus();
-      return;
-    }
-
-    const nuevoMensaje = {
-      id: globalThis.crypto?.randomUUID?.() ?? `mensaje-${Date.now()}`,
-      nombre: campoNombre.value.trim(),
-      email: campoEmail.value.trim(),
-      telefono: campoTelefono.value.trim(),
-      prefiereLlamada: casillaPrefiereLlamada.checked,
-      motivo: formulario.elements.namedItem("motivo").value,
-      mensaje: campoMensaje.value.trim(),
-      creadoEn: new Date().toISOString(),
-    };
-
-    enviando = true;
-    actualizarBotonEnvio();
-    gruposFormulario.forEach((grupo) => (grupo.disabled = true));
-    estadoContacto.textContent = "Guardando el mensaje…";
-
-    try {
-      await crear("mensajes", nuevoMensaje);
-    } catch (error) {
-      console.error("No se pudo guardar el mensaje:", error);
+      if (enviando || signal?.aborted) return;
 
       if (estadoContacto) {
-        estadoContacto.textContent =
-          "No se ha podido guardar el mensaje. Inténtalo de nuevo.";
+        estadoContacto.textContent = "";
       }
 
-      return;
-    } finally {
-      gruposFormulario.forEach((grupo) => (grupo.disabled = false));
-      enviando = false;
+      campos.forEach((campo) => camposTocados.add(campo));
+
+      const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
+
+      if (camposInvalidos.length > 0) {
+        actualizarBotonEnvio();
+        camposInvalidos[0].focus();
+        return;
+      }
+
+      const nuevoMensaje = {
+        id: globalThis.crypto?.randomUUID?.() ?? `mensaje-${Date.now()}`,
+        nombre: campoNombre.value.trim(),
+        email: campoEmail.value.trim(),
+        telefono: campoTelefono.value.trim(),
+        prefiereLlamada: casillaPrefiereLlamada.checked,
+        motivo: formulario.elements.namedItem("motivo").value,
+        mensaje: campoMensaje.value.trim(),
+        creadoEn: new Date().toISOString(),
+      };
+
+      enviando = true;
       actualizarBotonEnvio();
-    }
+      gruposFormulario.forEach((grupo) => (grupo.disabled = true));
+      estadoContacto.textContent = "Guardando el mensaje…";
 
-    guardarDatosRecordados(nuevoMensaje.nombre, nuevoMensaje.email);
+      try {
+        await crear("mensajes", nuevoMensaje);
+        if (signal?.aborted) return;
+      } catch (error) {
+        console.error("No se pudo guardar el mensaje:", error);
 
-    formulario.reset();
+        if (estadoContacto) {
+          estadoContacto.textContent =
+            "No se ha podido guardar el mensaje. Inténtalo de nuevo.";
+        }
 
-    camposTocados.clear();
+        return;
+      } finally {
+        gruposFormulario.forEach((grupo) => (grupo.disabled = false));
+        enviando = false;
+        actualizarBotonEnvio();
+      }
 
-    campos.forEach((campo) => mostrarError(campo, null));
+      guardarDatosRecordados(nuevoMensaje.nombre, nuevoMensaje.email);
 
-    campoNombre.value = nuevoMensaje.nombre;
-    campoEmail.value = nuevoMensaje.email;
+      formulario.reset();
 
-    actualizarContador();
-    actualizarBotonEnvio();
+      camposTocados.clear();
 
-    if (estadoContacto) {
-      estadoContacto.textContent = "Tu mensaje se ha guardado correctamente.";
-    }
-  });
+      campos.forEach((campo) => mostrarError(campo, null));
+
+      campoNombre.value = nuevoMensaje.nombre;
+      campoEmail.value = nuevoMensaje.email;
+
+      actualizarContador();
+      actualizarBotonEnvio();
+
+      if (estadoContacto) {
+        estadoContacto.textContent = "Tu mensaje se ha guardado correctamente.";
+      }
+    },
+    { signal }
+  );
 
   const textoAyuda = document.querySelector("#texto-ayuda");
   textoAyuda.textContent = "Cargando la ayuda…";
@@ -267,4 +272,20 @@ export const inicializarFormularioContacto = async () => {
     console.error("No se pudo cargar la ayuda:", error);
     textoAyuda.textContent = "No se pudo cargar la ayuda. Inténtalo más tarde.";
   }
+};
+
+export const montarContacto = async (contenedor, { signal } = {}) => {
+  const plantilla = document.querySelector("#plantilla-contacto");
+  if (!contenedor || !plantilla || signal?.aborted) return;
+  contenedor.replaceChildren(plantilla.content.cloneNode(true));
+  await montarFormularioContacto(
+    contenedor.querySelector("#formulario-contacto"),
+    { signal }
+  );
+};
+
+export const inicializarFormularioContacto = async () => {
+  await montarFormularioContacto(
+    document.querySelector("#formulario-contacto")
+  );
 };

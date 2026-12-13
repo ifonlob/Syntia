@@ -1119,6 +1119,7 @@
   .bienvenida[hidden],
   .cuadricula-resumen[hidden],
   .pie-pagina[hidden],
+  .barra-lateral[hidden],
   #vista-router[hidden] {
     display: none;
   }

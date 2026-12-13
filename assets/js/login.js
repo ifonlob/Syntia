@@ -4,9 +4,7 @@ import { obtenerTodos } from "./almacen.js";
 import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
 import { validarEmail, validarNombreUsuario } from "./validacion.js";
 
-export const inicializarFormularioLogin = () => {
-  const formulario = document.querySelector("#formulario-login");
-
+const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
   if (!formulario) return;
 
   const campoNombre = formulario.elements.namedItem("nombreUsuario");
@@ -46,11 +44,15 @@ export const inicializarFormularioLogin = () => {
   if (sesion) actualizarEstadoSesion(sesion);
   else actualizarBloqueo(sesion);
 
-  document.addEventListener(EVENTO_SESION, () => {
-    const sesionActual = obtenerSesion();
-    actualizarEstadoSesion(sesionActual);
-    if (!sesionActual) campoNombre.focus();
-  });
+  document.addEventListener(
+    EVENTO_SESION,
+    () => {
+      const sesionActual = obtenerSesion();
+      actualizarEstadoSesion(sesionActual);
+      if (!sesionActual) campoNombre.focus();
+    },
+    { signal }
+  );
 
   const mostrarError = (campo, mensajeError) => {
     const identificador = campo.getAttribute("aria-describedby");
@@ -73,16 +75,20 @@ export const inicializarFormularioLogin = () => {
     return !mensajeError;
   };
 
-  formulario.addEventListener("focusout", (evento) => {
-    const campo = evento.target;
+  formulario.addEventListener(
+    "focusout",
+    (evento) => {
+      const campo = evento.target;
 
-    if (!campos.includes(campo)) return;
+      if (!campos.includes(campo)) return;
 
-    camposTocados.add(campo);
+      camposTocados.add(campo);
 
-    validarCampo(campo);
-    actualizarBotonEnvio();
-  });
+      validarCampo(campo);
+      actualizarBotonEnvio();
+    },
+    { signal }
+  );
 
   const actualizarAlEditar = (evento) => {
     const campo = evento.target;
@@ -92,53 +98,79 @@ export const inicializarFormularioLogin = () => {
     if (camposTocados.has(campo)) validarCampo(campo);
     actualizarBotonEnvio();
   };
-  formulario.addEventListener("input", actualizarAlEditar);
-  formulario.addEventListener("change", actualizarAlEditar);
-  formulario.addEventListener("focusin", actualizarBotonEnvio);
-  window.addEventListener("pageshow", actualizarBotonEnvio);
+  formulario.addEventListener("input", actualizarAlEditar, { signal });
+  formulario.addEventListener("change", actualizarAlEditar, { signal });
+  formulario.addEventListener("focusin", actualizarBotonEnvio, { signal });
+  if (!navegar) {
+    window.addEventListener("pageshow", actualizarBotonEnvio, { signal });
+  }
 
-  formulario.addEventListener("submit", async (evento) => {
-    evento.preventDefault();
-    if (grupoAcceso.disabled) return;
+  formulario.addEventListener(
+    "submit",
+    async (evento) => {
+      evento.preventDefault();
+      if (grupoAcceso.disabled || signal?.aborted) return;
 
-    estadoLogin.textContent = "";
-    campos.forEach((campo) => camposTocados.add(campo));
+      estadoLogin.textContent = "";
+      campos.forEach((campo) => camposTocados.add(campo));
 
-    const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
+      const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
 
-    if (camposInvalidos.length > 0) {
-      actualizarBotonEnvio();
-      camposInvalidos[0].focus();
-      return;
-    }
-
-    const parametros = new URLSearchParams({
-      nombreUsuario: campoNombre.value.trim(),
-      email: campoEmail.value.trim(),
-    });
-
-    comprobandoAcceso = true;
-    actualizarBloqueo(null);
-    estadoLogin.textContent = "Comprobando los datos de acceso…";
-
-    try {
-      const [usuario] = await obtenerTodos("usuarios", parametros);
-      if (!usuario) {
-        estadoLogin.textContent =
-          "El nombre de usuario y el correo no coinciden con ninguna cuenta.";
+      if (camposInvalidos.length > 0) {
+        actualizarBotonEnvio();
+        camposInvalidos[0].focus();
         return;
       }
 
-      iniciarSesion(usuario);
-      formulario.reset();
-      camposTocados.clear();
-    } catch (error) {
-      console.error("No se pudo iniciar sesión:", error);
-      estadoLogin.textContent =
-        "No se pudo iniciar sesión en este momento. Inténtalo de nuevo.";
-    } finally {
-      comprobandoAcceso = false;
-      actualizarBloqueo(obtenerSesion());
-    }
+      const parametros = new URLSearchParams({
+        nombreUsuario: campoNombre.value.trim(),
+        email: campoEmail.value.trim(),
+      });
+
+      comprobandoAcceso = true;
+      actualizarBloqueo(null);
+      estadoLogin.textContent = "Comprobando los datos de acceso…";
+
+      try {
+        const [usuario] = await obtenerTodos("usuarios", parametros);
+        if (signal?.aborted) return;
+        if (!usuario) {
+          estadoLogin.textContent =
+            "El nombre de usuario y el correo no coinciden con ninguna cuenta.";
+          return;
+        }
+
+        iniciarSesion(usuario);
+        if (signal?.aborted) return;
+        formulario.reset();
+        camposTocados.clear();
+        navegar?.("#/inicio");
+      } catch (error) {
+        console.error("No se pudo iniciar sesión:", error);
+        estadoLogin.textContent =
+          "No se pudo iniciar sesión en este momento. Inténtalo de nuevo.";
+      } finally {
+        comprobandoAcceso = false;
+        actualizarBloqueo(obtenerSesion());
+      }
+    },
+    { signal }
+  );
+};
+
+export const montarLogin = (contenedor, { signal, navegar } = {}) => {
+  const plantilla = document.querySelector("#plantilla-login");
+  if (!contenedor || !plantilla || signal?.aborted) return;
+  contenedor.replaceChildren(plantilla.content.cloneNode(true));
+  montarFormularioLogin(contenedor.querySelector("#formulario-login"), {
+    signal,
+    navegar,
+  });
+};
+
+export const inicializarFormularioLogin = () => {
+  const controlador = new AbortController();
+  montarFormularioLogin(document.querySelector("#formulario-login"), {
+    signal: controlador.signal,
   });
 };
