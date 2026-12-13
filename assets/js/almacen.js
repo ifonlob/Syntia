@@ -170,15 +170,53 @@ const obtenerSiExiste = async (coleccion, id) => {
   }
 };
 
-// Conserva las operaciones pendientes si falla una restauración.
-export const restaurarIntentoEdicion = async (intento) => {
-  while (intento.length) {
-    await intento.at(-1)();
-    intento.pop();
+const comprobarPropiedadEntrada = async (
+  entradaId,
+  usuarioId,
+  sesionValida
+) => {
+  const comprobarSesion = () => {
+    if (!sesionValida()) throw new Error("La sesión ha cambiado.");
+  };
+  comprobarSesion();
+  const entradas = await obtenerTodos("entradasDiarias", {
+    id: entradaId,
+    usuarioId,
+  });
+  comprobarSesion();
+  if (
+    !entradas.some(
+      (entrada) =>
+        String(entrada.id) === String(entradaId) &&
+        String(entrada.usuarioId ?? "") === usuarioId
+    )
+  ) {
+    const error = new Error("La entrada ya no pertenece al usuario activo.");
+    error.propiedadPerdida = true;
+    throw error;
   }
 };
 
-const restaurarCampos = async (coleccion, original, campos) => {
+// Solo se retira del diario una operación cuya restauración ha concluido.
+export const restaurarIntentoEdicion = async (intento, sesionValida) => {
+  const { entradaId, usuarioId, operaciones } = intento;
+  const comprobarSesion = () => {
+    if (!sesionValida()) throw new Error("La sesión ha cambiado.");
+  };
+  while (operaciones.length) {
+    await comprobarPropiedadEntrada(entradaId, usuarioId, sesionValida);
+    comprobarSesion();
+    await operaciones.at(-1)(comprobarSesion);
+    operaciones.pop();
+  }
+};
+
+const restaurarCampos = async (
+  coleccion,
+  original,
+  campos,
+  comprobarSesion
+) => {
   const anteriores = Object.fromEntries(
     campos
       .filter((campo) => Object.hasOwn(original, campo))
@@ -190,6 +228,7 @@ const restaurarCampos = async (coleccion, original, campos) => {
   }
   // PATCH no puede devolver un campo al estado «ausente».
   const actual = await obtenerPorId(coleccion, original.id);
+  comprobarSesion();
   for (const campo of campos) {
     delete actual[campo];
   }
@@ -218,7 +257,13 @@ const aplicarDiferencias = async ({
             actualizar(coleccion, original.id, {
               [campoEditable]: registro[campoEditable],
             }),
-          () => restaurarCampos(coleccion, original, [campoEditable])
+          (comprobarSesion) =>
+            restaurarCampos(
+              coleccion,
+              original,
+              [campoEditable],
+              comprobarSesion
+            )
         );
       }
     } else {
@@ -239,8 +284,9 @@ const aplicarDiferencias = async ({
     if (!conservados.has(original.id)) {
       await ejecutar(
         () => borrar(coleccion, original.id),
-        async () => {
+        async (comprobarSesion) => {
           if (!(await obtenerSiExiste(coleccion, original.id))) {
+            comprobarSesion();
             await crear(coleccion, original);
           }
         }
@@ -257,25 +303,37 @@ export const guardarEdicionEntrada = async ({
   sintomas,
   tomasOriginales = [],
   tomas = [],
+  usuarioId,
   sesionValida,
 }) => {
-  const intento = [];
+  const entradaId = entradaOriginal.id;
+  const intento = { entradaId, usuarioId, operaciones: [] };
   const comprobarSesion = () => {
     if (!sesionValida()) throw new Error("La sesión ha cambiado.");
   };
   const ejecutar = async (operacion, deshacer) => {
     comprobarSesion();
     // La respuesta puede perderse después de que la API aplique el cambio.
-    intento.push(deshacer);
+    intento.operaciones.push(deshacer);
     return operacion();
   };
   const ahora = new Date().toISOString();
   const protegidos = new Set(idsProtegidos.map(String));
-  const entradaId = entradaOriginal.id;
+  try {
+    await comprobarPropiedadEntrada(entradaId, usuarioId, sesionValida);
+  } catch (causa) {
+    const error = new Error(
+      "No se pudo confirmar la propiedad de la entrada.",
+      {
+        cause: causa,
+      }
+    );
+    error.propiedadNoConfirmada = true;
+    error.propiedadPerdida = causa.propiedadPerdida;
+    throw error;
+  }
 
   try {
-    comprobarSesion();
-    await obtenerPorId("entradasDiarias", entradaId);
     await aplicarDiferencias({
       coleccion: "aparicionesSintomas",
       originales: aparicionesOriginales.filter(
@@ -314,15 +372,16 @@ export const guardarEdicionEntrada = async ({
       ejecutar,
     });
     let actualizada = entradaOriginal;
-    if (intento.length || Object.keys(entrada).length) {
+    if (intento.operaciones.length || Object.keys(entrada).length) {
       const cambios = { ...entrada, actualizadoEn: ahora };
       actualizada = await ejecutar(
         () => actualizar("entradasDiarias", entradaId, cambios),
-        () =>
+        (comprobarSesion) =>
           restaurarCampos(
             "entradasDiarias",
             entradaOriginal,
-            Object.keys(cambios)
+            Object.keys(cambios),
+            comprobarSesion
           )
       );
     }
@@ -330,7 +389,7 @@ export const guardarEdicionEntrada = async ({
     return actualizada;
   } catch (error) {
     try {
-      await restaurarIntentoEdicion(intento);
+      await restaurarIntentoEdicion(intento, sesionValida);
     } catch (errorRestauracion) {
       error.intentoPendiente = intento;
       error.errorRestauracion = errorRestauracion;

@@ -203,6 +203,18 @@ restauración falla, se bloquean el guardado y la cancelación hasta
 reintentarla; no debe abandonarse la vista mientras quede pendiente. No es
 una transacción y no coordina ediciones simultáneas desde distintos clientes.
 
+La edición busca por `usuarioId` y fecha y comprueba la propiedad antes de
+escribir. Al cambiar de sesión se descarta el borrador y se invalidan las
+respuestas pendientes, incluso si se vuelve a iniciar sesión con la misma
+cuenta. Una escritura que ya salió puede haberse aplicado: en ese caso el
+diario de restauración queda disponible solo para la cuenta original
+mientras se mantenga abierta la vista. Antes de ejecutar una operación
+inversa se vuelven a comprobar la sesión y la propiedad. Esto no sustituye
+la autorización en el servidor ni garantiza una transacción.
+
+Mientras se adapta el alta para guardar `usuarioId`, la creación de
+entradas queda temporalmente deshabilitada.
+
 **Edición de medicación:**
 
 Las tomas editables se cargan confirmadas con su hora real. Se reutiliza un
