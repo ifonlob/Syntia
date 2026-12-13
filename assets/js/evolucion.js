@@ -1,4 +1,5 @@
 import { crearEjemploEvolucion } from "./evolucion-ejemplo.js";
+import { prepararGraficaEvolucion } from "./evolucion-grafica.js";
 import { calcularIndicadoresSemanales } from "./evolucion-indicadores.js";
 
 // Date trabaja aquí con el calendario local. Cada salto usa días, no horas.
@@ -109,7 +110,13 @@ const mostrarDetalleDiario = (tabla, fechas, modelo) => {
   );
 };
 
+let visitaEvolucion;
+
 export const inicializarEvolucion = () => {
+  visitaEvolucion?.abort();
+  visitaEvolucion = new AbortController();
+  const { signal } = visitaEvolucion;
+
   const contenedor = document.querySelector(".contenido-seccion");
   const panel = document.createElement("section");
   panel.classList.add("evolucion");
@@ -134,18 +141,39 @@ export const inicializarEvolucion = () => {
       </div>
       <ol class="evolucion__dias" aria-label="Días de la semana"></ol>
     </section>
+    <section class="evolucion__grafica" aria-labelledby="evolucion-grafica-titulo"
+      aria-describedby="evolucion-demostracion">
+      <header class="evolucion__cabecera-semana">
+        <h3 class="evolucion__rango" id="evolucion-grafica-titulo">Gráfica semanal</h3>
+        <p class="evolucion__demostracion" id="evolucion-demostracion">Datos ficticios de demostración.</p>
+      </header>
+      <p class="evolucion__ayuda-grafica" id="evolucion-escalas">
+        Lee las puntuaciones en el eje izquierdo y las horas de sueño en el derecho.
+      </p>
+      <fieldset class="evolucion__leyenda">
+        <legend>Indicadores visibles</legend>
+      </fieldset>
+      <div class="evolucion__trazado" hidden>
+        <canvas role="img" aria-labelledby="evolucion-grafica-titulo evolucion-rango"
+          aria-describedby="evolucion-escalas">
+          Consulta los valores en la tabla de detalle diario.
+        </canvas>
+      </div>
+      <p class="evolucion__estado-grafica" role="status"></p>
+      <button class="boton evolucion__reintentar" type="button" hidden>Volver a cargar la gráfica</button>
+    </section>
     <section class="evolucion__detalle" aria-labelledby="evolucion-tabla-titulo">
       <div class="evolucion__cabecera-semana">
         <h3 class="evolucion__rango" id="evolucion-tabla-titulo">Detalle diario</h3>
         <p class="evolucion__recuento"></p>
       </div>
-      <p class="evolucion__nota-dato">Datos ficticios de demostración.</p>
       <p class="evolucion__ayuda-tabla" id="evolucion-ayuda-tabla" hidden>
         Desplaza la tabla horizontalmente para ver todos los indicadores.
       </p>
       <div class="evolucion__desplazamiento" role="region"
         aria-labelledby="evolucion-tabla-titulo">
-        <table class="evolucion__tabla" aria-labelledby="evolucion-tabla-titulo evolucion-rango">
+        <table class="evolucion__tabla" aria-labelledby="evolucion-tabla-titulo evolucion-rango"
+          aria-describedby="evolucion-demostracion">
           <thead>
             <tr>
               <th scope="col">Fecha</th>
@@ -178,7 +206,13 @@ export const inicializarEvolucion = () => {
   const contenedorTabla = panel.querySelector(".evolucion__desplazamiento");
   const ayudaTabla = panel.querySelector(".evolucion__ayuda-tabla");
   const recuento = panel.querySelector(".evolucion__recuento");
-  const [anterior, siguiente] = panel.querySelectorAll("button");
+  const [anterior, siguiente] = panel.querySelectorAll(
+    ".evolucion__controles button"
+  );
+  const grafica = prepararGraficaEvolucion(
+    panel.querySelector(".evolucion__grafica"),
+    { signal, formatoValor, formatoFechaCompleta }
+  );
   let desplazamiento = 0;
 
   const actualizarDesplazamiento = () => {
@@ -231,6 +265,7 @@ export const inicializarEvolucion = () => {
       hoy: hoyLocal,
     });
     mostrarDetalleDiario(tabla, dias, modelo);
+    grafica.actualizar(modelo, dias);
     const { diasRegistrados } = modelo.resumen;
     recuento.textContent = `${diasRegistrados} ${diasRegistrados === 1 ? "día registrado" : "días registrados"}`;
     contenedorTabla.scrollLeft = 0;
@@ -245,12 +280,29 @@ export const inicializarEvolucion = () => {
     mostrarSemana();
   };
 
-  anterior.addEventListener("click", () => cambiarSemana(-1));
-  siguiente.addEventListener("click", () => cambiarSemana(1));
+  anterior.addEventListener("click", () => cambiarSemana(-1), { signal });
+  siguiente.addEventListener("click", () => cambiarSemana(1), { signal });
   mostrarSemana();
+  grafica.montar();
   const observador = new ResizeObserver(() => {
-    if (panel.isConnected) actualizarDesplazamiento();
-    else observador.disconnect();
+    actualizarDesplazamiento();
   });
   observador.observe(contenedorTabla);
+  signal.addEventListener("abort", () => observador.disconnect(), {
+    once: true,
+  });
+
+  window.addEventListener(
+    "pagehide",
+    ({ persisted }) => {
+      visitaEvolucion.abort();
+      // Si el navegador conserva la página, volver a ella inicia otra visita.
+      if (persisted) {
+        window.addEventListener("pageshow", inicializarEvolucion, {
+          once: true,
+        });
+      }
+    },
+    { signal }
+  );
 };

@@ -139,3 +139,11 @@
 - Alternativas consideradas: Invalidar toda la media diaria si falla una intensidad y excluir las fechas duplicadas también del recuento de días registrados.
 - Consecuencias y limitaciones: Una fecha duplicada cuenta una sola vez como día registrado, se marca como inconsistente y deja en `null` sus indicadores y su recuento de síntomas. Se excluye de las medias y no impide mostrar el resto de la semana. El modelo compartido separa el estado del día, la validez de cada indicador y su valor. Cada media semanal conserva cuántos días contribuyeron a calcularla. El redondeo se aplica solo al presentar.
 - Ayuda de la IA: Comparación de alternativas, propuesta del modelo compartido y preparación de los casos de verificación.
+
+## 2026-12-13 · #22 · Escalas y visibilidad de la gráfica semanal
+
+- Elección: Mostrar una única gráfica de líneas con dos ejes fijos: 0–10 para la intensidad media de síntomas, el estrés y la energía; 0–24 h para el sueño. Identificar ambos ejes, representar el sueño con un trazo discontinuo y mostrar las unidades al consultar los puntos. Usar los controles accesibles como leyenda interactiva.
+- Motivo expresado por la estudiante: Conservar las unidades originales y ver juntas las cuatro tendencias. Mantener la selección entre semanas permite examinar un indicador sin volver a configurar la gráfica; no es necesario guardar esa preferencia entre visitas.
+- Alternativas consideradas: Separar las magnitudes en dos gráficas, normalizar el sueño a 0–10, restablecer las series en cada cambio de semana o guardar la selección entre visitas.
+- Consecuencias y limitaciones: Las cuatro series se muestran al entrar. La selección se mantiene al cambiar de semana y se restablece al volver a Evolución, sin persistencia. Los dos ejes requieren títulos y trazos claros porque dos puntos a la misma altura pueden representar valores distintos. La gráfica consume el modelo compartido: dibuja los ceros, deja huecos en los valores `null` y conserva la tabla como alternativa accesible.
+- Ayuda de la IA: Comparación de alternativas, propuesta de la leyenda interactiva y preparación de las comprobaciones de accesibilidad y ciclo de vida.

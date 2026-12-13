@@ -1360,6 +1360,155 @@
     font-variant-numeric: tabular-nums;
   }
 
+  .evolucion__grafica {
+    --evolucion-serie-intensidad: var(--action-primary);
+    --evolucion-serie-estres: var(--text-accent);
+    --evolucion-serie-energia: var(--symptom-text-general);
+    --evolucion-serie-sueno: var(--symptom-text-muscular);
+    display: grid;
+    gap: var(--space-3);
+    min-inline-size: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+  }
+
+  .evolucion__ayuda-grafica,
+  .evolucion__estado-grafica,
+  .evolucion__demostracion,
+  .evolucion__leyenda {
+    font-size: 0.875rem;
+  }
+
+  .evolucion__ayuda-grafica,
+  .evolucion__demostracion {
+    color: var(--text-secondary);
+  }
+
+  .evolucion__leyenda {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    min-inline-size: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .evolucion__leyenda legend {
+    margin-block-end: var(--space-2);
+    padding: 0;
+    color: var(--text-secondary);
+  }
+
+  .evolucion__serie {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-block-size: 2.75rem;
+    padding-inline: var(--space-3);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  .evolucion__serie:has(:checked) {
+    border-color: var(--border-default);
+    background: var(--surface-card-soft);
+  }
+
+  .evolucion__serie:hover {
+    border-color: var(--focus-ring);
+  }
+
+  .evolucion__serie input {
+    inline-size: 1rem;
+    block-size: 1rem;
+    margin: 0;
+    accent-color: var(--action-primary);
+  }
+
+  .evolucion__serie:has(:focus-visible) {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .evolucion__serie[data-serie="intensidad"] {
+    --evolucion-muestra: var(--evolucion-serie-intensidad);
+  }
+
+  .evolucion__serie[data-serie="estres"] {
+    --evolucion-muestra: var(--evolucion-serie-estres);
+  }
+
+  .evolucion__serie[data-serie="energia"] {
+    --evolucion-muestra: var(--evolucion-serie-energia);
+  }
+
+  .evolucion__serie[data-serie="sueno"] {
+    --evolucion-muestra: var(--evolucion-serie-sueno);
+  }
+
+  .evolucion__muestra-serie {
+    position: relative;
+    inline-size: 1rem;
+    border-block-start: 2px solid var(--evolucion-muestra);
+    color: var(--evolucion-muestra);
+  }
+
+  .evolucion__muestra-serie::after {
+    position: absolute;
+    inset-block-start: -0.3rem;
+    inset-inline-start: 0.3rem;
+    inline-size: 0.4rem;
+    block-size: 0.4rem;
+    background: currentColor;
+    content: "";
+  }
+
+  [data-serie="intensidad"] .evolucion__muestra-serie::after {
+    border-radius: 50%;
+  }
+
+  [data-serie="estres"] .evolucion__muestra-serie::after {
+    transform: rotate(45deg);
+  }
+
+  [data-serie="energia"] .evolucion__muestra-serie::after {
+    clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  }
+
+  [data-serie="sueno"] .evolucion__muestra-serie {
+    border-block-start-style: dashed;
+  }
+
+  .evolucion__trazado {
+    position: relative;
+    block-size: clamp(16rem, 27vw, 21rem);
+    background: var(--surface-card);
+  }
+
+  .evolucion__trazado[hidden],
+  .evolucion__reintentar[hidden] {
+    display: none;
+  }
+
+  .evolucion__estado-grafica:not(:empty) {
+    padding: var(--space-4);
+    border-radius: var(--radius-sm);
+    background: var(--surface-empty);
+    color: var(--text-secondary);
+  }
+
+  .evolucion__estado-grafica:empty {
+    position: absolute;
+  }
+
+  .evolucion__reintentar {
+    justify-self: start;
+  }
+
   .evolucion__detalle {
     display: grid;
     gap: var(--space-2);
