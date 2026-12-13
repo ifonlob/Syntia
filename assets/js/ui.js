@@ -129,7 +129,8 @@ export const cargarMedicacion = (
 export const cargarHistorial = (
   entradasDiarias,
   [definicionesSintomas, aparicionesSintomas, medicamentos, tomasMedicacion],
-  hayFiltros
+  hayFiltros,
+  comprobarDetalle
 ) => {
   const resultados = document.querySelector("#resultados-historial");
   const historialListado = document.createElement("section");
@@ -261,10 +262,17 @@ export const cargarHistorial = (
     historialListado.append(tarjeta);
   });
 
-  historialListado.addEventListener("click", (evento) => {
+  let ultimoDetalle = 0;
+  historialListado.addEventListener("click", async (evento) => {
     const boton = evento.target.closest(".tarjeta-entrada__boton");
 
-    if (!boton) return;
+    if (
+      !boton ||
+      boton.hasAttribute("aria-busy") ||
+      !historialListado.isConnected
+    ) {
+      return;
+    }
 
     const tarjeta = boton.closest(".tarjeta-entrada");
     const entradaId = tarjeta.dataset.entradaId;
@@ -272,6 +280,19 @@ export const cargarHistorial = (
     const entradaSeleccionada = entradasDiarias.find(
       (entrada) => String(entrada.id) === entradaId
     );
+    if (!entradaSeleccionada) return;
+
+    const detalle = ++ultimoDetalle;
+    boton.setAttribute("aria-busy", "true");
+    const disponible = await comprobarDetalle(entradaSeleccionada, boton);
+    boton.removeAttribute("aria-busy");
+    if (
+      !disponible ||
+      detalle !== ultimoDetalle ||
+      !historialListado.isConnected
+    ) {
+      return;
+    }
 
     mostrarDetalles(
       entradaSeleccionada,
