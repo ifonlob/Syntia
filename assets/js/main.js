@@ -10,6 +10,7 @@ import { inicializarMensajes } from "./mensajes.js";
 import { inicializarPerfil } from "./perfil.js";
 import { inicializarMedicacion } from "./medicacion.js";
 import { inicializarNuevaEntrada } from "./nueva-entrada.js";
+import { inicializarRouter } from "./router.js";
 import { inicializarCabeceraSesion } from "./sesion.js";
 
 const paginaActual = document.body.dataset.page;
@@ -82,3 +83,5 @@ switch (paginaActual) {
     break;
   }
 }
+
+if (!paginaActual) inicializarRouter();
