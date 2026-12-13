@@ -340,13 +340,49 @@ incremento.
 
 **Objetivo:** facilitar la observación de la evolución personal a lo largo del tiempo.
 
-**Información mostrada:**
+**Comportamiento actual:**
 
-- Evolución de la intensidad de los síntomas.
-- Variaciones de los niveles de energía y estrés.
-- Evolución de las horas de sueño.
-- Síntomas más frecuentes.
-- Posibles patrones temporales entre los datos registrados.
+La pantalla muestra la semana local actual, de lunes a domingo, y permite
+retroceder a semanas anteriores y regresar a la actual sin permitir semanas
+futuras. Cada semana se calcula una sola vez en
+`calcularIndicadoresSemanales` y el mismo modelo `{ dias, resumen }` alimenta
+las tarjetas de resumen, la gráfica y la tabla de detalle diario, sin que
+ninguna vista recalcule las medias.
+
+Para cada día se representa la intensidad media de los síntomas registrados,
+calculada solo con las intensidades válidas (0–10) pero conservando el recuento
+total de síntomas; el estrés y la energía (1–10); y las horas de sueño
+(0–24 h, con decimales). Las tarjetas muestran además cuántos días válidos han
+contribuido a cada media semanal, y el resumen indica cuántos de los siete días
+han quedado registrados. Una entrada sin síntomas aporta intensidad 0; un día
+sin entrada, un valor ausente o inválido, una fecha duplicada y un día futuro
+se distinguen sin convertirlos en cero. Los días con registros duplicados
+cuentan una vez como registrados, se avisan en el resumen y en la tabla, y no
+aportan valores a las medias.
+
+La gráfica de líneas usa dos ejes fijos —0–10 a la izquierda y 0–24 h para el
+sueño a la derecha, con trazo discontinuo— y deja huecos donde falta un valor
+válido en lugar de unir los puntos. Sus series se activan y desactivan con una
+leyenda accesible que conserva la selección entre semanas. La tabla con
+encabezados de fila y columna es la alternativa accesible al lienzo.
+
+Los datos se leen de forma acotada en `almacen.js`: solo las entradas del
+usuario activo comprendidas entre el lunes y el domingo seleccionados, y las
+apariciones asociadas a esas entradas. Sin sesión no se consulta la API. La
+pantalla distingue la carga, una semana vacía y un fallo de la API —con botón
+de reintento y sin mostrar estadísticas parciales ni datos de otra semana—;
+las respuestas obsoletas o de otra sesión se descartan. La demostración completa
+requiere la API local (`npm run api`); la copia estática de Chart.js se sirve
+desde `assets/vendor/chart.js/` con ruta relativa, sin CDN, pero GitHub Pages
+no ejecuta `json-server`, así que allí no hay datos que cargar.
+
+**Limitaciones:**
+
+Los valores mostrados son descriptivos: una media más alta o más baja no es una
+valoración clínica ni una recomendación. La sesión es simulada y el filtrado
+por `usuarioId` se aplica en la aplicación; `json-server` no ofrece
+autorización real, transacciones ni aislamiento frente a clientes concurrentes,
+por lo que las comprobaciones del cliente no sustituyen a un servidor seguro.
 
 ### 3.8. Informes
 
