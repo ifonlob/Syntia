@@ -73,9 +73,35 @@ export const borrar = async (coleccion, id) => {
   return true;
 };
 
-// Solo recibe identificadores propios de un intento; nunca busca datos por fecha.
-export const limpiarIntentoEntrada = async (intento) => {
+export const obtenerEntradasPorFecha = async (usuarioId, fecha) => {
+  const entradas = await obtenerTodos("entradasDiarias", { usuarioId, fecha });
+  return entradas.filter(
+    (entrada) =>
+      entrada.fecha === fecha && String(entrada.usuarioId ?? "") === usuarioId
+  );
+};
+
+// Solo recibe identificadores enviados en este intento; nunca borra por fecha.
+export const limpiarIntentoEntrada = async (intento, sesionValida) => {
+  const { entradaId, usuarioId, aparicionesIds, tomasIds } = intento;
+  const comprobarSesion = () => {
+    if (!sesionValida()) throw new Error("La sesión ha cambiado.");
+  };
+  const comprobarEntrada = async () => {
+    comprobarSesion();
+    const entrada = await obtenerSiExiste("entradasDiarias", entradaId);
+    comprobarSesion();
+    if (
+      entrada &&
+      (entrada.id !== entradaId ||
+        String(entrada.usuarioId ?? "") !== usuarioId)
+    ) {
+      throw new Error("No se pudo confirmar la propiedad de la entrada.");
+    }
+    return entrada;
+  };
   const borrarSiExiste = async (coleccion, id) => {
+    comprobarSesion();
     try {
       await borrar(coleccion, id);
     } catch (error) {
@@ -83,39 +109,72 @@ export const limpiarIntentoEntrada = async (intento) => {
     }
   };
 
-  for (const id of intento.aparicionesIds) {
-    await borrarSiExiste("aparicionesSintomas", id);
-  }
-  for (const id of intento.tomasIds ?? []) {
-    await borrarSiExiste("tomasMedicacion", id);
-  }
-  // Si falla el borrado de un hijo, se conserva la entrada para no dejarlo huérfano.
-  if (intento.entradaIntentada) {
+  const limpiarDependientes = async (coleccion, ids) => {
+    while (ids.length) {
+      comprobarSesion();
+      const id = ids[0];
+      const registro = await obtenerSiExiste(coleccion, id);
+      comprobarSesion();
+      if (registro) {
+        if (
+          registro.id !== id ||
+          registro.entradaId !== entradaId ||
+          !(await comprobarEntrada())
+        ) {
+          throw new Error("No se pudo confirmar la propiedad del registro.");
+        }
+        await borrarSiExiste(coleccion, id);
+      }
+      // Si se perdió la respuesta de un DELETE, el reintento comprobará el 404.
+      ids.shift();
+    }
+  };
+
+  await limpiarDependientes("aparicionesSintomas", aparicionesIds);
+  await limpiarDependientes("tomasMedicacion", tomasIds);
+  if (await comprobarEntrada()) {
     await borrarSiExiste("entradasDiarias", intento.entradaId);
   }
 };
 
-export const crearEntradaConSintomas = async (
+export const crearEntradaConSintomas = async ({
   entrada,
   sintomas,
+  usuarioId,
   sesionValida,
-  tomas = []
-) => {
+  tomas = [],
+}) => {
+  const comprobarSesion = () => {
+    if (!usuarioId || !sesionValida())
+      throw new Error("La sesión ha cambiado.");
+  };
+  comprobarSesion();
+  let existentes;
+  try {
+    existentes = await obtenerEntradasPorFecha(usuarioId, entrada.fecha);
+  } catch (causa) {
+    const error = new Error("No se pudo comprobar la fecha.", { cause: causa });
+    error.fechaNoComprobada = true;
+    throw error;
+  }
+  comprobarSesion();
+  if (existentes.length) {
+    const error = new Error("Ya existe una entrada para este día.");
+    error.fechaOcupada = true;
+    throw error;
+  }
+
   const intento = {
     entradaId: `entrada-${crypto.randomUUID()}`,
-    entradaIntentada: false,
+    usuarioId,
     aparicionesIds: [],
     tomasIds: [],
   };
-  const comprobarSesion = () => {
-    if (!sesionValida()) throw new Error("La sesión ha cambiado.");
-  };
-
   try {
     comprobarSesion();
-    intento.entradaIntentada = true;
     const creada = await crear("entradasDiarias", {
       ...entrada,
+      usuarioId,
       id: intento.entradaId,
     });
 
@@ -152,7 +211,7 @@ export const crearEntradaConSintomas = async (
     return creada;
   } catch (error) {
     try {
-      await limpiarIntentoEntrada(intento);
+      await limpiarIntentoEntrada(intento, sesionValida);
     } catch (errorLimpieza) {
       error.intentoPendiente = intento;
       error.errorLimpieza = errorLimpieza;
@@ -372,8 +431,10 @@ export const guardarEdicionEntrada = async ({
       ejecutar,
     });
     let actualizada = entradaOriginal;
-    if (intento.operaciones.length || Object.keys(entrada).length) {
-      const cambios = { ...entrada, actualizadoEn: ahora };
+    const cambios = { ...entrada };
+    delete cambios.usuarioId;
+    if (intento.operaciones.length || Object.keys(cambios).length) {
+      cambios.actualizadoEn = ahora;
       actualizada = await ejecutar(
         () => actualizar("entradasDiarias", entradaId, cambios),
         (comprobarSesion) =>

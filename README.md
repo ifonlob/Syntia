@@ -108,14 +108,18 @@ nunca futuro. Las horas de sueño son obligatorias, de 0 a 24 y con decimales;
 energía y estrés son enteros obligatorios del 1 al 10. La nota personal es
 opcional.
 
-Antes de guardar se consulta si existe una entrada para la fecha elegida.
-Si existe, se informa sin crear otra ni sobrescribirla. El formulario conserva
+Cada entrada nueva guarda como `usuarioId` el identificador de la sesión activa.
+Justo antes de guardar se vuelve a consultar el par `usuarioId`–`fecha`. Si
+existe una entrada de esa cuenta, se informa sin crear otra ni sobrescribirla.
+Dos cuentas pueden registrar el mismo día. El formulario conserva
 los valores ante un fallo de consulta o guardado y bloquea envíos simultáneos.
 Tras guardar, «Ver Historial» carga esa vista y actualiza la URL sin recargar
-el documento. La entrada permanece visible tras una recarga manual.
+el documento. Historial filtra por cuenta antes de paginar y la entrada
+permanece visible tras una recarga manual. Los registros históricos sin
+propietario quedan intactos y no aparecen en las vistas personales.
 
 La sesión solo controla la interfaz; no protege la API ni convierte los datos
-del prototipo en privados por usuario. La comprobación de fecha no es una
+del prototipo en privados por usuario. La comprobación del par no es una
 restricción de unicidad real frente a escrituras simultáneas de varios clientes.
 
 **Síntomas en la entrada:**
@@ -126,18 +130,19 @@ seleccionadas desaparecen y vuelven al quitarlas; no se borra el catálogo. Se
 permite guardar sin síntomas.
 
 La entrada y sus apariciones se guardan en colecciones separadas, con
-identificadores propios generados antes de cada envío. Si falla el guardado
-de la entrada, de una aparición o cambia la sesión durante el proceso, se
-intenta compensar borrando únicamente los registros de ese intento, primero
-las apariciones y después la entrada. Esto también permite localizar registros
-cuya respuesta de guardado se haya perdido.
+identificadores propios anotados antes de cada envío. Si falla el guardado, se
+intenta compensar borrando únicamente los registros del intento, primero las
+apariciones y las tomas y después la entrada. El diario permite localizar
+registros cuya respuesta de guardado se haya perdido.
 
-Si falla la limpieza, se conserva el formulario y se bloquea otro guardado.
-«Reintentar limpieza» permite volver a borrar los registros del intento sin
-duplicar la entrada. No se debe cerrar esa vista mientras quede una limpieza
-pendiente: el borrador y los identificadores de recuperación permanecen en
-memoria, no sobreviven a una recarga. No es una transacción; un fallo de red o
-una escritura aún en curso puede impedir confirmar el estado completo.
+Si cambia la sesión, se descarta el borrador y se detienen los envíos del
+intento aunque vuelva a iniciar sesión la misma cuenta. Una petición ya
+enviada puede aplicarse. La limpieza pendiente queda asociada a la cuenta
+original, que puede reintentarla mientras mantenga abierta la vista y se
+confirme la propiedad. El reintento reconoce los borrados que ya se aplicaron.
+Si falla la limpieza con la misma sesión, se conserva el formulario y se
+bloquea otro guardado hasta terminarla. El diario no sobrevive a una recarga.
+La limpieza no es una transacción y no coordina accesos concurrentes.
 
 Se ha retirado `nota` de las 18 apariciones de síntomas de los datos ficticios
 y de los ejemplos, sin crear otra copia local por indicación de la estudiante.
@@ -182,15 +187,16 @@ de borrar la entrada, con los mismos límites de recuperación descritos arriba.
 **Edición de datos generales y síntomas:**
 
 Al abrir el formulario y al cambiar la fecha se comprueba si existe una
-entrada para ese día. Con una sola, se muestra su resumen y «Editar entrada»
-sin abrir automáticamente la edición. Antes de crear se repite la
-comprobación. Si la búsqueda falla, el guardado queda bloqueado hasta
-reintentarla; si hay varias entradas para la misma fecha, no se crea ni edita
-ninguna desde ese formulario. La unicidad sigue dependiendo del formulario,
-porque la API no la garantiza.
+entrada de la cuenta activa para ese día. Con una sola, se muestra su resumen
+y «Editar entrada» sin abrir automáticamente la edición. Antes de crear se
+repite la comprobación. Si la búsqueda falla, el guardado queda bloqueado
+hasta reintentarla; si hay varias entradas propias para la misma fecha, no se
+crea ni edita ninguna desde ese formulario. La unicidad sigue dependiendo del
+formulario, porque la API no la garantiza.
 
-Al editar, la fecha permanece visible pero bloqueada y el botón principal
-pasa a «Guardar cambios». Se actualizan solo las diferencias: campos
+Al editar, la fecha permanece visible pero bloqueada, se conserva el
+`usuarioId` y el botón principal pasa a «Guardar cambios». Se actualizan solo
+las diferencias: campos
 generales modificados, intensidades, síntomas nuevos y eliminados. Los
 registros que permanecen conservan su identificador, `creadoEn` y campos no
 modificados. Sin cambios efectivos no se escribe en la API. Cancelar compara
@@ -211,9 +217,6 @@ diario de restauración queda disponible solo para la cuenta original
 mientras se mantenga abierta la vista. Antes de ejecutar una operación
 inversa se vuelven a comprobar la sesión y la propiedad. Esto no sustituye
 la autorización en el servidor ni garantiza una transacción.
-
-Mientras se adapta el alta para guardar `usuarioId`, la creación de
-entradas queda temporalmente deshabilitada.
 
 **Edición de medicación:**
 
