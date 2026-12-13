@@ -18,9 +18,11 @@ import {
   validarTomaDuplicada,
 } from "./validacion.js";
 
-export const inicializarNuevaEntrada = async (verHistorial) => {
-  const contenedor = document.querySelector(".contenido-seccion");
-  if (!contenedor) return;
+export const montarNuevaEntrada = async (
+  contenedor,
+  { signal, navegar, alVolverAlHistorial } = {}
+) => {
+  if (!contenedor || signal?.aborted) return;
 
   const titulo = document.createElement("h2");
   titulo.classList.add("seccion-introduccion__titulo");
@@ -30,7 +32,7 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   avisoSesion.classList.add("estado-vacio", "aviso-sesion-entrada");
   avisoSesion.append("Para consultar o editar una entrada, inicia sesión. ");
   const enlaceSesion = document.createElement("a");
-  enlaceSesion.href = "./login.html";
+  enlaceSesion.href = navegar ? "#/login" : "./login.html";
   enlaceSesion.textContent = "Iniciar sesión";
   avisoSesion.append(enlaceSesion);
   contenedor.replaceChildren(titulo, avisoSesion);
@@ -971,10 +973,9 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     JSON.stringify(obtenerEstadoFormulario()) !==
       JSON.stringify(estadoOriginalFormulario);
 
-  const volverAlHistorial = (confirmarCambios = true) => {
-    if (enviando || recuperacionPendiente()) return;
+  const confirmarSalida = () => {
+    if (enviando || recuperacionPendiente()) return false;
     if (
-      confirmarCambios &&
       editando &&
       !guardado &&
       hayCambiosEdicion() &&
@@ -982,10 +983,22 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
         "Tienes cambios sin guardar. Si vuelves al historial, se descartarán y la entrada original permanecerá intacta."
       )
     ) {
+      return false;
+    }
+    return true;
+  };
+
+  const volverAlHistorial = (confirmarCambios = true) => {
+    if (enviando || recuperacionPendiente()) return;
+    if (alVolverAlHistorial) {
+      // Ruta multipágina: la confirmación la gestiona esta vista.
+      if (confirmarCambios && !confirmarSalida()) return;
+      document.removeEventListener(EVENTO_SESION, cambiarSesion);
+      alVolverAlHistorial();
       return;
     }
-    document.removeEventListener(EVENTO_SESION, cambiarSesion);
-    verHistorial();
+    // Ruta SPA: el router vuelve a consultar confirmarSalida antes de desmontar.
+    navegar?.("#/historial");
   };
 
   const iniciarEdicion = () => {
@@ -1221,7 +1234,7 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
     }
   });
 
-  document.addEventListener(EVENTO_SESION, cambiarSesion);
+  document.addEventListener(EVENTO_SESION, cambiarSesion, { signal });
   botonHistorial.addEventListener("click", volverAlHistorial);
 
   formulario.addEventListener("focusout", ({ target }) => {
@@ -1256,7 +1269,7 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
 
   formulario.addEventListener("submit", async (evento) => {
     evento.preventDefault();
-    if (!formularioDisponible()) return;
+    if (!formularioDisponible() || signal?.aborted) return;
 
     fecha.max = obtenerFechaHoy();
     obtenerCampos().forEach((campo) => tocados.add(campo));
@@ -1380,4 +1393,14 @@ export const inicializarNuevaEntrada = async (verHistorial) => {
   });
 
   await cambiarSesion();
+
+  return { puedeSalir: confirmarSalida };
+};
+
+export const inicializarNuevaEntrada = async (verHistorial) => {
+  const controlador = new AbortController();
+  await montarNuevaEntrada(document.querySelector(".contenido-seccion"), {
+    signal: controlador.signal,
+    alVolverAlHistorial: verHistorial,
+  });
 };

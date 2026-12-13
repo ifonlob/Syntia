@@ -6,7 +6,7 @@ import { cargarHistorial } from "./ui.js";
 
 export const montarHistorial = async (
   contenedor,
-  { signal, estadoSeccion: estadoExterno } = {}
+  { signal, navegar, estadoSeccion: estadoExterno } = {}
 ) => {
   if (!contenedor || signal?.aborted) return;
   const estadoSeccion =
@@ -41,7 +41,9 @@ export const montarHistorial = async (
 
   const enlaceNuevoRegistro = document.createElement("a");
   enlaceNuevoRegistro.classList.add("boton", "boton--principal");
-  enlaceNuevoRegistro.href = "seccion.html?seccion=nuevo-registro";
+  enlaceNuevoRegistro.href = navegar
+    ? "#/nuevo-registro"
+    : "seccion.html?seccion=nuevo-registro";
   enlaceNuevoRegistro.textContent = "Nuevo registro";
   acciones.append(enlaceNuevoRegistro);
 

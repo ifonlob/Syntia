@@ -4,6 +4,8 @@ import { montarHistorial } from "./historial.js";
 import { montarLogin } from "./login.js";
 import { montarMedicacion } from "./medicacion.js";
 import { montarMensajes } from "./mensajes.js";
+import { montarNuevaEntrada } from "./nueva-entrada.js";
+import { montarPerfil } from "./perfil.js";
 import { montarRegistro } from "./registro.js";
 import { montarSintomas } from "./sintomas.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
@@ -46,6 +48,17 @@ const rutas = {
     seccion: "mensajes",
     montar: montarMensajes,
   },
+  "#/nuevo-registro": {
+    titulo: "Nuevo registro · Syntia",
+    acceso: "privada",
+    montar: montarNuevaEntrada,
+  },
+  "#/perfil": {
+    titulo: "Mi perfil · Syntia",
+    acceso: "privada",
+    seccion: "perfil",
+    montar: montarPerfil,
+  },
   "#/sintomas": {
     titulo: "Síntomas · Syntia",
     acceso: "privada",
@@ -70,6 +83,8 @@ export const inicializarRouter = () => {
 
   let controlador;
   let token = 0;
+  let vistaActual = null;
+  let rutaVigente = "";
 
   const navegar = (ruta) => {
     window.location.hash = ruta;
@@ -108,6 +123,8 @@ export const inicializarRouter = () => {
   const mostrarInicio = (conFoco) => {
     controlador?.abort();
     controlador = undefined;
+    vistaActual = null;
+    rutaVigente = window.location.hash;
     token++;
     vista.hidden = true;
     vista.replaceChildren();
@@ -119,6 +136,8 @@ export const inicializarRouter = () => {
   };
 
   const mostrar404 = () => {
+    vistaActual = null;
+    rutaVigente = window.location.hash;
     aplicarLayout(obtenerSesion() ? null : rutas["#/login"]);
     mostrarBloquesInicio(false);
     vista.hidden = false;
@@ -151,6 +170,15 @@ export const inicializarRouter = () => {
     const rutaCompleta = window.location.hash;
     const [rutaBase, query = ""] = rutaCompleta.split("?");
     const parametros = new URLSearchParams(query);
+
+    if (vistaActual?.puedeSalir && !(await vistaActual.puedeSalir())) {
+      window.history.replaceState(
+        null,
+        "",
+        rutaVigente || `${window.location.pathname}${window.location.search}`
+      );
+      return;
+    }
 
     if (!rutaCompleta || rutaCompleta === "#/" || rutaBase === "#/inicio") {
       if (!obtenerSesion()) {
@@ -194,12 +222,15 @@ export const inicializarRouter = () => {
     marcarEnlaceActivo(definicionEfectiva.seccion);
 
     const contexto = { signal: controlador.signal, navegar };
-    if (rutaBase === "#/registro" && parametros.get("editar") === "1") {
-      await montarRegistro(vista, { ...contexto, modoEdicion: true });
-    } else {
-      await definicion.montar(vista, contexto);
-    }
+    const montaje =
+      rutaBase === "#/registro" && parametros.get("editar") === "1"
+        ? await montarRegistro(vista, { ...contexto, modoEdicion: true })
+        : await definicion.montar(vista, contexto);
     if (miToken !== token || controlador.signal.aborted) return;
+    vistaActual = montaje?.puedeSalir
+      ? { puedeSalir: montaje.puedeSalir }
+      : null;
+    rutaVigente = rutaCompleta;
     if (conFoco) enfocar(vista.querySelector("h1, h2"));
   };
 
@@ -209,6 +240,9 @@ export const inicializarRouter = () => {
     const acceso = accesoDe(rutaBase, new URLSearchParams(query));
     const sesion = obtenerSesion();
     if (acceso === "privada" && !sesion) {
+      // Si la vista conserva un diario de recuperación, no se desmonta:
+      // su propio listener de sesión refleja el cierre y podrá reanudar.
+      if (vistaActual?.puedeSalir && !vistaActual.puedeSalir()) return;
       controlador?.abort();
       navegar("#/login");
     }
