@@ -1,6 +1,6 @@
 "use strict";
 
-import { obtenerPorId, borrar } from "./almacen.js";
+import { obtenerPorId, eliminarCuenta } from "./almacen.js";
 import { cerrarSesion, EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import { mostrarDatosPerfil } from "./ui.js";
 
@@ -9,6 +9,7 @@ export const inicializarPerfil = async (estadoSeccion) => {
   if (!contenedorPrincipal) return;
 
   let ultimoUsuarioId;
+  let eliminando = false;
   const cargarPerfil = async () => {
     const usuarioId = obtenerSesion()?.id ?? null;
     if (usuarioId === ultimoUsuarioId) return;
@@ -49,30 +50,47 @@ export const inicializarPerfil = async (estadoSeccion) => {
     );
 
     botonDeBorrado.addEventListener("click", async () => {
-      if (obtenerSesion()?.id !== usuarioId) return;
+      if (eliminando || obtenerSesion()?.id !== usuarioId) return;
 
       const confirmacion = window.confirm(
         "¿Estás seguro de que quieres eliminar tu cuenta? Esta acción no se puede deshacer."
       );
       if (!confirmacion) return;
 
+      eliminando = true;
       botonDeBorrado.disabled = true;
       estadoPerfil.textContent = "Eliminando la cuenta…";
 
-      try {
-        await borrar("usuarios", usuarioId);
-      } catch (error) {
-        estadoPerfil.textContent =
-          error.status === 404
-            ? "No se ha podido encontrar la cuenta que quieres eliminar."
-            : "No se ha podido eliminar la cuenta. Inténtalo de nuevo.";
-        botonDeBorrado.disabled = false;
-        return;
-      }
+      let activa = true;
+      const intentoValido = () => activa && obtenerSesion()?.id === usuarioId;
+      const invalidarSiCambiaSesion = () => {
+        if (obtenerSesion()?.id !== usuarioId) activa = false;
+      };
+      document.addEventListener(EVENTO_SESION, invalidarSiCambiaSesion);
 
-      if (obtenerSesion()?.id !== usuarioId) return;
-      cerrarSesion();
-      window.location.href = "./registro.html";
+      try {
+        await eliminarCuenta(usuarioId, intentoValido);
+        if (!intentoValido()) return;
+        cerrarSesion();
+        window.location.href = "./registro.html";
+      } catch (error) {
+        if (error.sesionCambiada || !intentoValido()) return;
+
+        if (error.cuentaInexistente) {
+          estadoPerfil.textContent =
+            "Tu cuenta ya no existe, pero no se ha podido confirmar la eliminación completa de tus datos.";
+          cerrarSesion();
+          window.location.href = "./registro.html";
+          return;
+        }
+
+        estadoPerfil.textContent =
+          "No se ha podido completar la eliminación. Puede que ya se haya eliminado parte de tu información; no se ha restaurado nada. Puedes intentarlo de nuevo.";
+        botonDeBorrado.disabled = false;
+      } finally {
+        document.removeEventListener(EVENTO_SESION, invalidarSiCambiaSesion);
+        eliminando = false;
+      }
     });
   };
 
