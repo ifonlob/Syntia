@@ -124,6 +124,38 @@
 - Consecuencias y limitaciones: Los tres endpoints usados por la compensación borran solo el identificador solicitado. El middleware no borra dependencias automáticamente; el orden de limpieza sigue siendo responsabilidad de `almacen.js`.
 - Ayuda de la IA: Localización del borrado colateral y comprobación con un alta fallida y su reintento en datos ficticios aislados.
 
+## 2026-12-13 · #22 · Desarrollo de Evolución antes de conectar la API
+
+- Elección: Adelantar la navegación, los indicadores, la gráfica y el panel de Evolución. La conexión con la API se hará cuando #23 y #24 estén integradas.
+- Motivo expresado por la estudiante: Poder avanzar con la interfaz y la gráfica sin esperar a la resolución de #24, y reutilizar las fechas del calendario para las consultas, los cálculos y la gráfica.
+- Alternativa considerada: Conectar las lecturas después de la navegación y antes de desarrollar los indicadores y la interfaz.
+- Consecuencias y limitaciones: Los datos ficticios respetarán el contrato previsto para las entradas y apariciones. La conexión posterior sustituirá el origen de prueba sin rehacer los cálculos ni los componentes. Los datos ficticios no se guardarán en `db.json` ni ocultarán fallos de la API.
+- Ayuda de la IA: Revisión de las dependencias, actualización de la planificación y propuesta de comprobaciones para la navegación semanal.
+
+## 2026-12-13 · #22 · Indicadores semanales y calidad de los datos
+
+- Elección: Calcular la intensidad media diaria solo con intensidades válidas, conservar el recuento total de síntomas registrados e indicar cuántas intensidades se usaron. Una entrada sin síntomas aporta una intensidad de 0; si hay síntomas pero todas las intensidades son inválidas, la media es `null`. Distinguir ambos casos de una media válida igual a 0.
+- Motivo expresado por la estudiante: Aprovechar los valores válidos y comunicar sus limitaciones sin descartar todo un día por un único valor incorrecto. Distinguir la frecuencia de registro de la calidad de los datos.
+- Alternativas consideradas: Invalidar toda la media diaria si falla una intensidad y excluir las fechas duplicadas también del recuento de días registrados.
+- Consecuencias y limitaciones: Una fecha duplicada cuenta una sola vez como día registrado, se marca como inconsistente y deja en `null` sus indicadores y su recuento de síntomas. Se excluye de las medias y no impide mostrar el resto de la semana. El modelo compartido separa el estado del día, la validez de cada indicador y su valor. Cada media semanal conserva cuántos días contribuyeron a calcularla. El redondeo se aplica solo al presentar.
+- Ayuda de la IA: Comparación de alternativas, propuesta del modelo compartido y preparación de los casos de verificación.
+
+## 2026-12-13 · #22 · Escalas y visibilidad de la gráfica semanal
+
+- Elección: Mostrar una única gráfica de líneas con dos ejes fijos: 0–10 para la intensidad media de síntomas, el estrés y la energía; 0–24 h para el sueño. Identificar ambos ejes, representar el sueño con un trazo discontinuo y mostrar las unidades al consultar los puntos. Usar los controles accesibles como leyenda interactiva.
+- Motivo expresado por la estudiante: Conservar las unidades originales y ver juntas las cuatro tendencias. Mantener la selección entre semanas permite examinar un indicador sin volver a configurar la gráfica; no es necesario guardar esa preferencia entre visitas.
+- Alternativas consideradas: Separar las magnitudes en dos gráficas, normalizar el sueño a 0–10, restablecer las series en cada cambio de semana o guardar la selección entre visitas.
+- Consecuencias y limitaciones: Las cuatro series se muestran al entrar. La selección se mantiene al cambiar de semana y se restablece al volver a Evolución, sin persistencia. Los dos ejes requieren títulos y trazos claros porque dos puntos a la misma altura pueden representar valores distintos. La gráfica consume el modelo compartido: dibuja los ceros, deja huecos en los valores `null` y conserva la tabla como alternativa accesible.
+- Ayuda de la IA: Comparación de alternativas, propuesta de la leyenda interactiva y preparación de las comprobaciones de accesibilidad y ciclo de vida.
+
+## 2026-12-13 · #22 · Resumen semanal y composición del panel de Evolución
+
+- Elección: Situar el recuento de días registrados y las cuatro tarjetas entre el selector semanal y la gráfica, con la tabla al final. Mostrar cuatro tarjetas en una fila en escritorio y dos por fila en tablet y a 375 px. Pasar a una columna cuando el ancho disponible o la ampliación del texto impidan leer bien el contenido.
+- Motivo expresado por la estudiante: Poder consultar las cuatro medias y llegar a la gráfica sin desplazamiento innecesario, dando prioridad a la legibilidad. Explicar las fechas duplicadas antes de que el usuario interprete las medias, sin obligarle a buscar esa explicación en la tabla.
+- Alternativas consideradas: Usar una sola columna en todos los móviles y mostrar el aviso de duplicados únicamente en la tabla.
+- Consecuencias y limitaciones: Las tarjetas destacan el valor y comparten los colores identificativos de la gráfica, sin asociarlos a valoraciones de salud. El aviso aparece bajo el recuento solo si hay fechas duplicadas, adapta el singular y el plural y no bloquea la consulta. Cada fecha duplicada cuenta una vez como día registrado y queda excluida de las medias. La tabla identifica las fechas concretas. Las tarjetas leen el resumen ya calculado y son independientes de las series visibles.
+- Ayuda de la IA: Comparación de alternativas, propuesta de composición y preparación de las comprobaciones visuales, funcionales y de accesibilidad.
+
 ## 2026-12-13 · #23 · Propiedad de las entradas diarias
 
 - Elección: Las entradas nuevas guardan el `usuarioId` activo y la comprobación de duplicados usa el par `usuarioId`–`fecha`. Las apariciones y tomas conservan su vínculo por `entradaId`.

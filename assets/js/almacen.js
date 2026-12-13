@@ -81,6 +81,33 @@ export const obtenerEntradasPorFecha = async (usuarioId, fecha) => {
   );
 };
 
+export const obtenerEntradasPorPeriodo = async (usuarioId, desde, hasta) => {
+  const candidatas = await obtenerTodos("entradasDiarias", {
+    usuarioId,
+    fecha_gte: desde,
+    fecha_lte: hasta,
+  });
+  return candidatas.filter(
+    (entrada) =>
+      String(entrada.usuarioId ?? "") === String(usuarioId) &&
+      typeof entrada.fecha === "string" &&
+      entrada.fecha >= desde &&
+      entrada.fecha <= hasta
+  );
+};
+
+export const obtenerAparicionesPorEntradas = async (entradas) => {
+  const grupos = await Promise.all(
+    entradas.map((entrada) =>
+      obtenerTodos("aparicionesSintomas", { entradaId: entrada.id })
+    )
+  );
+  const propias = new Set(entradas.map((entrada) => String(entrada.id)));
+  return grupos
+    .flat()
+    .filter((aparicion) => propias.has(String(aparicion.entradaId ?? "")));
+};
+
 // Solo recibe identificadores enviados en este intento; nunca borra por fecha.
 export const limpiarIntentoEntrada = async (intento, sesionValida) => {
   const { entradaId, usuarioId, aparicionesIds, tomasIds } = intento;

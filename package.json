@@ -29,5 +29,8 @@
     "globals": "^17.14.0",
     "json-server": "^0.17.4",
     "prettier": "^3.10.1"
+  },
+  "dependencies": {
+    "chart.js": "4.6.3"
   }
 }

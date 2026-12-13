@@ -4,7 +4,12 @@ import eslintConfigPrettier from "eslint-config-prettier";
 
 export default [
   {
-    ignores: ["node_modules/**", "dist/**", "build/**"],
+    ignores: [
+      "node_modules/**",
+      "dist/**",
+      "build/**",
+      "assets/vendor/chart.js/chart.umd.min.js",
+    ],
   },
   js.configs.recommended,
   {
