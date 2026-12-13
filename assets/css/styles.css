@@ -1515,14 +1515,20 @@
 
   .evolucion__ayuda-grafica,
   .evolucion__estado-grafica,
-  .evolucion__demostracion,
+  .evolucion__estado-datos,
   .evolucion__leyenda {
     font-size: 0.875rem;
   }
 
   .evolucion__ayuda-grafica,
-  .evolucion__demostracion {
+  .evolucion__estado-datos {
     color: var(--text-secondary);
+  }
+
+  .evolucion__estado-datos:not(:empty) {
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-sm);
+    background: var(--surface-empty);
   }
 
   .evolucion__leyenda {
@@ -1641,7 +1647,8 @@
   }
 
   .evolucion__trazado[hidden],
-  .evolucion__reintentar[hidden] {
+  .evolucion__reintentar[hidden],
+  .evolucion__reintentar-datos[hidden] {
     display: none;
   }
 
@@ -1656,7 +1663,8 @@
     position: absolute;
   }
 
-  .evolucion__reintentar {
+  .evolucion__reintentar,
+  .evolucion__reintentar-datos {
     justify-self: start;
   }
 

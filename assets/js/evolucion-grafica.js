@@ -183,10 +183,12 @@ export const prepararGraficaEvolucion = (
   let grafica;
   let datos;
   let mensajeCarga = "Cargando la gráfica…";
+  let mensajeExterno = null;
 
   const actualizarVisibilidad = () => {
     const seleccionadas = controles.map(({ checked }) => checked);
-    let mensaje = mensajeCarga;
+    let mensaje = mensajeExterno || mensajeCarga;
+    if (!mensaje && !datos) mensaje = "Cargando tus registros…";
     if (!mensaje) {
       if (!seleccionadas.includes(true)) {
         mensaje = "Selecciona al menos un indicador para ver la gráfica.";
@@ -215,6 +217,10 @@ export const prepararGraficaEvolucion = (
   };
 
   const actualizarDatos = () => {
+    if (!datos) {
+      actualizarVisibilidad();
+      return;
+    }
     if (grafica) {
       grafica.data.labels = datos.etiquetas;
       grafica.data.fechas = datos.fechas;
@@ -281,7 +287,12 @@ export const prepararGraficaEvolucion = (
 
   return {
     montar,
+    bloquear: (mensaje) => {
+      mensajeExterno = mensaje;
+      actualizarVisibilidad();
+    },
     actualizar: ({ dias }, fechas) => {
+      mensajeExterno = null;
       datos = {
         fechas,
         etiquetas: fechas.map((fecha) => fechaEje.format(fecha)),

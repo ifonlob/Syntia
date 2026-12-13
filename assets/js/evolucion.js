@@ -1,6 +1,10 @@
-import { crearEjemploEvolucion } from "./evolucion-ejemplo.js";
+import {
+  obtenerAparicionesPorEntradas,
+  obtenerEntradasPorPeriodo,
+} from "./almacen.js";
 import { prepararGraficaEvolucion } from "./evolucion-grafica.js";
 import { calcularIndicadoresSemanales } from "./evolucion-indicadores.js";
+import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 
 // Date trabaja aquí con el calendario local. Cada salto usa días, no horas.
 export const obtenerDiasSemana = (referencia, desplazamiento = 0) => {
@@ -74,26 +78,38 @@ const prepararResumen = (panel) => {
     };
   });
 
-  return ({ diasRegistrados, diasConDuplicados, medias }, diasSemana) => {
-    recuento.textContent = `${diasRegistrados} de ${diasSemana} días registrados`;
-    aviso.hidden = diasConDuplicados === 0;
-    mensaje.textContent =
-      diasConDuplicados === 1
-        ? "Hay registros duplicados en 1 día. Ese día cuenta como registrado, pero sus valores no se incluyen en las medias."
-        : `Hay registros duplicados en ${diasConDuplicados} días. Esos días cuentan como registrados, pero sus valores no se incluyen en las medias.`;
+  return {
+    mostrar: ({ diasRegistrados, diasConDuplicados, medias }, diasSemana) => {
+      recuento.textContent = `${diasRegistrados} de ${diasSemana} días registrados`;
+      aviso.hidden = diasConDuplicados === 0;
+      mensaje.textContent =
+        diasConDuplicados === 1
+          ? "Hay registros duplicados en 1 día. Ese día cuenta como registrado, pero sus valores no se incluyen en las medias."
+          : `Hay registros duplicados en ${diasConDuplicados} días. Esos días cuentan como registrados, pero sus valores no se incluyen en las medias.`;
 
-    for (const { clave, unidad, valorVisible, diasVisibles } of tarjetas) {
-      const { valor, diasContribuyentes } = medias[clave];
-      valorVisible.dataset.sinValor = String(valor === null);
-      valorVisible.textContent =
-        valor === null
-          ? "Sin valores válidos"
-          : `${formatoValor.format(valor)} ${unidad}`;
-      diasVisibles.textContent =
-        diasContribuyentes === 1
-          ? "1 día contribuyente"
-          : `${diasContribuyentes} días contribuyentes`;
-    }
+      for (const { clave, unidad, valorVisible, diasVisibles } of tarjetas) {
+        const { valor, diasContribuyentes } = medias[clave];
+        valorVisible.dataset.sinValor = String(valor === null);
+        valorVisible.textContent =
+          valor === null
+            ? "Sin valores válidos"
+            : `${formatoValor.format(valor)} ${unidad}`;
+        diasVisibles.textContent =
+          diasContribuyentes === 1
+            ? "1 día contribuyente"
+            : `${diasContribuyentes} días contribuyentes`;
+      }
+    },
+    limpiar: () => {
+      recuento.textContent = "";
+      aviso.hidden = true;
+      mensaje.textContent = "";
+      for (const { valorVisible, diasVisibles } of tarjetas) {
+        valorVisible.dataset.sinValor = "true";
+        valorVisible.textContent = "";
+        diasVisibles.textContent = "";
+      }
+    },
   };
 };
 
@@ -190,16 +206,14 @@ export const inicializarEvolucion = () => {
       </div>
       <ol class="evolucion__dias" aria-label="Días de la semana"></ol>
     </section>
-    <section class="evolucion__resumen" aria-labelledby="evolucion-resumen-titulo"
-      aria-describedby="evolucion-demostracion">
-      <header class="evolucion__cabecera-semana">
-        <h3 class="evolucion__rango" id="evolucion-resumen-titulo">Resumen semanal</h3>
-        <p class="evolucion__demostracion" id="evolucion-demostracion">Datos ficticios de demostración.</p>
-      </header>
+    <section class="evolucion__resumen" aria-labelledby="evolucion-resumen-titulo">
+      <h3 class="evolucion__rango" id="evolucion-resumen-titulo">Resumen semanal</h3>
       <div class="evolucion__cobertura" aria-live="polite">
         <p class="evolucion__recuento"></p>
         <p class="evolucion__aviso-duplicados" hidden><span></span></p>
       </div>
+      <p class="evolucion__estado-datos" role="status"></p>
+      <button class="boton evolucion__reintentar-datos" type="button" hidden>Volver a cargar los datos</button>
       <ul class="evolucion__tarjetas" role="list">
         ${tarjetasResumen
           .map(
@@ -217,8 +231,7 @@ export const inicializarEvolucion = () => {
           .join("")}
       </ul>
     </section>
-    <section class="evolucion__grafica" aria-labelledby="evolucion-grafica-titulo"
-      aria-describedby="evolucion-demostracion">
+    <section class="evolucion__grafica" aria-labelledby="evolucion-grafica-titulo">
       <h3 class="evolucion__rango" id="evolucion-grafica-titulo">Gráfica semanal</h3>
       <p class="evolucion__ayuda-grafica" id="evolucion-escalas">
         Lee las puntuaciones en el eje izquierdo y las horas de sueño en el derecho.
@@ -244,8 +257,7 @@ export const inicializarEvolucion = () => {
       </p>
       <div class="evolucion__desplazamiento" role="region"
         aria-labelledby="evolucion-tabla-titulo">
-        <table class="evolucion__tabla" aria-labelledby="evolucion-tabla-titulo evolucion-rango"
-          aria-describedby="evolucion-demostracion">
+        <table class="evolucion__tabla" aria-labelledby="evolucion-tabla-titulo evolucion-rango">
           <thead>
             <tr>
               <th scope="col">Fecha</th>
@@ -265,11 +277,6 @@ export const inicializarEvolucion = () => {
 
   const hoy = new Date();
   const hoyLocal = claveFechaLocal(hoy);
-  const ejemplo = crearEjemploEvolucion(
-    obtenerDiasSemana(hoy).map(claveFechaLocal),
-    obtenerDiasSemana(hoy, -1).map(claveFechaLocal),
-    hoyLocal
-  );
   const semana = panel.querySelector(".evolucion__semana");
   const rango = panel.querySelector(".evolucion__rango");
   const referencia = panel.querySelector(".evolucion__referencia");
@@ -278,6 +285,8 @@ export const inicializarEvolucion = () => {
   const contenedorTabla = panel.querySelector(".evolucion__desplazamiento");
   const ayudaTabla = panel.querySelector(".evolucion__ayuda-tabla");
   const mostrarResumen = prepararResumen(panel);
+  const estadoDatos = panel.querySelector(".evolucion__estado-datos");
+  const reintentarDatos = panel.querySelector(".evolucion__reintentar-datos");
   const [anterior, siguiente] = panel.querySelectorAll(
     ".evolucion__controles button"
   );
@@ -300,8 +309,9 @@ export const inicializarEvolucion = () => {
     }
   };
 
-  const mostrarSemana = () => {
-    const dias = obtenerDiasSemana(hoy, desplazamiento);
+  let intento = 0;
+
+  const mostrarCabeceraSemana = (dias) => {
     const actual = desplazamiento === 0;
     semana.toggleAttribute("data-actual", actual);
     rango.textContent = formatearRangoSemana(dias);
@@ -331,29 +341,84 @@ export const inicializarEvolucion = () => {
         return elemento;
       })
     );
-    const modelo = calcularIndicadoresSemanales({
-      ...ejemplo,
-      fechas: dias.map(claveFechaLocal),
-      hoy: hoyLocal,
-    });
-    mostrarResumen(modelo.resumen, dias.length);
+    if (actual && document.activeElement === siguiente) anterior.focus();
+    siguiente.disabled = actual;
+  };
+
+  const mostrarModelo = (modelo, dias) => {
+    mostrarResumen.mostrar(modelo.resumen, dias.length);
     mostrarDetalleDiario(tabla, dias, modelo);
     grafica.actualizar(modelo, dias);
     contenedorTabla.scrollLeft = 0;
     actualizarDesplazamiento();
-    if (actual && document.activeElement === siguiente) anterior.focus();
-    siguiente.disabled = actual;
+  };
+
+  const limpiarDatosVisibles = () => {
+    mostrarResumen.limpiar();
+    tabla.tBodies[0].replaceChildren();
+  };
+
+  const esIntentoValido = (miIntento, usuarioId) =>
+    !signal.aborted &&
+    panel.isConnected &&
+    miIntento === intento &&
+    obtenerSesion()?.id === usuarioId;
+
+  const cargarSemana = async () => {
+    const miIntento = ++intento;
+    const dias = obtenerDiasSemana(hoy, desplazamiento);
+    mostrarCabeceraSemana(dias);
+    const usuarioId = obtenerSesion()?.id ?? null;
+
+    if (!usuarioId) {
+      limpiarDatosVisibles();
+      estadoDatos.textContent = "Inicia sesión para consultar tu evolución.";
+      reintentarDatos.hidden = true;
+      grafica.bloquear("Inicia sesión para consultar tu evolución.");
+      return;
+    }
+
+    limpiarDatosVisibles();
+    estadoDatos.textContent = "Cargando tus registros…";
+    reintentarDatos.hidden = true;
+    grafica.bloquear("Cargando tus registros…");
+
+    try {
+      const desde = claveFechaLocal(dias[0]);
+      const hasta = claveFechaLocal(dias[6]);
+      const entradas = await obtenerEntradasPorPeriodo(usuarioId, desde, hasta);
+      if (!esIntentoValido(miIntento, usuarioId)) return;
+      const apariciones = await obtenerAparicionesPorEntradas(entradas);
+      if (!esIntentoValido(miIntento, usuarioId)) return;
+      const modelo = calcularIndicadoresSemanales({
+        entradas,
+        apariciones,
+        fechas: dias.map(claveFechaLocal),
+        hoy: hoyLocal,
+      });
+      estadoDatos.textContent = "";
+      mostrarModelo(modelo, dias);
+    } catch {
+      if (!esIntentoValido(miIntento, usuarioId)) return;
+      limpiarDatosVisibles();
+      estadoDatos.textContent =
+        "No se pudieron cargar tus registros. Tus datos no se han modificado.";
+      reintentarDatos.hidden = false;
+      grafica.bloquear("No se pudieron cargar tus registros.");
+    }
   };
 
   const cambiarSemana = (paso) => {
     if (desplazamiento + paso > 0) return;
     desplazamiento += paso;
-    mostrarSemana();
+    cargarSemana();
   };
 
   anterior.addEventListener("click", () => cambiarSemana(-1), { signal });
   siguiente.addEventListener("click", () => cambiarSemana(1), { signal });
-  mostrarSemana();
+  reintentarDatos.addEventListener("click", cargarSemana, { signal });
+  document.addEventListener(EVENTO_SESION, cargarSemana, { signal });
+  cargarSemana();
   grafica.montar();
   const observador = new ResizeObserver(() => {
     actualizarDesplazamiento();
