@@ -390,7 +390,7 @@ export const mostrarDatosPerfil = (usuario) => {
 
   acciones.classList.add("tarjeta-perfil__acciones");
 
-  enlaceEditar.href = "./registro.html?modo=editar";
+  enlaceEditar.href = "#/registro?editar=1";
   enlaceEditar.classList.add("boton", "boton--principal");
 
   enlaceEditar.textContent = "Editar perfil";

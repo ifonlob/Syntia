@@ -1,0 +1,263 @@
+import { montarContacto } from "./contacto.js";
+import { montarEvolucion } from "./evolucion.js";
+import { montarHistorial } from "./historial.js";
+import { montarLogin } from "./login.js";
+import { montarMedicacion } from "./medicacion.js";
+import { montarMensajes } from "./mensajes.js";
+import { montarNuevaEntrada } from "./nueva-entrada.js";
+import { montarPerfil } from "./perfil.js";
+import { montarRegistro } from "./registro.js";
+import { montarSintomas } from "./sintomas.js";
+import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
+
+const rutas = {
+  "#/login": {
+    titulo: "Iniciar sesión · Syntia",
+    acceso: "invitados",
+    claseBody: "pagina-login",
+    montar: (contenedor, contexto) => montarLogin(contenedor, contexto),
+  },
+  "#/registro": {
+    titulo: "Crear cuenta · Syntia",
+    acceso: "invitados",
+    claseBody: "pagina-registro",
+    montar: (contenedor, contexto) =>
+      montarRegistro(contenedor, { ...contexto, modoEdicion: false }),
+  },
+  "#/contacto": {
+    titulo: "Contacto · Syntia",
+    acceso: "publica",
+    claseBody: "pagina-contacto",
+    montar: montarContacto,
+  },
+  "#/historial": {
+    titulo: "Historial · Syntia",
+    acceso: "privada",
+    seccion: "historial",
+    montar: montarHistorial,
+  },
+  "#/medicacion": {
+    titulo: "Medicación · Syntia",
+    acceso: "privada",
+    seccion: "medicacion",
+    montar: montarMedicacion,
+  },
+  "#/mensajes": {
+    titulo: "Mensajes · Syntia",
+    acceso: "privada",
+    seccion: "mensajes",
+    montar: montarMensajes,
+  },
+  "#/nuevo-registro": {
+    titulo: "Nuevo registro · Syntia",
+    acceso: "privada",
+    montar: montarNuevaEntrada,
+  },
+  "#/perfil": {
+    titulo: "Mi perfil · Syntia",
+    acceso: "privada",
+    seccion: "perfil",
+    montar: montarPerfil,
+  },
+  "#/sintomas": {
+    titulo: "Síntomas · Syntia",
+    acceso: "privada",
+    seccion: "sintomas",
+    montar: montarSintomas,
+  },
+  "#/evolucion": {
+    titulo: "Evolución · Syntia",
+    acceso: "privada",
+    seccion: "evolucion",
+    montar: montarEvolucion,
+  },
+};
+
+export const inicializarRouter = () => {
+  const vista = document.querySelector("#vista-router");
+  const barraLateral = document.querySelector(".barra-lateral");
+  const bloquesInicio = document.querySelectorAll(
+    ".bienvenida, .cuadricula-resumen, .pie-pagina"
+  );
+  if (!vista || !bloquesInicio.length) return;
+
+  let controlador;
+  let token = 0;
+  let vistaActual = null;
+  let rutaVigente = "";
+
+  const navegar = (ruta) => {
+    window.location.hash = ruta;
+  };
+
+  const aplicarLayout = (definicion) => {
+    const esPublica =
+      definicion?.acceso === "publica" || definicion?.acceso === "invitados";
+    if (barraLateral) barraLateral.hidden = esPublica;
+    document.body.className = esPublica ? definicion.claseBody : "aplicacion";
+  };
+
+  const mostrarBloquesInicio = (mostrar) => {
+    bloquesInicio.forEach((bloque) => {
+      bloque.hidden = !mostrar;
+    });
+  };
+
+  const marcarEnlaceActivo = (seccion) => {
+    document.querySelectorAll(".navegacion__enlace").forEach((enlace) => {
+      if (enlace.dataset.section === seccion) {
+        enlace.setAttribute("aria-current", "page");
+      } else {
+        enlace.removeAttribute("aria-current");
+      }
+    });
+  };
+
+  const enfocar = (elemento) => {
+    if (!elemento) return;
+    elemento.tabIndex = -1;
+    elemento.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  };
+
+  const mostrarInicio = (conFoco) => {
+    controlador?.abort();
+    controlador = undefined;
+    vistaActual = null;
+    rutaVigente = window.location.hash;
+    token++;
+    vista.hidden = true;
+    vista.replaceChildren();
+    mostrarBloquesInicio(true);
+    aplicarLayout(null);
+    document.title = "Inicio · Syntia";
+    marcarEnlaceActivo("inicio");
+    if (conFoco) enfocar(document.querySelector(".bienvenida__titulo"));
+  };
+
+  const mostrar404 = () => {
+    vistaActual = null;
+    rutaVigente = window.location.hash;
+    aplicarLayout(obtenerSesion() ? null : rutas["#/login"]);
+    mostrarBloquesInicio(false);
+    vista.hidden = false;
+    document.title = "Página no encontrada · Syntia";
+    marcarEnlaceActivo(null);
+
+    const seccion = document.createElement("section");
+    const titulo = document.createElement("h2");
+    titulo.textContent = "Página no encontrada";
+    const texto = document.createElement("p");
+    texto.textContent =
+      "La dirección que has abierto no corresponde a ninguna vista de Syntia.";
+    const enlace = document.createElement("a");
+    enlace.className = "boton boton--principal";
+    enlace.href = obtenerSesion() ? "#/inicio" : "#/login";
+    enlace.textContent = "Volver al inicio";
+    seccion.append(titulo, texto, enlace);
+    vista.replaceChildren(seccion);
+    enfocar(titulo);
+  };
+
+  const accesoDe = (rutaBase, parametros) => {
+    if (rutaBase === "#/registro" && parametros.get("editar") === "1") {
+      return "privada";
+    }
+    return rutas[rutaBase]?.acceso;
+  };
+
+  const resolverRuta = async (conFoco) => {
+    const rutaCompleta = window.location.hash;
+    const [rutaBase, query = ""] = rutaCompleta.split("?");
+    const parametros = new URLSearchParams(query);
+
+    if (vistaActual?.puedeSalir && !(await vistaActual.puedeSalir())) {
+      window.history.replaceState(
+        null,
+        "",
+        rutaVigente || `${window.location.pathname}${window.location.search}`
+      );
+      return;
+    }
+
+    if (!rutaCompleta || rutaCompleta === "#/" || rutaBase === "#/inicio") {
+      if (!obtenerSesion()) {
+        navegar("#/login");
+        return;
+      }
+      mostrarInicio(conFoco);
+      return;
+    }
+
+    const definicion = rutas[rutaBase];
+    controlador?.abort();
+    controlador = new AbortController();
+    const miToken = ++token;
+
+    if (!definicion) {
+      mostrar404();
+      return;
+    }
+
+    const acceso = accesoDe(rutaBase, parametros);
+    if (acceso === "privada" && !obtenerSesion()) {
+      navegar("#/login");
+      return;
+    }
+    if (acceso === "invitados" && obtenerSesion()) {
+      navegar("#/inicio");
+      return;
+    }
+
+    const definicionEfectiva =
+      rutaBase === "#/registro" && parametros.get("editar") === "1"
+        ? { ...definicion, acceso, titulo: "Editar perfil · Syntia" }
+        : definicion;
+
+    aplicarLayout(definicionEfectiva);
+    mostrarBloquesInicio(false);
+    vista.hidden = false;
+    vista.replaceChildren();
+    document.title = definicionEfectiva.titulo;
+    marcarEnlaceActivo(definicionEfectiva.seccion);
+
+    const contexto = { signal: controlador.signal, navegar };
+    const montaje =
+      rutaBase === "#/registro" && parametros.get("editar") === "1"
+        ? await montarRegistro(vista, { ...contexto, modoEdicion: true })
+        : await definicion.montar(vista, contexto);
+    if (miToken !== token || controlador.signal.aborted) return;
+    vistaActual =
+      montaje?.puedeSalir || montaje?.bloqueado
+        ? {
+            puedeSalir: montaje.puedeSalir ?? (() => !montaje.bloqueado()),
+            bloqueado: montaje.bloqueado,
+          }
+        : null;
+    rutaVigente = rutaCompleta;
+    if (conFoco) enfocar(vista.querySelector("h1, h2"));
+  };
+
+  window.addEventListener("hashchange", () => resolverRuta(true));
+  window.addEventListener("beforeunload", (evento) => {
+    if (!vistaActual?.bloqueado?.()) return;
+    evento.preventDefault();
+    evento.returnValue = "";
+  });
+  document.addEventListener(EVENTO_SESION, () => {
+    const [rutaBase, query = ""] = window.location.hash.split("?");
+    const acceso = accesoDe(rutaBase, new URLSearchParams(query));
+    const sesion = obtenerSesion();
+    if (acceso === "privada" && !sesion) {
+      // Si la vista conserva un diario de recuperación, no se desmonta:
+      // su propio listener de sesión refleja el cierre y podrá reanudar.
+      if (vistaActual?.puedeSalir && !vistaActual.puedeSalir()) return;
+      controlador?.abort();
+      navegar("#/login");
+    }
+    // En rutas de invitados no se redirige aquí: el propio login/registro
+    // navega al terminar, para no interrumpir su temporizador ni su mensaje.
+  });
+
+  resolverRuta(false);
+};

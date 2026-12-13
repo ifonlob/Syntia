@@ -1116,6 +1116,13 @@
     max-inline-size: 70ch;
     font-size: 0.7rem;
   }
+  .bienvenida[hidden],
+  .cuadricula-resumen[hidden],
+  .pie-pagina[hidden],
+  .barra-lateral[hidden],
+  #vista-router[hidden] {
+    display: none;
+  }
   .pie-pagina__marca {
     font-family: var(--font-mono);
     font-size: 0.55rem;

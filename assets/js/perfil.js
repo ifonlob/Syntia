@@ -4,9 +4,21 @@ import { obtenerPorId, eliminarCuenta } from "./almacen.js";
 import { cerrarSesion, EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import { mostrarDatosPerfil } from "./ui.js";
 
-export const inicializarPerfil = async (estadoSeccion) => {
-  const contenedorPrincipal = document.querySelector(".contenido-seccion");
-  if (!contenedorPrincipal) return;
+export const montarPerfil = async (
+  contenedorPrincipal,
+  { signal, navegar, estadoSeccion: estadoExterno } = {}
+) => {
+  if (!contenedorPrincipal || signal?.aborted) return;
+
+  const estadoSeccion =
+    estadoExterno ??
+    (() => {
+      const estado = document.createElement("p");
+      estado.id = "estado-seccion";
+      estado.setAttribute("role", "status");
+      return estado;
+    })();
+  const salirAlLogin = () => navegar("#/login");
 
   let ultimoUsuarioId;
   let eliminando = false;
@@ -14,7 +26,9 @@ export const inicializarPerfil = async (estadoSeccion) => {
     const usuarioId = obtenerSesion()?.id ?? null;
     if (usuarioId === ultimoUsuarioId) return;
     ultimoUsuarioId = usuarioId;
-    contenedorPrincipal.replaceChildren();
+    contenedorPrincipal.replaceChildren(
+      ...(estadoExterno ? [] : [estadoSeccion])
+    );
 
     if (!usuarioId) {
       estadoSeccion.textContent =
@@ -27,7 +41,7 @@ export const inicializarPerfil = async (estadoSeccion) => {
     try {
       usuario = await obtenerPorId("usuarios", usuarioId);
     } catch (error) {
-      if (obtenerSesion()?.id !== usuarioId) return;
+      if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
 
       console.error("No se pudo cargar el perfil:", error);
       estadoSeccion.textContent =
@@ -37,7 +51,7 @@ export const inicializarPerfil = async (estadoSeccion) => {
       return;
     }
 
-    if (obtenerSesion()?.id !== usuarioId) return;
+    if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
 
     mostrarDatosPerfil(usuario);
     estadoSeccion.textContent = "";
@@ -72,7 +86,7 @@ export const inicializarPerfil = async (estadoSeccion) => {
         await eliminarCuenta(usuarioId, intentoValido);
         if (!intentoValido()) return;
         cerrarSesion();
-        window.location.href = "./registro.html";
+        salirAlLogin();
       } catch (error) {
         if (error.sesionCambiada || !intentoValido()) return;
 
@@ -83,7 +97,7 @@ export const inicializarPerfil = async (estadoSeccion) => {
           window.alert(mensaje);
           if (!intentoValido()) return;
           cerrarSesion();
-          window.location.href = "./registro.html";
+          salirAlLogin();
           return;
         }
 
@@ -97,6 +111,11 @@ export const inicializarPerfil = async (estadoSeccion) => {
     });
   };
 
-  document.addEventListener(EVENTO_SESION, cargarPerfil);
+  document.addEventListener(EVENTO_SESION, cargarPerfil, { signal });
   await cargarPerfil();
+
+  return {
+    puedeSalir: () => !eliminando,
+    bloqueado: () => eliminando,
+  };
 };

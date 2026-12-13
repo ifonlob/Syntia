@@ -171,3 +171,19 @@
 - Alternativas consideradas: Reutilizar la lista inicial de identificadores, reutilizarla con revalidaciones parciales y tratar cualquier ausencia de la cuenta como éxito de toda la operación.
 - Consecuencias y limitaciones: Cada reintento realiza consultas adicionales. Si la cuenta desaparece antes de finalizar las fases anteriores, la operación se detendrá y comunicará una inconsistencia; si desaparece tras enviarse el borrado final y ya no quedan entradas propias, podrá confirmarse el éxito. Si la sesión sigue correspondiendo a la cuenta inexistente, se cerrará. Un cambio de sesión detiene nuevas peticiones y no podrá reanudarse automáticamente aunque vuelva la sesión original. No se garantiza atomicidad, aislamiento frente a clientes concurrentes ni autorización real en el servidor.
 - Ayuda de la IA: Comparación de estrategias de recuperación y preparación de las comprobaciones de idempotencia, sesión y propiedad.
+
+## 2026-12-13 · #29 · SPA: documento único y rutas hash
+
+- Elección: Convertir `index.html` en el único documento de la aplicación, reutilizando la estructura de `seccion.html` como layout privado y manteniendo las vistas públicas existentes. Las rutas se expresarán con hash (`#/historial`, `#/evolucion`, etc.), sin framework ni store global.
+- Motivo expresado por la estudiante: Syntia se despliega en GitHub Pages sin servidor de rewrites; las rutas hash permiten enlace directo, recarga y Atrás/Adelante sin configuración adicional, y expresan mejor los destinos que el parámetro `seccion` actual.
+- Alternativas consideradas: Mantener `seccion.html` como shell con parámetros de consulta y utilizar History API con rutas limpias.
+- Consecuencias y limitaciones: La URL conserva el `#` y el router debe gestionar título, foco y scroll. Los enlaces antiguos a documentos separados dejarán de funcionar cuando se retiren al final de la migración. La API seguirá sin estar disponible en GitHub Pages.
+- Ayuda de la IA: Diagnóstico de la arquitectura actual y comparación de alternativas de shell, URL y guardas.
+
+## 2026-12-13 · #29 · SPA: guardas de sesión en el router
+
+- Elección: Centralizar el control de acceso en el router. Cada ruta declarará si es pública, privada o solo para invitados; sin sesión se redirigirá al login, con sesión se saldrá del login/registro hacia Inicio y las rutas inexistentes se resolverán de forma centralizada.
+- Motivo expresado por la estudiante: Evitar duplicar comprobaciones en cada módulo y conseguir un comportamiento coherente en toda la aplicación.
+- Alternativas consideradas: Mantener las guardas dentro de cada vista y aplicar un modelo híbrido en el que el router redirija y las vistas vuelvan a comprobar el acceso.
+- Consecuencias y limitaciones: El router deberá reaccionar al cierre de sesión desmontando la vista privada activa. Las guardas de navegación no sustituyen las comprobaciones internas de propiedad y validez de las operaciones asíncronas, ni constituyen autorización real en el servidor.
+- Ayuda de la IA: Comparación de estrategias de guardas y preparación del contrato de ciclo de vida de las vistas.

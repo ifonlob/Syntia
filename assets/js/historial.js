@@ -4,8 +4,11 @@ import { obtenerPagina, obtenerTodos } from "./almacen.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import { cargarHistorial } from "./ui.js";
 
-export const inicializarHistorial = async (estadoSeccion) => {
-  const contenedor = document.querySelector(".contenido-seccion");
+export const montarHistorial = async (contenedor, { signal } = {}) => {
+  if (!contenedor || signal?.aborted) return;
+  const estadoSeccion = document.createElement("p");
+  estadoSeccion.id = "estado-seccion";
+  estadoSeccion.setAttribute("role", "status");
 
   const cabecera = document.createElement("header");
   cabecera.classList.add("seccion-introduccion__cabecera");
@@ -30,7 +33,7 @@ export const inicializarHistorial = async (estadoSeccion) => {
 
   const enlaceNuevoRegistro = document.createElement("a");
   enlaceNuevoRegistro.classList.add("boton", "boton--principal");
-  enlaceNuevoRegistro.href = "seccion.html?seccion=nuevo-registro";
+  enlaceNuevoRegistro.href = "#/nuevo-registro";
   enlaceNuevoRegistro.textContent = "Nuevo registro";
   acciones.append(enlaceNuevoRegistro);
 
@@ -104,6 +107,7 @@ export const inicializarHistorial = async (estadoSeccion) => {
   indicadorPagina.setAttribute("aria-live", "polite");
   paginacion.append(botonAnterior, indicadorPagina, botonSiguiente);
   contenedor.replaceChildren(
+    estadoSeccion,
     cabecera,
     formulario,
     resultados,
@@ -113,7 +117,7 @@ export const inicializarHistorial = async (estadoSeccion) => {
 
   const dialogo = document.querySelector("#dialogo-detalles");
   const botonCerrar = document.querySelector("#cerrar-dialogo-detalles");
-  botonCerrar.addEventListener("click", () => dialogo.close());
+  botonCerrar.addEventListener("click", () => dialogo.close(), { signal });
 
   let catalogos;
   let usuarioId;
@@ -129,8 +133,23 @@ export const inicializarHistorial = async (estadoSeccion) => {
   const sesionVigente = (propietario) =>
     Boolean(propietario) && obtenerSesion()?.id === propietario;
 
+  signal?.addEventListener(
+    "abort",
+    () => {
+      clearTimeout(temporizadorBusqueda);
+      if (dialogo.open) dialogo.close();
+      dialogo
+        .querySelectorAll(
+          "#fecha-detalle, .dialogo-detalles__valor, .dialogo-detalles__lista, #nota-personal-detalle"
+        )
+        .forEach((elemento) => elemento.replaceChildren());
+    },
+    { once: true }
+  );
+
   const comprobarDetalle = async (entrada, propietario, boton) => {
-    const sigueVisible = () => boton.isConnected && sesionVigente(propietario);
+    const sigueVisible = () =>
+      !signal?.aborted && boton.isConnected && sesionVigente(propietario);
     if (!sigueVisible() || !perteneceAlUsuario(entrada, propietario)) {
       return false;
     }
@@ -178,7 +197,9 @@ export const inicializarHistorial = async (estadoSeccion) => {
   ) => {
     const propietario = usuarioId;
     const peticionVigente = () =>
-      peticion === ultimaPeticion && sesionVigente(propietario);
+      !signal?.aborted &&
+      peticion === ultimaPeticion &&
+      sesionVigente(propietario);
     if (!peticionVigente()) return;
 
     const texto = campoTexto.value.trim();
@@ -285,6 +306,7 @@ export const inicializarHistorial = async (estadoSeccion) => {
     cambioPagina = false
   ) => {
     clearTimeout(temporizadorBusqueda);
+    if (signal?.aborted) return;
     const peticion = ++ultimaPeticion;
     botonReintentar.hidden = true;
     botonAnterior.disabled = true;
@@ -329,22 +351,36 @@ export const inicializarHistorial = async (estadoSeccion) => {
     return programarActualizacion(0);
   };
 
-  botonAnterior.addEventListener("click", () =>
-    programarActualizacion(0, paginaActual - 1, true)
+  botonAnterior.addEventListener(
+    "click",
+    () => programarActualizacion(0, paginaActual - 1, true),
+    { signal }
   );
-  botonSiguiente.addEventListener("click", () =>
-    programarActualizacion(0, paginaActual + 1, true)
+  botonSiguiente.addEventListener(
+    "click",
+    () => programarActualizacion(0, paginaActual + 1, true),
+    { signal }
   );
 
-  campoTexto.addEventListener("input", () => programarActualizacion(300));
-  formulario.addEventListener("change", (evento) => {
-    if (evento.target !== campoTexto) programarActualizacion(0);
+  campoTexto.addEventListener("input", () => programarActualizacion(300), {
+    signal,
   });
-  formulario.addEventListener("submit", (evento) => {
-    evento.preventDefault();
-    programarActualizacion(0);
-  });
+  formulario.addEventListener(
+    "change",
+    (evento) => {
+      if (evento.target !== campoTexto) programarActualizacion(0);
+    },
+    { signal }
+  );
+  formulario.addEventListener(
+    "submit",
+    (evento) => {
+      evento.preventDefault();
+      programarActualizacion(0);
+    },
+    { signal }
+  );
 
-  document.addEventListener(EVENTO_SESION, actualizarSesion);
+  document.addEventListener(EVENTO_SESION, actualizarSesion, { signal });
   await actualizarSesion();
 };

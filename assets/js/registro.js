@@ -12,9 +12,10 @@ import {
 import { crear, obtenerPorId, actualizar } from "./almacen.js";
 import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
 
-export const inicializarFormularioRegistro = async () => {
-  const formulario = document.querySelector("#formulario-registro");
-
+const montarFormularioRegistro = async (
+  formulario,
+  { signal, navegar, modoEdicion = false } = {}
+) => {
   if (!formulario) return;
 
   const campoNombreUsuario = formulario.elements.namedItem("nombreUsuario");
@@ -40,8 +41,6 @@ export const inicializarFormularioRegistro = async () => {
 
   const camposTocados = new Set();
 
-  const parametros = new URLSearchParams(window.location.search);
-  const modoEdicion = parametros.get("modo") === "editar";
   const usuarioId = modoEdicion ? obtenerSesion()?.id : undefined;
 
   const comprobarSesionEdicion = () => {
@@ -59,7 +58,9 @@ export const inicializarFormularioRegistro = async () => {
     formulario.querySelector("#grupo-seguridad").hidden = true;
 
     if (!comprobarSesionEdicion()) return;
-    document.addEventListener(EVENTO_SESION, comprobarSesionEdicion);
+    document.addEventListener(EVENTO_SESION, comprobarSesionEdicion, {
+      signal,
+    });
 
     bloquearFormulario(true);
     estadoRegistro.textContent = "Cargando los datos de tu perfil…";
@@ -67,7 +68,7 @@ export const inicializarFormularioRegistro = async () => {
     try {
       usuarioEnEdicion = await obtenerPorId("usuarios", usuarioId);
     } catch (error) {
-      if (!comprobarSesionEdicion()) return;
+      if (signal?.aborted || !comprobarSesionEdicion()) return;
 
       estadoRegistro.textContent =
         error.status === 404
@@ -76,7 +77,7 @@ export const inicializarFormularioRegistro = async () => {
       return;
     }
 
-    if (!comprobarSesionEdicion()) return;
+    if (signal?.aborted || !comprobarSesionEdicion()) return;
 
     botonEnviar.textContent = "Actualizar Perfil";
     campoNombreUsuario.value = usuarioEnEdicion.nombreUsuario;
@@ -147,8 +148,7 @@ export const inicializarFormularioRegistro = async () => {
   };
 
   actualizarBotonEnvio();
-  formulario.addEventListener("focusin", actualizarBotonEnvio);
-  window.addEventListener("pageshow", actualizarBotonEnvio);
+  formulario.addEventListener("focusin", actualizarBotonEnvio, { signal });
 
   const generarIdUsuario = () => {
     if (globalThis.crypto?.randomUUID) {
@@ -168,16 +168,20 @@ export const inicializarFormularioRegistro = async () => {
     });
   };
 
-  formulario.addEventListener("focusout", (evento) => {
-    const campo = evento.target;
+  formulario.addEventListener(
+    "focusout",
+    (evento) => {
+      const campo = evento.target;
 
-    if (!campos.includes(campo)) return;
+      if (!campos.includes(campo)) return;
 
-    camposTocados.add(campo);
+      camposTocados.add(campo);
 
-    validarCampo(campo);
-    actualizarBotonEnvio();
-  });
+      validarCampo(campo);
+      actualizarBotonEnvio();
+    },
+    { signal }
+  );
 
   formulario.addEventListener("input", (evento) => {
     const campo = evento.target;
@@ -206,84 +210,108 @@ export const inicializarFormularioRegistro = async () => {
     actualizarBotonEnvio();
   });
 
-  formulario.addEventListener("submit", async (evento) => {
-    evento.preventDefault();
+  formulario.addEventListener(
+    "submit",
+    async (evento) => {
+      evento.preventDefault();
 
-    if (formularioBloqueado) return;
-    if (modoEdicion && !comprobarSesionEdicion()) return;
-
-    if (estadoRegistro) {
-      estadoRegistro.textContent = "";
-    }
-    campos.forEach((campo) => camposTocados.add(campo));
-
-    const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
-
-    if (camposInvalidos.length > 0) {
-      actualizarBotonEnvio();
-      camposInvalidos[0].focus();
-      return;
-    }
-
-    const ahora = new Date().toISOString();
-    const datosPerfil = {
-      nombreUsuario: campoNombreUsuario.value.trim(),
-      email: campoEmail.value.trim(),
-      fechaNacimiento: campoFechaNacimiento.value,
-      actualizadoEn: ahora,
-    };
-
-    bloquearFormulario(true);
-    estadoRegistro.textContent = modoEdicion
-      ? "Guardando los cambios…"
-      : "Creando tu cuenta…";
-
-    let usuarioGuardado;
-    try {
-      if (modoEdicion) {
-        usuarioGuardado = await actualizar("usuarios", usuarioId, datosPerfil);
-      } else {
-        usuarioGuardado = await crear("usuarios", {
-          ...datosPerfil,
-          id: generarIdUsuario(),
-          aceptaCondiciones: campoAceptaCondiciones.checked,
-          creadoEn: ahora,
-        });
-      }
-    } catch (error) {
+      if (formularioBloqueado || signal?.aborted) return;
       if (modoEdicion && !comprobarSesionEdicion()) return;
 
-      console.error("No se pudo guardar el perfil:", error);
+      if (estadoRegistro) {
+        estadoRegistro.textContent = "";
+      }
+      campos.forEach((campo) => camposTocados.add(campo));
+
+      const camposInvalidos = campos.filter((campo) => !validarCampo(campo));
+
+      if (camposInvalidos.length > 0) {
+        actualizarBotonEnvio();
+        camposInvalidos[0].focus();
+        return;
+      }
+
+      const ahora = new Date().toISOString();
+      const datosPerfil = {
+        nombreUsuario: campoNombreUsuario.value.trim(),
+        email: campoEmail.value.trim(),
+        fechaNacimiento: campoFechaNacimiento.value,
+        actualizadoEn: ahora,
+      };
+
+      bloquearFormulario(true);
       estadoRegistro.textContent = modoEdicion
-        ? "No se han podido guardar los cambios. Inténtalo de nuevo."
-        : "No se ha podido crear la cuenta. Inténtalo de nuevo.";
-      bloquearFormulario(false);
-      actualizarBotonEnvio();
-      return;
-    }
+        ? "Guardando los cambios…"
+        : "Creando tu cuenta…";
 
-    if (modoEdicion && !comprobarSesionEdicion()) return;
-    if (!modoEdicion) limpiarFormulario();
+      let usuarioGuardado;
+      try {
+        if (modoEdicion) {
+          usuarioGuardado = await actualizar(
+            "usuarios",
+            usuarioId,
+            datosPerfil
+          );
+        } else {
+          usuarioGuardado = await crear("usuarios", {
+            ...datosPerfil,
+            id: generarIdUsuario(),
+            aceptaCondiciones: campoAceptaCondiciones.checked,
+            creadoEn: ahora,
+          });
+        }
+      } catch (error) {
+        if (signal?.aborted) return;
+        if (modoEdicion && !comprobarSesionEdicion()) return;
 
-    try {
-      iniciarSesion(usuarioGuardado);
-    } catch (error) {
-      console.error("No se pudo guardar la sesión:", error);
-      estadoRegistro.textContent =
-        "Los datos se han guardado, pero no se pudo actualizar la sesión.";
-      return;
-    }
+        console.error("No se pudo guardar el perfil:", error);
+        estadoRegistro.textContent = modoEdicion
+          ? "No se han podido guardar los cambios. Inténtalo de nuevo."
+          : "No se ha podido crear la cuenta. Inténtalo de nuevo.";
+        bloquearFormulario(false);
+        actualizarBotonEnvio();
+        return;
+      }
 
-    estadoRegistro.textContent = modoEdicion
-      ? "Tu perfil se ha actualizado correctamente. Redirigiendo..."
-      : "Tu cuenta se ha creado correctamente. Redirigiendo...";
+      if (signal?.aborted) return;
+      if (modoEdicion && !comprobarSesionEdicion()) return;
+      if (!modoEdicion) limpiarFormulario();
 
-    setTimeout(() => {
-      if (obtenerSesion()?.id !== String(usuarioGuardado.id)) return;
+      try {
+        iniciarSesion(usuarioGuardado);
+      } catch (error) {
+        console.error("No se pudo guardar la sesión:", error);
+        estadoRegistro.textContent =
+          "Los datos se han guardado, pero no se pudo actualizar la sesión.";
+        return;
+      }
 
-      window.location.href = modoEdicion
-        ? "./seccion.html?seccion=perfil"
-        : "./index.html";
-    }, 3000);
-  });
+      estadoRegistro.textContent = modoEdicion
+        ? "Tu perfil se ha actualizado correctamente. Redirigiendo..."
+        : "Tu cuenta se ha creado correctamente. Redirigiendo...";
+
+      const temporizador = setTimeout(() => {
+        if (obtenerSesion()?.id !== String(usuarioGuardado.id)) return;
+
+        navegar(modoEdicion ? "#/perfil" : "#/inicio");
+      }, 3000);
+      signal?.addEventListener("abort", () => clearTimeout(temporizador), {
+        once: true,
+      });
+    },
+    { signal }
+  );
+};
+
+export const montarRegistro = async (
+  contenedor,
+  { signal, navegar, modoEdicion = false } = {}
+) => {
+  const plantilla = document.querySelector("#plantilla-registro");
+  if (!contenedor || !plantilla || signal?.aborted) return;
+  contenedor.replaceChildren(plantilla.content.cloneNode(true));
+  await montarFormularioRegistro(
+    contenedor.querySelector("#formulario-registro"),
+    { signal, navegar, modoEdicion }
+  );
 };
