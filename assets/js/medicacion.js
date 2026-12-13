@@ -721,10 +721,3 @@ export const montarMedicacion = async (
     { signal }
   );
 };
-
-export const inicializarMedicacion = async () => {
-  const controlador = new AbortController();
-  await montarMedicacion(document.querySelector(".contenido-seccion"), {
-    signal: controlador.signal,
-  });
-};

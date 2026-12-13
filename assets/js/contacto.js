@@ -137,9 +137,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
 
   actualizarContador();
   actualizarBotonEnvio();
-  if (!signal) {
-    window.addEventListener("pageshow", actualizarBotonEnvio);
-  }
+
   formulario.addEventListener("focusin", actualizarBotonEnvio, { signal });
 
   formulario.addEventListener("focusout", (evento) => {
@@ -281,11 +279,5 @@ export const montarContacto = async (contenedor, { signal } = {}) => {
   await montarFormularioContacto(
     contenedor.querySelector("#formulario-contacto"),
     { signal }
-  );
-};
-
-export const inicializarFormularioContacto = async () => {
-  await montarFormularioContacto(
-    document.querySelector("#formulario-contacto")
   );
 };

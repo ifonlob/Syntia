@@ -18,10 +18,7 @@ export const montarPerfil = async (
       estado.setAttribute("role", "status");
       return estado;
     })();
-  const salirAlLogin = () => {
-    if (navegar) navegar("#/login");
-    else window.location.href = "./registro.html";
-  };
+  const salirAlLogin = () => navegar("#/login");
 
   let ultimoUsuarioId;
   let eliminando = false;
@@ -57,11 +54,6 @@ export const montarPerfil = async (
     if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
 
     mostrarDatosPerfil(usuario);
-    if (navegar) {
-      contenedorPrincipal
-        .querySelector('a[href="./registro.html?modo=editar"]')
-        ?.setAttribute("href", "#/registro?editar=1");
-    }
     estadoSeccion.textContent = "";
 
     const botonDeBorrado = contenedorPrincipal.querySelector(
@@ -122,13 +114,8 @@ export const montarPerfil = async (
   document.addEventListener(EVENTO_SESION, cargarPerfil, { signal });
   await cargarPerfil();
 
-  return { puedeSalir: () => !eliminando };
-};
-
-export const inicializarPerfil = async (estadoSeccion) => {
-  const controlador = new AbortController();
-  await montarPerfil(document.querySelector(".contenido-seccion"), {
-    signal: controlador.signal,
-    estadoSeccion,
-  });
+  return {
+    puedeSalir: () => !eliminando,
+    bloqueado: () => eliminando,
+  };
 };

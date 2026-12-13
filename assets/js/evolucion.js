@@ -175,15 +175,9 @@ const mostrarDetalleDiario = (tabla, fechas, modelo) => {
   );
 };
 
-let visitaEvolucion;
-
 export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
   if (!contenedor || signalExterna?.aborted) return;
-  if (!signalExterna) {
-    visitaEvolucion?.abort();
-    visitaEvolucion = new AbortController();
-  }
-  const signal = signalExterna ?? visitaEvolucion.signal;
+  const signal = signalExterna ?? new AbortController().signal;
   const panel = document.createElement("section");
   panel.classList.add("evolucion");
   panel.setAttribute("aria-labelledby", "evolucion-titulo");
@@ -428,21 +422,4 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
   signal.addEventListener("abort", () => observador.disconnect(), {
     once: true,
   });
-
-  window.addEventListener(
-    "pagehide",
-    ({ persisted }) => {
-      if (!signalExterna) visitaEvolucion?.abort();
-      // Si el navegador conserva la página, volver a ella inicia otra visita.
-      if (persisted && !signalExterna) {
-        window.addEventListener("pageshow", inicializarEvolucion, {
-          once: true,
-        });
-      }
-    },
-    { signal }
-  );
 };
-
-export const inicializarEvolucion = () =>
-  montarEvolucion(document.querySelector(".contenido-seccion"));

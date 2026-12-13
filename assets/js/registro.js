@@ -149,9 +149,6 @@ const montarFormularioRegistro = async (
 
   actualizarBotonEnvio();
   formulario.addEventListener("focusin", actualizarBotonEnvio, { signal });
-  if (!navegar) {
-    window.addEventListener("pageshow", actualizarBotonEnvio, { signal });
-  }
 
   const generarIdUsuario = () => {
     if (globalThis.crypto?.randomUUID) {
@@ -296,13 +293,7 @@ const montarFormularioRegistro = async (
       const temporizador = setTimeout(() => {
         if (obtenerSesion()?.id !== String(usuarioGuardado.id)) return;
 
-        if (navegar) {
-          navegar(modoEdicion ? "#/perfil" : "#/inicio");
-        } else {
-          window.location.href = modoEdicion
-            ? "./seccion.html?seccion=perfil"
-            : "./index.html";
-        }
+        navegar(modoEdicion ? "#/perfil" : "#/inicio");
       }, 3000);
       signal?.addEventListener("abort", () => clearTimeout(temporizador), {
         once: true,
@@ -322,17 +313,5 @@ export const montarRegistro = async (
   await montarFormularioRegistro(
     contenedor.querySelector("#formulario-registro"),
     { signal, navegar, modoEdicion }
-  );
-};
-
-export const inicializarFormularioRegistro = async () => {
-  const controlador = new AbortController();
-  const parametros = new URLSearchParams(window.location.search);
-  await montarFormularioRegistro(
-    document.querySelector("#formulario-registro"),
-    {
-      signal: controlador.signal,
-      modoEdicion: parametros.get("modo") === "editar",
-    }
   );
 };

@@ -58,13 +58,3 @@ export const montarMensajes = async (contenedor, { signal } = {}) => {
   estadoSeccion.setAttribute("role", "status");
   await montarMensajesEn(contenedor, { signal, estadoSeccion });
 };
-
-export const inicializarMensajes = async (estadoSeccion) => {
-  const contenedor = document.querySelector(".contenido-seccion");
-  if (!contenedor || !estadoSeccion) return;
-  const controlador = new AbortController();
-  await montarMensajesEn(contenedor, {
-    signal: controlador.signal,
-    estadoSeccion,
-  });
-};

@@ -28,7 +28,7 @@ export const inicializarCabeceraSesion = () => {
 
   const enlaceAcceso = document.createElement("a");
   enlaceAcceso.classList.add("enlace-texto");
-  enlaceAcceso.href = document.body.dataset.page ? "./login.html" : "#/login";
+  enlaceAcceso.href = "#/login";
   enlaceAcceso.textContent = "Iniciar sesión";
 
   const nombre = document.createElement("span");

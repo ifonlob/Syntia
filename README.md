@@ -457,8 +457,21 @@ El menú principal permitirá acceder a las diferentes secciones de Syntia:
 | Síntomas         | Catálogo de síntomas          |
 | Medicación       | Catálogo de medicamentos      |
 | Evolución        | Estadísticas y patrones       |
-| Informes         | Generación de informes        |
 | Mi perfil        | Acceso a los datos de sesión  |
+
+Syntia es una SPA de JavaScript nativo: `index.html` es el único documento y
+el router de `assets/js/router.js` muestra cada vista en su contenedor según la
+ruta hash (`#/inicio`, `#/historial`, `#/nuevo-registro`, `#/sintomas`,
+`#/medicacion`, `#/evolucion`, `#/perfil` y `#/mensajes` son privadas;
+`#/login` y `#/registro` son para invitados —con `?editar=1` para editar el
+perfil— y `#/contacto` es pública). Las rutas inexistentes muestran una vista
+404 centralizada. Cada vista se monta con una señal de ciclo de vida que
+retira sus listeners y descarta sus respuestas tardías al desmontarla, y puede
+impedir la salida mientras haya una escritura o una recuperación pendiente —con
+protección adicional `beforeunload` frente a recargas accidentales, que no
+garantiza la persistencia del diario de recuperación en memoria—. Las rutas
+hash permiten enlazar y recargar cualquier vista en GitHub Pages sin rewrites
+de servidor, aunque los datos siguen requiriendo la API local.
 
 ## 5. Hito 2
 

@@ -101,10 +101,6 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
   formulario.addEventListener("input", actualizarAlEditar, { signal });
   formulario.addEventListener("change", actualizarAlEditar, { signal });
   formulario.addEventListener("focusin", actualizarBotonEnvio, { signal });
-  if (!navegar) {
-    window.addEventListener("pageshow", actualizarBotonEnvio, { signal });
-  }
-
   formulario.addEventListener(
     "submit",
     async (evento) => {
@@ -165,12 +161,5 @@ export const montarLogin = (contenedor, { signal, navegar } = {}) => {
   montarFormularioLogin(contenedor.querySelector("#formulario-login"), {
     signal,
     navegar,
-  });
-};
-
-export const inicializarFormularioLogin = () => {
-  const controlador = new AbortController();
-  montarFormularioLogin(document.querySelector("#formulario-login"), {
-    signal: controlador.signal,
   });
 };

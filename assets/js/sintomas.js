@@ -189,10 +189,3 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   actualizarCatalogo();
   actualizarBoton();
 };
-
-export const inicializarSintomas = async () => {
-  const controlador = new AbortController();
-  await montarSintomas(document.querySelector(".contenido-seccion"), {
-    signal: controlador.signal,
-  });
-};

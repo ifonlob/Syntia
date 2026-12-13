@@ -20,7 +20,7 @@ import {
 
 export const montarNuevaEntrada = async (
   contenedor,
-  { signal, navegar, alVolverAlHistorial } = {}
+  { signal, navegar } = {}
 ) => {
   if (!contenedor || signal?.aborted) return;
 
@@ -32,7 +32,7 @@ export const montarNuevaEntrada = async (
   avisoSesion.classList.add("estado-vacio", "aviso-sesion-entrada");
   avisoSesion.append("Para consultar o editar una entrada, inicia sesión. ");
   const enlaceSesion = document.createElement("a");
-  enlaceSesion.href = navegar ? "#/login" : "./login.html";
+  enlaceSesion.href = "#/login";
   enlaceSesion.textContent = "Iniciar sesión";
   avisoSesion.append(enlaceSesion);
   contenedor.replaceChildren(titulo, avisoSesion);
@@ -988,16 +988,10 @@ export const montarNuevaEntrada = async (
     return true;
   };
 
-  const volverAlHistorial = (confirmarCambios = true) => {
+  const volverAlHistorial = () => {
     if (enviando || recuperacionPendiente()) return;
-    if (alVolverAlHistorial) {
-      // Ruta multipágina: la confirmación la gestiona esta vista.
-      if (confirmarCambios && !confirmarSalida()) return;
-      document.removeEventListener(EVENTO_SESION, cambiarSesion);
-      alVolverAlHistorial();
-      return;
-    }
-    // Ruta SPA: el router vuelve a consultar confirmarSalida antes de desmontar.
+    document.removeEventListener(EVENTO_SESION, cambiarSesion);
+    // El router vuelve a consultar confirmarSalida antes de desmontar.
     navegar?.("#/historial");
   };
 
@@ -1394,13 +1388,8 @@ export const montarNuevaEntrada = async (
 
   await cambiarSesion();
 
-  return { puedeSalir: confirmarSalida };
-};
-
-export const inicializarNuevaEntrada = async (verHistorial) => {
-  const controlador = new AbortController();
-  await montarNuevaEntrada(document.querySelector(".contenido-seccion"), {
-    signal: controlador.signal,
-    alVolverAlHistorial: verHistorial,
-  });
+  return {
+    puedeSalir: confirmarSalida,
+    bloqueado: () => enviando || Boolean(recuperacionPendiente()),
+  };
 };

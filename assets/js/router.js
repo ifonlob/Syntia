@@ -227,14 +227,23 @@ export const inicializarRouter = () => {
         ? await montarRegistro(vista, { ...contexto, modoEdicion: true })
         : await definicion.montar(vista, contexto);
     if (miToken !== token || controlador.signal.aborted) return;
-    vistaActual = montaje?.puedeSalir
-      ? { puedeSalir: montaje.puedeSalir }
-      : null;
+    vistaActual =
+      montaje?.puedeSalir || montaje?.bloqueado
+        ? {
+            puedeSalir: montaje.puedeSalir ?? (() => !montaje.bloqueado()),
+            bloqueado: montaje.bloqueado,
+          }
+        : null;
     rutaVigente = rutaCompleta;
     if (conFoco) enfocar(vista.querySelector("h1, h2"));
   };
 
   window.addEventListener("hashchange", () => resolverRuta(true));
+  window.addEventListener("beforeunload", (evento) => {
+    if (!vistaActual?.bloqueado?.()) return;
+    evento.preventDefault();
+    evento.returnValue = "";
+  });
   document.addEventListener(EVENTO_SESION, () => {
     const [rutaBase, query = ""] = window.location.hash.split("?");
     const acceso = accesoDe(rutaBase, new URLSearchParams(query));

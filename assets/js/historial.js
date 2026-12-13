@@ -4,19 +4,11 @@ import { obtenerPagina, obtenerTodos } from "./almacen.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import { cargarHistorial } from "./ui.js";
 
-export const montarHistorial = async (
-  contenedor,
-  { signal, navegar, estadoSeccion: estadoExterno } = {}
-) => {
+export const montarHistorial = async (contenedor, { signal } = {}) => {
   if (!contenedor || signal?.aborted) return;
-  const estadoSeccion =
-    estadoExterno ??
-    (() => {
-      const estado = document.createElement("p");
-      estado.id = "estado-seccion";
-      estado.setAttribute("role", "status");
-      return estado;
-    })();
+  const estadoSeccion = document.createElement("p");
+  estadoSeccion.id = "estado-seccion";
+  estadoSeccion.setAttribute("role", "status");
 
   const cabecera = document.createElement("header");
   cabecera.classList.add("seccion-introduccion__cabecera");
@@ -41,9 +33,7 @@ export const montarHistorial = async (
 
   const enlaceNuevoRegistro = document.createElement("a");
   enlaceNuevoRegistro.classList.add("boton", "boton--principal");
-  enlaceNuevoRegistro.href = navegar
-    ? "#/nuevo-registro"
-    : "seccion.html?seccion=nuevo-registro";
+  enlaceNuevoRegistro.href = "#/nuevo-registro";
   enlaceNuevoRegistro.textContent = "Nuevo registro";
   acciones.append(enlaceNuevoRegistro);
 
@@ -117,7 +107,7 @@ export const montarHistorial = async (
   indicadorPagina.setAttribute("aria-live", "polite");
   paginacion.append(botonAnterior, indicadorPagina, botonSiguiente);
   contenedor.replaceChildren(
-    ...(estadoExterno ? [] : [estadoSeccion]),
+    estadoSeccion,
     cabecera,
     formulario,
     resultados,
@@ -393,12 +383,4 @@ export const montarHistorial = async (
 
   document.addEventListener(EVENTO_SESION, actualizarSesion, { signal });
   await actualizarSesion();
-};
-
-export const inicializarHistorial = async (estadoSeccion) => {
-  const controlador = new AbortController();
-  await montarHistorial(document.querySelector(".contenido-seccion"), {
-    signal: controlador.signal,
-    estadoSeccion,
-  });
 };
