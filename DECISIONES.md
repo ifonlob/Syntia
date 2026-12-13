@@ -155,3 +155,19 @@
 - Alternativas consideradas: Usar una sola columna en todos los móviles y mostrar el aviso de duplicados únicamente en la tabla.
 - Consecuencias y limitaciones: Las tarjetas destacan el valor y comparten los colores identificativos de la gráfica, sin asociarlos a valoraciones de salud. El aviso aparece bajo el recuento solo si hay fechas duplicadas, adapta el singular y el plural y no bloquea la consulta. Cada fecha duplicada cuenta una vez como día registrado y queda excluida de las medias. La tabla identifica las fechas concretas. Las tarjetas leen el resumen ya calculado y son independientes de las series visibles.
 - Ayuda de la IA: Comparación de alternativas, propuesta de composición y preparación de las comprobaciones visuales, funcionales y de accesibilidad.
+
+## 2026-12-13 · #23 · Propiedad de las entradas diarias
+
+- Elección: Las entradas nuevas guardan el `usuarioId` activo y la comprobación de duplicados usa el par `usuarioId`–`fecha`. Las apariciones y tomas conservan su vínculo por `entradaId`.
+- Motivo expresado por la estudiante: Conservar intactas las entradas históricas y excluirlas de las vistas personales porque no hay evidencia para atribuirlas.
+- Alternativas consideradas: Asignación mediante correspondencias verificadas y retirada del conjunto histórico del fichero activo.
+- Consecuencias y limitaciones: Las comprobaciones usan datos ficticios con propietarios explícitos. La separación se aplica en la aplicación; no equivale a autorización en la API.
+- Ayuda de la IA: Revisión del modelo y del recorrido de alta, consulta y edición.
+
+## 2026-12-13 · #24 · Recuperación segura de la eliminación de cuentas
+
+- Elección: Reconstruir el trabajo pendiente en cada reintento consultando de nuevo la API. Antes de cada borrado se comprobarán la sesión activa, la existencia de la cuenta y la propiedad de los registros. Los identificadores del intento anterior solo podrán usarse como referencia temporal, nunca como autorización suficiente. La eliminación se completará progresivamente sin restaurar datos ya borrados.
+- Motivo expresado por la estudiante: Evitar depender de identificadores obsoletos, comprobar nuevamente la propiedad, facilitar reintentos idempotentes y reducir el riesgo de eliminar datos ajenos. La integridad tiene prioridad sobre el rendimiento en una operación destructiva y poco frecuente.
+- Alternativas consideradas: Reutilizar la lista inicial de identificadores, reutilizarla con revalidaciones parciales y tratar cualquier ausencia de la cuenta como éxito de toda la operación.
+- Consecuencias y limitaciones: Cada reintento realiza consultas adicionales. Si la cuenta desaparece antes de finalizar las fases anteriores, la operación se detendrá y comunicará una inconsistencia; si desaparece tras enviarse el borrado final y ya no quedan entradas propias, podrá confirmarse el éxito. Si la sesión sigue correspondiendo a la cuenta inexistente, se cerrará. Un cambio de sesión detiene nuevas peticiones y no podrá reanudarse automáticamente aunque vuelva la sesión original. No se garantiza atomicidad, aislamiento frente a clientes concurrentes ni autorización real en el servidor.
+- Ayuda de la IA: Comparación de estrategias de recuperación y preparación de las comprobaciones de idempotencia, sesión y propiedad.

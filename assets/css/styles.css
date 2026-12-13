@@ -1938,7 +1938,7 @@
     font-family: var(--font-mono);
     font-size: 0.75rem;
   }
-  .historial__filtros {
+  .historial__filtros:not([hidden]) {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
     gap: var(--space-3);

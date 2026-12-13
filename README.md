@@ -108,14 +108,18 @@ nunca futuro. Las horas de sueño son obligatorias, de 0 a 24 y con decimales;
 energía y estrés son enteros obligatorios del 1 al 10. La nota personal es
 opcional.
 
-Antes de guardar se consulta si existe una entrada para la fecha elegida.
-Si existe, se informa sin crear otra ni sobrescribirla. El formulario conserva
+Cada entrada nueva guarda como `usuarioId` el identificador de la sesión activa.
+Justo antes de guardar se vuelve a consultar el par `usuarioId`–`fecha`. Si
+existe una entrada de esa cuenta, se informa sin crear otra ni sobrescribirla.
+Dos cuentas pueden registrar el mismo día. El formulario conserva
 los valores ante un fallo de consulta o guardado y bloquea envíos simultáneos.
 Tras guardar, «Ver Historial» carga esa vista y actualiza la URL sin recargar
-el documento. La entrada permanece visible tras una recarga manual.
+el documento. Historial filtra por cuenta antes de paginar y la entrada
+permanece visible tras una recarga manual. Los registros históricos sin
+propietario quedan intactos y no aparecen en las vistas personales.
 
 La sesión solo controla la interfaz; no protege la API ni convierte los datos
-del prototipo en privados por usuario. La comprobación de fecha no es una
+del prototipo en privados por usuario. La comprobación del par no es una
 restricción de unicidad real frente a escrituras simultáneas de varios clientes.
 
 **Síntomas en la entrada:**
@@ -126,18 +130,19 @@ seleccionadas desaparecen y vuelven al quitarlas; no se borra el catálogo. Se
 permite guardar sin síntomas.
 
 La entrada y sus apariciones se guardan en colecciones separadas, con
-identificadores propios generados antes de cada envío. Si falla el guardado
-de la entrada, de una aparición o cambia la sesión durante el proceso, se
-intenta compensar borrando únicamente los registros de ese intento, primero
-las apariciones y después la entrada. Esto también permite localizar registros
-cuya respuesta de guardado se haya perdido.
+identificadores propios anotados antes de cada envío. Si falla el guardado, se
+intenta compensar borrando únicamente los registros del intento, primero las
+apariciones y las tomas y después la entrada. El diario permite localizar
+registros cuya respuesta de guardado se haya perdido.
 
-Si falla la limpieza, se conserva el formulario y se bloquea otro guardado.
-«Reintentar limpieza» permite volver a borrar los registros del intento sin
-duplicar la entrada. No se debe cerrar esa vista mientras quede una limpieza
-pendiente: el borrador y los identificadores de recuperación permanecen en
-memoria, no sobreviven a una recarga. No es una transacción; un fallo de red o
-una escritura aún en curso puede impedir confirmar el estado completo.
+Si cambia la sesión, se descarta el borrador y se detienen los envíos del
+intento aunque vuelva a iniciar sesión la misma cuenta. Una petición ya
+enviada puede aplicarse. La limpieza pendiente queda asociada a la cuenta
+original, que puede reintentarla mientras mantenga abierta la vista y se
+confirme la propiedad. El reintento reconoce los borrados que ya se aplicaron.
+Si falla la limpieza con la misma sesión, se conserva el formulario y se
+bloquea otro guardado hasta terminarla. El diario no sobrevive a una recarga.
+La limpieza no es una transacción y no coordina accesos concurrentes.
 
 Se ha retirado `nota` de las 18 apariciones de síntomas de los datos ficticios
 y de los ejemplos, sin crear otra copia local por indicación de la estudiante.
@@ -182,15 +187,16 @@ de borrar la entrada, con los mismos límites de recuperación descritos arriba.
 **Edición de datos generales y síntomas:**
 
 Al abrir el formulario y al cambiar la fecha se comprueba si existe una
-entrada para ese día. Con una sola, se muestra su resumen y «Editar entrada»
-sin abrir automáticamente la edición. Antes de crear se repite la
-comprobación. Si la búsqueda falla, el guardado queda bloqueado hasta
-reintentarla; si hay varias entradas para la misma fecha, no se crea ni edita
-ninguna desde ese formulario. La unicidad sigue dependiendo del formulario,
-porque la API no la garantiza.
+entrada de la cuenta activa para ese día. Con una sola, se muestra su resumen
+y «Editar entrada» sin abrir automáticamente la edición. Antes de crear se
+repite la comprobación. Si la búsqueda falla, el guardado queda bloqueado
+hasta reintentarla; si hay varias entradas propias para la misma fecha, no se
+crea ni edita ninguna desde ese formulario. La unicidad sigue dependiendo del
+formulario, porque la API no la garantiza.
 
-Al editar, la fecha permanece visible pero bloqueada y el botón principal
-pasa a «Guardar cambios». Se actualizan solo las diferencias: campos
+Al editar, la fecha permanece visible pero bloqueada, se conserva el
+`usuarioId` y el botón principal pasa a «Guardar cambios». Se actualizan solo
+las diferencias: campos
 generales modificados, intensidades, síntomas nuevos y eliminados. Los
 registros que permanecen conservan su identificador, `creadoEn` y campos no
 modificados. Sin cambios efectivos no se escribe en la API. Cancelar compara
@@ -202,6 +208,15 @@ operaciones para restaurar la entrada mediante operaciones inversas. Si la
 restauración falla, se bloquean el guardado y la cancelación hasta
 reintentarla; no debe abandonarse la vista mientras quede pendiente. No es
 una transacción y no coordina ediciones simultáneas desde distintos clientes.
+
+La edición busca por `usuarioId` y fecha y comprueba la propiedad antes de
+escribir. Al cambiar de sesión se descarta el borrador y se invalidan las
+respuestas pendientes, incluso si se vuelve a iniciar sesión con la misma
+cuenta. Una escritura que ya salió puede haberse aplicado: en ese caso el
+diario de restauración queda disponible solo para la cuenta original
+mientras se mantenga abierta la vista. Antes de ejecutar una operación
+inversa se vuelven a comprobar la sesión y la propiedad. Esto no sustituye
+la autorización en el servidor ni garantiza una transacción.
 
 **Edición de medicación:**
 
@@ -216,7 +231,8 @@ y se eliminan las retiradas o desmarcadas. Desmarcar y volver a marcar con la
 misma hora no genera cambios. No se modifican tratamientos ni historiales de
 solo lectura. La validación y la restauración abarcan el guardado completo.
 Arranca la API con `npm run api`: el script carga el middleware que limita los
-borrados de síntomas y tomas al identificador solicitado.
+borrados de síntomas, tomas, entradas y cuentas al identificador solicitado,
+para evitar la purga de referencias rotas del borrado nativo de `json-server`.
 
 **Información y campos del alcance completo:**
 
@@ -350,6 +366,48 @@ incremento.
 **Objetivo:** consultar y gestionar los datos de la cuenta.
 
 Los ajustes de visualización previstos, como el tema claro u oscuro, se incorporarán a esta pantalla.
+
+**Eliminación de la cuenta:**
+
+Perfil pide una única confirmación y deshabilita el botón mientras la operación
+está en curso. La lógica de persistencia, `eliminarCuenta` en `almacen.js`, no
+conoce el DOM ni la navegación: localiza las entradas cuyo `usuarioId` coincide
+con la sesión activa, comprueba antes de cada borrado la sesión, la existencia
+de la cuenta, la entrada propietaria y el `entradaId` del propio registro, y
+elimina en este orden: apariciones de síntomas y tomas, entradas y finalmente
+la cuenta. El endpoint `DELETE /usuarios/:id` está protegido por el middleware
+de `borrado-registros.cjs`, que borra solo el identificador solicitado.
+
+Solo se eliminan registros cuya propiedad puede comprobarse. Se conservan las
+entradas históricas sin `usuarioId`, los datos de otros usuarios, los catálogos
+de síntomas y medicamentos, los tratamientos y los mensajes de contacto, cuya
+pertenencia a una cuenta no puede acreditarse.
+
+La operación no es atómica y no restaura nada. Si un borrado falla o se pierde
+su respuesta, la eliminación puede quedar parcialmente aplicada; la interfaz
+avisa de ello sin afirmar que los datos sigan intactos. Reintentarlo vuelve a
+consultar la API y reconstruye el trabajo pendiente: un `404` significa
+únicamente que ese registro concreto ya no existe. La sesión se invalida de
+forma irreversible para el intento si cambia durante la operación; el intento
+antiguo no continúa, no modifica la nueva interfaz ni cierra la nueva sesión.
+
+Si la cuenta ya no existe antes de completar las fases anteriores, Perfil
+muestra un aviso que la persona debe aceptar antes de cerrar la sesión y salir;
+ese aviso no se presenta como una eliminación completada correctamente.
+
+**Limitaciones de la API simulada:**
+
+- `json-server` no ofrece transacciones: entre la última comprobación y cada
+  `DELETE`, otro cliente podría modificar o añadir registros. En ese caso la
+  operación se detiene o lo detecta en una comprobación posterior, y el
+  reintento parte del estado actual.
+- La sesión guardada en `sessionStorage` es simulada y no equivale a
+  autorización: cualquier cliente puede llamar directamente a la API. La
+  separación por `usuarioId` es funcional en la aplicación, no una garantía
+  del servidor.
+- Solo los endpoints incluidos en el middleware utilizan el borrado exacto;
+  el borrado nativo de otros recursos puede purgar registros con referencias
+  rotas. Tampoco se garantiza el aislamiento frente a peticiones concurrentes.
 
 ## 4. Organización de la navegación
 

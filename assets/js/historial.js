@@ -1,6 +1,7 @@
 "use strict";
 
 import { obtenerPagina, obtenerTodos } from "./almacen.js";
+import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import { cargarHistorial } from "./ui.js";
 
 export const inicializarHistorial = async (estadoSeccion) => {
@@ -97,21 +98,69 @@ export const inicializarHistorial = async (estadoSeccion) => {
 
   const botonAnterior = crearBotonPagina("Anterior");
   const botonSiguiente = crearBotonPagina("Siguiente");
+  const botonReintentar = crearBotonPagina("Reintentar");
+  botonReintentar.hidden = true;
   const indicadorPagina = document.createElement("span");
   indicadorPagina.setAttribute("aria-live", "polite");
   paginacion.append(botonAnterior, indicadorPagina, botonSiguiente);
-  contenedor.replaceChildren(cabecera, formulario, resultados, paginacion);
+  contenedor.replaceChildren(
+    cabecera,
+    formulario,
+    resultados,
+    paginacion,
+    botonReintentar
+  );
 
   const dialogo = document.querySelector("#dialogo-detalles");
   const botonCerrar = document.querySelector("#cerrar-dialogo-detalles");
   botonCerrar.addEventListener("click", () => dialogo.close());
 
-  let datosDetalle;
+  let catalogos;
+  let usuarioId;
   let ultimaPeticion = 0;
   let temporizadorBusqueda;
   const entradasPorPagina = 10;
   let paginaActual = 1;
   let totalPaginas = 0;
+
+  const perteneceAlUsuario = (entrada, propietario) =>
+    Boolean(propietario) && String(entrada.usuarioId ?? "") === propietario;
+
+  const sesionVigente = (propietario) =>
+    Boolean(propietario) && obtenerSesion()?.id === propietario;
+
+  const comprobarDetalle = async (entrada, propietario, boton) => {
+    const sigueVisible = () => boton.isConnected && sesionVigente(propietario);
+    if (!sigueVisible() || !perteneceAlUsuario(entrada, propietario)) {
+      return false;
+    }
+
+    try {
+      const [actual] = await obtenerTodos("entradasDiarias", {
+        id: entrada.id,
+        usuarioId: propietario,
+      });
+      if (!sigueVisible()) return false;
+      if (
+        actual &&
+        String(actual.id) === String(entrada.id) &&
+        perteneceAlUsuario(actual, propietario)
+      ) {
+        return true;
+      }
+
+      estadoSeccion.textContent =
+        "Esta entrada ya no está disponible en tu historial.";
+      return false;
+    } catch (error) {
+      if (sigueVisible()) {
+        console.error("No se pudo comprobar la entrada:", error);
+        estadoSeccion.textContent =
+          "No se pudo abrir el detalle. Vuelve a pulsar Ver detalles para reintentar.";
+      }
+      return false;
+    }
+  };
 
   const actualizarControles = () => {
     paginacion.hidden = totalPaginas === 0;
@@ -127,6 +176,11 @@ export const inicializarHistorial = async (estadoSeccion) => {
     paginaSolicitada,
     cambioPagina
   ) => {
+    const propietario = usuarioId;
+    const peticionVigente = () =>
+      peticion === ultimaPeticion && sesionVigente(propietario);
+    if (!peticionVigente()) return;
+
     const texto = campoTexto.value.trim();
     const desde = campoDesde.value;
     const hasta = campoHasta.value;
@@ -141,6 +195,7 @@ export const inicializarHistorial = async (estadoSeccion) => {
     }
 
     const parametros = new URLSearchParams({
+      usuarioId: propietario,
       _sort: "fecha,id",
       _order: `${campoOrden.value},asc`,
       _page: String(paginaSolicitada),
@@ -153,36 +208,59 @@ export const inicializarHistorial = async (estadoSeccion) => {
     estadoSeccion.textContent = "Cargando…";
 
     try {
-      datosDetalle ??= Promise.all([
-        obtenerTodos("definicionesSintomas"),
-        obtenerTodos("aparicionesSintomas"),
-        obtenerTodos("medicamentos"),
-        obtenerTodos("tomasMedicacion"),
-      ]).catch((error) => {
-        datosDetalle = undefined;
-        throw error;
-      });
-
-      const [{ entradas, total }, detalle] = await Promise.all([
-        obtenerPagina("entradasDiarias", parametros),
-        datosDetalle,
-      ]);
-
-      if (peticion !== ultimaPeticion) return;
+      const { entradas, total } = await obtenerPagina(
+        "entradasDiarias",
+        parametros
+      );
+      if (!peticionVigente()) return;
 
       const paginasDisponibles = Math.ceil(total / entradasPorPagina);
       if (paginasDisponibles > 0 && paginaSolicitada > paginasDisponibles) {
         return actualizarListado(peticion, 1, cambioPagina);
       }
 
+      if (
+        entradas.some((entrada) => !perteneceAlUsuario(entrada, propietario))
+      ) {
+        throw new Error("La API devolvió entradas ajenas al usuario activo.");
+      }
+
+      let detalle = [[], [], [], []];
+      if (entradas.length) {
+        const porEntradas = new URLSearchParams();
+        entradas.forEach(({ id }) => porEntradas.append("entradaId", id));
+
+        catalogos ??= Promise.all([
+          obtenerTodos("definicionesSintomas"),
+          obtenerTodos("medicamentos"),
+        ]).catch((error) => {
+          catalogos = undefined;
+          throw error;
+        });
+
+        const [[definiciones, medicamentos], apariciones, tomas] =
+          await Promise.all([
+            catalogos,
+            obtenerTodos("aparicionesSintomas", porEntradas),
+            obtenerTodos("tomasMedicacion", porEntradas),
+          ]);
+        if (!peticionVigente()) return;
+        detalle = [definiciones, apariciones, medicamentos, tomas];
+      }
+
       paginaActual = total === 0 ? 1 : paginaSolicitada;
       totalPaginas = paginasDisponibles;
-      cargarHistorial(entradas, detalle, Boolean(texto || desde || hasta));
+      cargarHistorial(
+        entradas,
+        detalle,
+        Boolean(texto || desde || hasta),
+        (entrada, boton) => comprobarDetalle(entrada, propietario, boton)
+      );
       actualizarControles();
       estadoSeccion.textContent =
         total === 1 ? "1 registro" : `${total} registros`;
     } catch (error) {
-      if (peticion !== ultimaPeticion) return;
+      if (!peticionVigente()) return;
 
       console.error("No se pudo cargar el historial:", error);
       if (cambioPagina) {
@@ -195,6 +273,9 @@ export const inicializarHistorial = async (estadoSeccion) => {
           "No se pudo cargar el historial. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
       }
       actualizarControles();
+      botonReintentar.onclick = () =>
+        programarActualizacion(0, paginaSolicitada, cambioPagina);
+      botonReintentar.hidden = false;
     }
   };
 
@@ -205,6 +286,7 @@ export const inicializarHistorial = async (estadoSeccion) => {
   ) => {
     clearTimeout(temporizadorBusqueda);
     const peticion = ++ultimaPeticion;
+    botonReintentar.hidden = true;
     botonAnterior.disabled = true;
     botonSiguiente.disabled = true;
 
@@ -216,6 +298,35 @@ export const inicializarHistorial = async (estadoSeccion) => {
       () => actualizarListado(peticion, paginaSolicitada, cambioPagina),
       retardo
     );
+  };
+
+  const actualizarSesion = () => {
+    const propietario = obtenerSesion()?.id ?? null;
+    if (propietario === usuarioId) return;
+    usuarioId = propietario;
+    clearTimeout(temporizadorBusqueda);
+    ultimaPeticion++;
+
+    if (dialogo.open) dialogo.close();
+    dialogo
+      .querySelectorAll(
+        "#fecha-detalle, .dialogo-detalles__valor, .dialogo-detalles__lista, #nota-personal-detalle"
+      )
+      .forEach((elemento) => elemento.replaceChildren());
+    resultados.replaceChildren();
+    formulario.reset();
+    formulario.hidden = !propietario;
+    botonReintentar.hidden = true;
+    botonReintentar.onclick = null;
+    paginaActual = 1;
+    totalPaginas = 0;
+    actualizarControles();
+
+    if (!propietario) {
+      estadoSeccion.textContent = "Inicia sesión para consultar tu historial.";
+      return;
+    }
+    return programarActualizacion(0);
   };
 
   botonAnterior.addEventListener("click", () =>
@@ -234,5 +345,6 @@ export const inicializarHistorial = async (estadoSeccion) => {
     programarActualizacion(0);
   });
 
-  await programarActualizacion(0);
+  document.addEventListener(EVENTO_SESION, actualizarSesion);
+  await actualizarSesion();
 };
