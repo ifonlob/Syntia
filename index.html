@@ -67,7 +67,7 @@
           <li class="navegacion__elemento">
             <a
               class="navegacion__enlace"
-              href="seccion.html?seccion=historial"
+              href="#/historial"
               data-section="historial"
             >
               <svg
@@ -115,7 +115,7 @@
           <li class="navegacion__elemento">
             <a
               class="navegacion__enlace"
-              href="seccion.html?seccion=medicacion"
+              href="#/medicacion"
               data-section="medicacion"
             >
               <svg
@@ -291,7 +291,7 @@
             </section>
             <a
               class="enlace-texto tarjeta-entrada__enlace"
-              href="seccion.html?seccion=historial"
+              href="#/historial"
               aria-label="Consultar el detalle del último registro"
               >Ver detalle <span aria-hidden="true">↗</span></a
             >
@@ -387,7 +387,7 @@
           <ul class="tarjeta-sintomas__lista">
             <li class="estado-vacio">Los síntomas registrados aparecerán aquí.</li>
           </ul>
-          <a class="enlace-texto tarjeta-sintomas__enlace" href="seccion.html?seccion=historial"
+          <a class="enlace-texto tarjeta-sintomas__enlace" href="#/historial"
             >Consultar historial <span aria-hidden="true">↗</span></a
           >
           <svg
@@ -498,7 +498,7 @@
             </section>
             <a
               class="enlace-texto actividad-reciente__enlace"
-              href="seccion.html?seccion=historial"
+              href="#/historial"
               aria-label="Ver todo el historial de registros"
               >Ver todo <span aria-hidden="true">↗</span></a
             >
@@ -547,7 +547,75 @@
       </footer>
       <section id="vista-router" class="contenido-seccion" hidden></section>
     </main>
-<template id="plantilla-login">
+<dialog class="dialogo-detalles" id="dialogo-detalles">
+      <header class="dialogo-detalles__cabecera">
+        <section class="dialogo-detalles__identificacion">
+          <h2 class="dialogo-detalles__titulo" id="dialogo-detalles-titulo">
+            Detalles del registro
+          </h2>
+          <time class="dialogo-detalles__fecha" id="fecha-detalle"></time>
+        </section>
+        <button class="dialogo-detalles__cerrar" id="cerrar-dialogo-detalles" type="button">
+          <span aria-hidden="true">&times;</span>
+        </button>
+      </header>
+
+      <section class="dialogo-detalles__contenido" id="contenido-detalles">
+        <section class="dialogo-detalles__seccion dialogo-detalles__seccion--resumen">
+          <header class="dialogo-detalles__seccion-cabecera">
+            <h3 class="dialogo-detalles__subtitulo" id="titulo-resumen-detalles">
+              Resumen del día
+            </h3>
+          </header>
+          <ul class="dialogo-detalles__metricas">
+            <li class="dialogo-detalles__metrica">
+              <dl class="dialogo-detalles__dato">
+                <dt class="dialogo-detalles__termino">Sueño</dt>
+                <dd class="dialogo-detalles__valor" id="detalle-horas-sueno"></dd>
+              </dl>
+            </li>
+            <li class="dialogo-detalles__metrica">
+              <dl class="dialogo-detalles__dato">
+                <dt class="dialogo-detalles__termino">Energía</dt>
+                <dd class="dialogo-detalles__valor" id="detalle-nivel-energia"></dd>
+              </dl>
+            </li>
+            <li class="dialogo-detalles__metrica">
+              <dl class="dialogo-detalles__dato">
+                <dt class="dialogo-detalles__termino">Estrés</dt>
+                <dd class="dialogo-detalles__valor" id="detalle-nivel-estres"></dd>
+              </dl>
+            </li>
+          </ul>
+        </section>
+
+        <section class="dialogo-detalles__seccion">
+          <header class="dialogo-detalles__seccion-cabecera">
+            <h3 class="dialogo-detalles__subtitulo" id="titulo-sintomas-detalles">
+              Síntomas registrados
+            </h3>
+          </header>
+          <ul class="dialogo-detalles__lista" id="lista-sintomas-detalle"></ul>
+        </section>
+
+        <section class="dialogo-detalles__seccion">
+          <header class="dialogo-detalles__seccion-cabecera">
+            <h3 class="dialogo-detalles__subtitulo" id="titulo-medicacion-detalles">
+              Medicación tomada
+            </h3>
+          </header>
+          <ul class="dialogo-detalles__lista" id="lista-medicacion-detalle"></ul>
+        </section>
+
+        <section class="dialogo-detalles__seccion dialogo-detalles__seccion--nota">
+          <header class="dialogo-detalles__seccion-cabecera">
+            <h3 class="dialogo-detalles__subtitulo" id="titulo-nota-detalles">Nota personal</h3>
+          </header>
+          <p class="dialogo-detalles__nota" id="nota-personal-detalle"></p>
+        </section>
+      </section>
+    </dialog>
+    <template id="plantilla-login">
       <header class="login__cabecera">
         <a class="login__marca" href="#/inicio" aria-label="Syntia, ir al inicio">
           <svg

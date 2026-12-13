@@ -1,6 +1,9 @@
 import { montarContacto } from "./contacto.js";
 import { montarEvolucion } from "./evolucion.js";
+import { montarHistorial } from "./historial.js";
 import { montarLogin } from "./login.js";
+import { montarMedicacion } from "./medicacion.js";
+import { montarMensajes } from "./mensajes.js";
 import { montarRegistro } from "./registro.js";
 import { montarSintomas } from "./sintomas.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
@@ -24,6 +27,24 @@ const rutas = {
     acceso: "publica",
     claseBody: "pagina-contacto",
     montar: montarContacto,
+  },
+  "#/historial": {
+    titulo: "Historial · Syntia",
+    acceso: "privada",
+    seccion: "historial",
+    montar: montarHistorial,
+  },
+  "#/medicacion": {
+    titulo: "Medicación · Syntia",
+    acceso: "privada",
+    seccion: "medicacion",
+    montar: montarMedicacion,
+  },
+  "#/mensajes": {
+    titulo: "Mensajes · Syntia",
+    acceso: "privada",
+    seccion: "mensajes",
+    montar: montarMensajes,
   },
   "#/sintomas": {
     titulo: "Síntomas · Syntia",

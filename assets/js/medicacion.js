@@ -216,15 +216,17 @@ const crearFormularioMedicamento = (alGuardar) => {
   return formulario;
 };
 
-export const inicializarMedicacion = async () => {
-  const contenedorPrincipal = document.querySelector(".contenido-seccion");
-
-  if (!contenedorPrincipal) return;
+export const montarMedicacion = async (
+  contenedorPrincipal,
+  { signal } = {}
+) => {
+  if (!contenedorPrincipal || signal?.aborted) return;
 
   const [medicamentos, tratamientos] = await Promise.all([
     obtenerTodos("medicamentos"),
     obtenerTodos("tratamientos"),
   ]);
+  if (signal?.aborted) return;
 
   contenedorPrincipal.replaceChildren();
 
@@ -570,133 +572,159 @@ export const inicializarMedicacion = async () => {
   actualizarMedicamentoSeleccionado();
   actualizarBotonGuardar();
 
-  formulario.addEventListener("change", (evento) => {
-    const campo = evento.target;
+  formulario.addEventListener(
+    "change",
+    (evento) => {
+      const campo = evento.target;
 
-    if (!obtenerCampos().includes(campo)) return;
+      if (!obtenerCampos().includes(campo)) return;
 
-    camposTocados.add(campo);
+      camposTocados.add(campo);
 
-    if (campo === campoMedicamento.control) {
-      actualizarMedicamentoSeleccionado();
-    }
-
-    if (campo === campoVeces.control) actualizarCamposHoras();
-    estadoFormulario.textContent = "";
-    validarCampo(campo);
-
-    if (
-      campo === campoFechaInicio.control &&
-      camposTocados.has(campoFechaFin.control)
-    ) {
-      validarCampo(campoFechaFin.control);
-    }
-
-    actualizarBotonGuardar();
-  });
-
-  formulario.addEventListener("input", (evento) => {
-    const campo = evento.target;
-
-    if (!obtenerCampos().includes(campo)) return;
-
-    estadoFormulario.textContent = "";
-    if (campo === campoVeces.control) actualizarCamposHoras();
-
-    if (camposTocados.has(campo)) validarCampo(campo);
-
-    if (
-      campo === campoFechaInicio.control &&
-      camposTocados.has(campoFechaFin.control)
-    ) {
-      validarCampo(campoFechaFin.control);
-    }
-
-    actualizarBotonGuardar();
-  });
-
-  formulario.addEventListener("focusout", (evento) => {
-    const campo = evento.target;
-    if (!obtenerCampos().includes(campo)) return;
-
-    camposTocados.add(campo);
-    validarCampo(campo);
-  });
-
-  formulario.addEventListener("submit", async (evento) => {
-    evento.preventDefault();
-
-    if (enviando) return;
-
-    actualizarCamposHoras();
-    obtenerCampos().forEach((campo) => camposTocados.add(campo));
-    const camposInvalidos = obtenerCampos().filter(
-      (campo) => !validarCampo(campo)
-    );
-
-    if (camposInvalidos.length > 0) {
-      actualizarBotonGuardar();
-      camposInvalidos[0].focus();
-      return;
-    }
-
-    const dosis = campoDosis.control.value.trim();
-    const vecesAlDia = Number(campoVeces.control.value);
-    const horas = camposHoras.map((campo) => campo.control.value);
-    const fechaInicio = campoFechaInicio.control.value;
-    const fechaFin = campoFechaFin.control.value || null;
-    const ahora = new Date().toISOString();
-    let medicamentoCreado = false;
-
-    enviando = true;
-    actualizarBotonGuardar();
-    grupo.disabled = true;
-    estadoFormulario.textContent = "Guardando el tratamiento…";
-
-    try {
-      let medicamentoId = campoMedicamento.control.value;
-
-      if (esMedicamentoNuevo()) {
-        const nuevoMedicamento = await crear("medicamentos", {
-          nombre: campoNombreNuevo.control.value.trim(),
-          dosisPrescritaTexto: dosis,
-        });
-        registrarMedicamento(nuevoMedicamento);
-        medicamentoId = nuevoMedicamento.id;
-        medicamentoCreado = true;
-        // Si falla el tratamiento, el reintento usa el medicamento ya creado.
-        campoMedicamento.control.value = String(medicamentoId);
+      if (campo === campoMedicamento.control) {
         actualizarMedicamentoSeleccionado();
       }
 
-      const nuevoTratamiento = await crear("tratamientos", {
-        medicamentoId,
-        vecesAlDia,
-        horas,
-        fechaInicio,
-        fechaFin,
-        creadoEn: ahora,
-      });
+      if (campo === campoVeces.control) actualizarCamposHoras();
+      estadoFormulario.textContent = "";
+      validarCampo(campo);
 
-      tratamientosRegistrados.push(nuevoTratamiento);
-      renderizarTratamientos();
+      if (
+        campo === campoFechaInicio.control &&
+        camposTocados.has(campoFechaFin.control)
+      ) {
+        validarCampo(campoFechaFin.control);
+      }
 
-      formulario.reset();
-      campoFechaInicio.control.value = obtenerFechaHoy();
-      actualizarMedicamentoSeleccionado();
-      actualizarCamposHoras();
-      camposTocados.clear();
-      obtenerCampos().forEach((campo) => mostrarError(campo, null));
-      estadoFormulario.textContent = "Tratamiento guardado correctamente.";
-    } catch (error) {
-      console.error("No se pudo guardar el tratamiento:", error);
-      estadoFormulario.textContent = medicamentoCreado
-        ? "El medicamento se ha creado, pero no se ha podido guardar el tratamiento. Inténtalo de nuevo."
-        : "No se ha podido guardar el tratamiento. Inténtalo de nuevo.";
-    } finally {
-      grupo.disabled = false;
-      enviando = false;
       actualizarBotonGuardar();
-    }
+    },
+    { signal }
+  );
+
+  formulario.addEventListener(
+    "input",
+    (evento) => {
+      const campo = evento.target;
+
+      if (!obtenerCampos().includes(campo)) return;
+
+      estadoFormulario.textContent = "";
+      if (campo === campoVeces.control) actualizarCamposHoras();
+
+      if (camposTocados.has(campo)) validarCampo(campo);
+
+      if (
+        campo === campoFechaInicio.control &&
+        camposTocados.has(campoFechaFin.control)
+      ) {
+        validarCampo(campoFechaFin.control);
+      }
+
+      actualizarBotonGuardar();
+    },
+    { signal }
+  );
+
+  formulario.addEventListener(
+    "focusout",
+    (evento) => {
+      const campo = evento.target;
+      if (!obtenerCampos().includes(campo)) return;
+
+      camposTocados.add(campo);
+      validarCampo(campo);
+    },
+    { signal }
+  );
+
+  formulario.addEventListener(
+    "submit",
+    async (evento) => {
+      evento.preventDefault();
+
+      if (enviando || signal?.aborted) return;
+
+      actualizarCamposHoras();
+      obtenerCampos().forEach((campo) => camposTocados.add(campo));
+      const camposInvalidos = obtenerCampos().filter(
+        (campo) => !validarCampo(campo)
+      );
+
+      if (camposInvalidos.length > 0) {
+        actualizarBotonGuardar();
+        camposInvalidos[0].focus();
+        return;
+      }
+
+      const dosis = campoDosis.control.value.trim();
+      const vecesAlDia = Number(campoVeces.control.value);
+      const horas = camposHoras.map((campo) => campo.control.value);
+      const fechaInicio = campoFechaInicio.control.value;
+      const fechaFin = campoFechaFin.control.value || null;
+      const ahora = new Date().toISOString();
+      let medicamentoCreado = false;
+
+      enviando = true;
+      actualizarBotonGuardar();
+      grupo.disabled = true;
+      estadoFormulario.textContent = "Guardando el tratamiento…";
+
+      try {
+        let medicamentoId = campoMedicamento.control.value;
+
+        if (esMedicamentoNuevo()) {
+          const nuevoMedicamento = await crear("medicamentos", {
+            nombre: campoNombreNuevo.control.value.trim(),
+            dosisPrescritaTexto: dosis,
+          });
+          registrarMedicamento(nuevoMedicamento);
+          medicamentoId = nuevoMedicamento.id;
+          medicamentoCreado = true;
+          // No iniciar una nueva escritura desde una instancia desmontada.
+          if (signal?.aborted) return;
+          // Si falla el tratamiento, el reintento usa el medicamento ya creado.
+          campoMedicamento.control.value = String(medicamentoId);
+          actualizarMedicamentoSeleccionado();
+        }
+
+        const nuevoTratamiento = await crear("tratamientos", {
+          medicamentoId,
+          vecesAlDia,
+          horas,
+          fechaInicio,
+          fechaFin,
+          creadoEn: ahora,
+        });
+
+        if (signal?.aborted) return;
+        tratamientosRegistrados.push(nuevoTratamiento);
+        renderizarTratamientos();
+
+        formulario.reset();
+        campoFechaInicio.control.value = obtenerFechaHoy();
+        actualizarMedicamentoSeleccionado();
+        actualizarCamposHoras();
+        camposTocados.clear();
+        obtenerCampos().forEach((campo) => mostrarError(campo, null));
+        estadoFormulario.textContent = "Tratamiento guardado correctamente.";
+      } catch (error) {
+        console.error("No se pudo guardar el tratamiento:", error);
+        estadoFormulario.textContent = medicamentoCreado
+          ? "El medicamento se ha creado, pero no se ha podido guardar el tratamiento. Inténtalo de nuevo."
+          : "No se ha podido guardar el tratamiento. Inténtalo de nuevo.";
+      } finally {
+        grupo.disabled = false;
+        enviando = false;
+        actualizarBotonGuardar();
+      }
+    },
+    { signal }
+  );
+};
+
+export const inicializarMedicacion = async () => {
+  const controlador = new AbortController();
+  await montarMedicacion(document.querySelector(".contenido-seccion"), {
+    signal: controlador.signal,
   });
 };
