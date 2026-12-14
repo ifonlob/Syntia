@@ -401,20 +401,7 @@ por `usuarioId` se aplica en la aplicación; `json-server` no ofrece
 autorización real, transacciones ni aislamiento frente a clientes concurrentes,
 por lo que las comprobaciones del cliente no sustituyen a un servidor seguro.
 
-### 3.8. Informes
-
-**Objetivo:** reunir y presentar la información registrada durante un periodo determinado.
-
-**Información mostrada:**
-
-- Selección del intervalo de fechas.
-- Resumen de los registros incluidos.
-- Síntomas e intensidades registrados.
-- Evolución de los indicadores personales.
-- Información sobre la medicación registrada.
-- Vista preparada para imprimir el informe.
-
-### 3.10. Mi perfil
+### 3.9. Mi perfil
 
 **Objetivo:** consultar y gestionar los datos de la cuenta.
 
