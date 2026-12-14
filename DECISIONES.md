@@ -187,3 +187,12 @@
 - Alternativas consideradas: Mantener las guardas dentro de cada vista y aplicar un modelo híbrido en el que el router redirija y las vistas vuelvan a comprobar el acceso.
 - Consecuencias y limitaciones: El router deberá reaccionar al cierre de sesión desmontando la vista privada activa. Las guardas de navegación no sustituyen las comprobaciones internas de propiedad y validez de las operaciones asíncronas, ni constituyen autorización real en el servidor.
 - Ayuda de la IA: Comparación de estrategias de guardas y preparación del contrato de ciclo de vida de las vistas.
+
+## 2026-12-14 · Documentación del Hito 4: cierre de issues y trabajo con el agente
+
+- Elección: Pedir al agente que cerrara los issues completados (aprobando su plan con la evidencia de PR/commits, incluidos #1, #2 y #4 vía #29) y, después, que añadiera el apartado de Hito 4 al README con el mapa de rutas de la SPA. Actualizar yo misma la rama local `hito4` antes de documentar.
+- Motivo expresado por la estudiante: Dejar el backlog limpio y documentar el Hito 4 sobre la rama ya actualizada.
+- Alternativas consideradas: Cerrar los issues sin contrastar la evidencia de cada PR/commit, y documentar sobre la rama local desactualizada con `db.json` modificado.
+- Cambios realizados por la estudiante: Aprobé el plan de cierre tras revisar la evidencia, expliqué por qué #1, #2 y #4 se cerraban vía #29, y actualicé la rama local (54 commits) resolviendo el estado de `db.json`.
+- Consecuencias y limitaciones: El backlog queda a cero; el cierre se apoyó en las PR fusionadas y los commits, sin reverificar la app en `origin/hito4`. La documentación se escribe sobre `origin/hito4` sincronizado.
+- Ayuda de la IA: Inspeccionó issues, PR, commits y el router; propuso el plan de cierre y el mapa de rutas real desde `assets/js/router.js`; ejecutó los cierres tras mi aprobación.

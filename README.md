@@ -80,6 +80,23 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 | Guardar la sesión en `sessionStorage` y actualizar la cabecera al entrar o salir sin recargar. | Hecho  |
 | Mostrar las acciones de edición y borrado del perfil solo con una sesión activa.               | Hecho  |
 
+### Hito 4 - SPA y cierre de funcionalidades
+
+| Tarea                                                                                                         | Estado |
+| ------------------------------------------------------------------------------------------------------------- | ------ |
+| Transformar la aplicación en una SPA con documento único y rutas hash (#29).                                  | Hecho  |
+| Consultar el historial, la medicación y los síntomas sin recargar el documento (#1, #2, #4).                  | Hecho  |
+| Guardar y editar entradas diarias con síntomas y medicación (#3).                                             | Hecho  |
+| Desactivar el envío de formularios con datos inválidos (#5).                                                  | Hecho  |
+| Acceder a Nuevo Registro desde Inicio e Historial (#7).                                                       | Hecho  |
+| Impedir que el historial se desplace con el detalle abierto (#9).                                             | Hecho  |
+| Consultar el historial en páginas de 10 entradas desde la API (#11).                                          | Hecho  |
+| Retirar Calendario y la sección independiente de Preferencias de la navegación (#13, #15).                    | Hecho  |
+| Registrar el tratamiento actual desde Medicación (#17).                                                       | Hecho  |
+| Registrar medicamentos independientes y configurar horarios de tratamientos (#19).                            | Hecho  |
+| Consultar síntomas por categorías y añadir nuevos al catálogo (#20).                                          | Hecho  |
+| Visualizar la evolución semanal, asociar las entradas a su usuario y eliminar cuentas con sus datos (#22, #23, #24). | Hecho  |
+
 ## 3. Mapa de pantallas
 
 Syntia contará con diferentes vistas organizadas en torno a la consulta y gestión de la información diaria del usuario.
@@ -567,11 +584,49 @@ Cuando envío el formulario de Contacto, hago un `POST` a `http://localhost:3000
 
 En cambio, para mostrar la ayuda hago un `GET` a `./assets/ayuda.txt`. La URL apunta al fichero, no envío cuerpo y la respuesta es texto plano. La leo con `respuesta.text()` y la pongo en la página con `textContent`.
 
-## 7. Puesta en marcha
+## 7. Hito 4
+
+### 7.1. Qué ha cambiado al pasar a una SPA
+
+Antes cada pantalla era un documento HTML separado y navegar recargaba el documento. Ahora `index.html` es el único documento y el router de `assets/js/router.js` escucha el evento `hashchange`: al cambiar la parte `#/...` de la URL monta la vista correspondiente en el contenedor `#vista-router` sin recargar la página. Así funcionan el enlace directo, la recarga manual y los botones Atrás y Adelante del navegador, y cada vista se monta llamando a su función (`montarHistorial`, `montarMedicacion`, etc.) con un contexto `{ signal, navegar }`.
+
+Elegí rutas hash porque la aplicación se despliega en GitHub Pages, donde no hay rewrites de servidor que resuelvan rutas limpias. La contrapartida es que la URL conserva el `#` y que el router tiene que gestionar el título de la pestaña, el foco y el enlace activo de la navegación.
+
+### 7.2. Mapa de rutas
+
+| Ruta                          | Vista                                          | Acceso                                              |
+| ----------------------------- | ---------------------------------------------- | --------------------------------------------------- |
+| Sin `#`, `#/` o `#/inicio`    | Inicio                                         | Privada: sin sesión redirige a `#/login`            |
+| `#/login`                     | Iniciar sesión                                 | Invitados: con sesión redirige a `#/inicio`         |
+| `#/registro`                  | Crear cuenta                                   | Invitados: con sesión redirige a `#/inicio`         |
+| `#/registro?editar=1`         | Editar perfil                                  | Privada                                             |
+| `#/contacto`                  | Contacto                                       | Pública                                             |
+| `#/historial`                 | Historial de registros                         | Privada                                             |
+| `#/medicacion`                | Medicación                                     | Privada                                             |
+| `#/mensajes`                  | Mensajes enviados                              | Privada                                             |
+| `#/nuevo-registro`            | Nueva entrada diaria                            | Privada                                             |
+| `#/perfil`                    | Mi perfil                                      | Privada                                             |
+| `#/sintomas`                  | Síntomas                                       | Privada                                             |
+| `#/evolucion`                 | Evolución                                      | Privada                                             |
+| Cualquier otra ruta           | Página no encontrada (vista 404 del router)    | El enlace de vuelta va a `#/inicio` o a `#/login` según haya sesión |
+
+### 7.3. Guardas de sesión en el router
+
+Cada ruta declara su acceso (`publica`, `invitados` o `privada`) en la tabla del router, y `resolverRuta` aplica las guardas de forma centralizada: una ruta privada sin sesión redirige a `#/login`, y una ruta de invitados con sesión redirige a `#/inicio`. La ruta `#/registro?editar=1` se trata como privada porque editar el perfil solo tiene sentido con la sesión iniciada. El router también escucha el cierre de sesión: si la vista activa es privada, aborta su controlador y navega a `#/login`, salvo que la vista declare que no puede salir todavía (por ejemplo, si conserva un diario de recuperación).
+
+Estas guardas solo controlan la navegación. Como ya expliqué en el apartado 6.3, la sesión guardada en `sessionStorage` es simulada y no constituye autorización real: quien llamara directamente a la API seguiría pudiendo leer o modificar datos, porque `json-server` no comprueba ninguna sesión.
+
+### 7.4. Ciclo de vida de las vistas
+
+Al entrar en una ruta, el router aborta el controlador de la visita anterior y crea uno nuevo con un token de intento. Cada vista recibe ese `signal` para cancelar sus peticiones en curso, y el token permite ignorar la respuesta de una vista si el usuario cambia de ruta (o de cuenta) mientras la respuesta todavía está en camino. Así, entrar y salir repetidamente de una vista no acumula listeners ni respuestas obsoletas.
+
+Si una vista devuelve `puedeSalir`, el router le pregunta antes de cambiar de ruta y cancela la navegación si la respuesta es negativa, restaurando la URL anterior. Si declara estar `bloqueado` (por ejemplo, a mitad de una operación de recuperación), el evento `beforeunload` también impide cerrar o recargar la pestaña hasta que la operación termine.
+
+## 8. Puesta en marcha
 
 Para arrancar el proyecto se necesita tener Node.js y npm instalados. En una terminal escribe:
 
-### 7.1. Instalar las dependencias
+### 8.1. Instalar las dependencias
 
 ```bash
 npm install
@@ -580,7 +635,7 @@ npm install
 Esto instala las herramientas de desarrollo, incluido `json-server` en su
 versión `0.17.4`.
 
-### 7.2. Arrancar la API falsa
+### 8.2. Arrancar la API falsa
 
 ```bash
 npm run api
@@ -604,7 +659,7 @@ Cada colección tiene su propia ruta:
 Para consultar un registro concreto, añade su identificador a la ruta. Por
 ejemplo: `http://localhost:3000/entradasDiarias/entrada-001`.
 
-### 7.3. Abrir la web
+### 8.3. Abrir la web
 
 En VS Code, abre `index.html` con la extensión Live Server. La configuración
 de `.vscode/settings.json` ignora `db.json` para que las escrituras de la API
