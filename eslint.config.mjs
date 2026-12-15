@@ -6,6 +6,7 @@ export default [
   {
     ignores: [
       "node_modules/**",
+      ".opencode/skills/impeccable/**",
       "dist/**",
       "build/**",
       "assets/vendor/chart.js/chart.umd.min.js",

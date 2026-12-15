@@ -8,6 +8,10 @@ license: MIT
 
 Aplica el AGENTS.md del estudio para las convenciones del proyecto, las ramas, los permisos y las skills técnicas. Busca los hechos en la issue, el código, las pruebas y la documentación. Habla en español. Deja en la conversación de OpenCode la propuesta de la persona, su elección y las aprobaciones. Usa las marcas entre corchetes que aparecen abajo.
 
+## Modalidad de trabajo
+
+En Syntia, comprueba primero si se cumplen las condiciones de [AGENTS.md, §1.1](../../../AGENTS.md#11-modo-autónomo-con-goal). Solo con un objetivo `/goal` activo, aplica esa sección en lugar de las pausas, rondas de aprobación y defensas intermedias de esta skill. Planifica y verifica cada incremento, resuelve las decisiones técnicas ordinarias dentro del alcance autorizado y agrupa las preguntas de defensa en la entrega final. Conserva los requisitos académicos obligatorios, los controles técnicos y los límites de autorización de Git. Fuera de ese modo sigue íntegramente el procedimiento ordinario.
+
 ## Reglas de oro
 
 1. Tú escribes el código de cada trozo aprobado. La persona decide, aprueba, revisa y explica; no tiene que escribirlo a mano.
