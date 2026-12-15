@@ -15,7 +15,7 @@
   <body class="aplicacion">
     <a class="utilidad-saltar" href="#main-content">Saltar al contenido principal</a>
     <aside class="barra-lateral" aria-label="Navegación de Syntia">
-      <a class="marca" href="index.html" aria-label="Syntia, ir al inicio">
+      <a class="marca" href="#/inicio" aria-label="Syntia, ir al inicio">
         <svg
           class="marca__simbolo"
           aria-hidden="true"
@@ -42,11 +42,7 @@
         <p class="navegacion__rotulo">TU ESPACIO</p>
         <ul class="navegacion__lista">
           <li class="navegacion__elemento">
-            <a
-              class="navegacion__enlace navegacion__enlace--actual"
-              href="index.html"
-              data-section="inicio"
-            >
+            <a class="navegacion__enlace" href="#/inicio" data-section="inicio">
               <svg
                 class="navegacion__icono"
                 aria-hidden="true"
@@ -190,7 +186,7 @@
         <span class="barra-lateral__version">SYNTIA / SEGUIMIENTO PERSONAL</span>
       </footer>
     </aside>
-    <main class="contenido-principal">
+    <main id="main-content" class="contenido-principal" tabindex="-1">
       <header class="cabecera-superior">
         <p class="cabecera-superior__fecha">
           <time id="fecha-actual" datetime="2026-11-16">lunes, 16 de noviembre de 2026</time>
