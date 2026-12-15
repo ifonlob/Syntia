@@ -410,6 +410,10 @@
       var(--space-8);
   }
 
+  :is(.pagina-login, .pagina-registro, .pagina-contacto) .contenido-principal {
+    margin-inline: auto;
+  }
+
   .cuadricula-resumen {
     display: grid;
     grid-template-columns: repeat(12, minmax(0, 1fr));

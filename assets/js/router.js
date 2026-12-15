@@ -105,7 +105,9 @@ export const inicializarRouter = () => {
 
   const marcarEnlaceActivo = (seccion) => {
     document.querySelectorAll(".navegacion__enlace").forEach((enlace) => {
-      if (enlace.dataset.section === seccion) {
+      const activo = enlace.dataset.section === seccion;
+      enlace.classList.toggle("navegacion__enlace--actual", activo);
+      if (activo) {
         enlace.setAttribute("aria-current", "page");
       } else {
         enlace.removeAttribute("aria-current");
@@ -211,7 +213,12 @@ export const inicializarRouter = () => {
 
     const definicionEfectiva =
       rutaBase === "#/registro" && parametros.get("editar") === "1"
-        ? { ...definicion, acceso, titulo: "Editar perfil · Syntia" }
+        ? {
+            ...definicion,
+            acceso,
+            seccion: "perfil",
+            titulo: "Editar perfil · Syntia",
+          }
         : definicion;
 
     aplicarLayout(definicionEfectiva);
@@ -238,6 +245,13 @@ export const inicializarRouter = () => {
     if (conFoco) enfocar(vista.querySelector("h1, h2"));
   };
 
+  // El salto accesible no es una ruta de la SPA.
+  document
+    .querySelector(".utilidad-saltar")
+    ?.addEventListener("click", (evento) => {
+      evento.preventDefault();
+      enfocar(document.querySelector("#main-content"));
+    });
   window.addEventListener("hashchange", () => resolverRuta(true));
   window.addEventListener("beforeunload", (evento) => {
     if (!vistaActual?.bloqueado?.()) return;
