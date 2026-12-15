@@ -13,6 +13,7 @@
 - Alternativas consideradas: Guardar la pauta dentro del medicamento; registrar las tomas como tomadas sin confirmar; crearlas como pendientes.
 - Consecuencias y limitaciones: Se crea una colección nueva en db.json; las horas concretas de cada toma se resolverán en el trozo del premarcado, que depende de #3.
 - Ayuda de la IA: Comparó las alternativas y comprobó las dependencias con #2 y #3 en el código actual.
+
 ## 2026-12-10 · #15 · Preferencias en Mi perfil
 
 - Elección: Retirar Preferencias como pantalla independiente.
@@ -20,6 +21,7 @@
 - Alternativas consideradas: Mantener Preferencias como pantalla independiente.
 - Consecuencias y limitaciones: Mi perfil será la ubicación de los futuros ajustes; este cambio no los implementa.
 - Ayuda de la IA: Identificó los accesos existentes y comprobó que no había una vista funcional que migrar.
+
 ## 2026-12-10 · #11 · Paginar el historial en la API
 
 - Elección: Paginar siempre en `json-server`, incluso con filtros activos.

@@ -47,7 +47,7 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 | Gráficas de evolución         | Representar visualmente la evolución de la intensidad de los síntomas y otros indicadores. | Las gráficas se actualizan según los registros disponibles.                                             |
 | Generación de informes        | Permitir preparar un informe con el historial y los datos registrados durante un periodo.  | El informe recoge correctamente la información del intervalo seleccionado.                              |
 | Impresión de informes         | Incorporar una vista preparada para imprimir los informes.                                 | El documento se presenta correctamente en la vista de impresión.                                        |
-| Configuración de preferencias | Permitir modificar preferencias visuales, como el tema claro u oscuro, desde Mi perfil.     | La interfaz aplica y conserva la preferencia seleccionada.                                              |
+| Configuración de preferencias | Permitir modificar preferencias visuales, como el tema claro u oscuro, desde Mi perfil.    | La interfaz aplica y conserva la preferencia seleccionada.                                              |
 
 ### Hito 2 - Formularios, validación y persistencia
 
@@ -82,19 +82,19 @@ Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su pri
 
 ### Hito 4 - SPA y cierre de funcionalidades
 
-| Tarea                                                                                                         | Estado |
-| ------------------------------------------------------------------------------------------------------------- | ------ |
-| Transformar la aplicación en una SPA con documento único y rutas hash (#29).                                  | Hecho  |
-| Consultar el historial, la medicación y los síntomas sin recargar el documento (#1, #2, #4).                  | Hecho  |
-| Guardar y editar entradas diarias con síntomas y medicación (#3).                                             | Hecho  |
-| Desactivar el envío de formularios con datos inválidos (#5).                                                  | Hecho  |
-| Acceder a Nuevo Registro desde Inicio e Historial (#7).                                                       | Hecho  |
-| Impedir que el historial se desplace con el detalle abierto (#9).                                             | Hecho  |
-| Consultar el historial en páginas de 10 entradas desde la API (#11).                                          | Hecho  |
-| Retirar Calendario y la sección independiente de Preferencias de la navegación (#13, #15).                    | Hecho  |
-| Registrar el tratamiento actual desde Medicación (#17).                                                       | Hecho  |
-| Registrar medicamentos independientes y configurar horarios de tratamientos (#19).                            | Hecho  |
-| Consultar síntomas por categorías y añadir nuevos al catálogo (#20).                                          | Hecho  |
+| Tarea                                                                                                                | Estado |
+| -------------------------------------------------------------------------------------------------------------------- | ------ |
+| Transformar la aplicación en una SPA con documento único y rutas hash (#29).                                         | Hecho  |
+| Consultar el historial, la medicación y los síntomas sin recargar el documento (#1, #2, #4).                         | Hecho  |
+| Guardar y editar entradas diarias con síntomas y medicación (#3).                                                    | Hecho  |
+| Desactivar el envío de formularios con datos inválidos (#5).                                                         | Hecho  |
+| Acceder a Nuevo Registro desde Inicio e Historial (#7).                                                              | Hecho  |
+| Impedir que el historial se desplace con el detalle abierto (#9).                                                    | Hecho  |
+| Consultar el historial en páginas de 10 entradas desde la API (#11).                                                 | Hecho  |
+| Retirar Calendario y la sección independiente de Preferencias de la navegación (#13, #15).                           | Hecho  |
+| Registrar el tratamiento actual desde Medicación (#17).                                                              | Hecho  |
+| Registrar medicamentos independientes y configurar horarios de tratamientos (#19).                                   | Hecho  |
+| Consultar síntomas por categorías y añadir nuevos al catálogo (#20).                                                 | Hecho  |
 | Visualizar la evolución semanal, asociar las entradas a su usuario y eliminar cuentas con sus datos (#22, #23, #24). | Hecho  |
 
 ## 3. Mapa de pantallas
@@ -453,15 +453,15 @@ ese aviso no se presenta como una eliminación completada correctamente.
 
 El menú principal permitirá acceder a las diferentes secciones de Syntia:
 
-| Sección del menú | Pantalla de destino           |
-| ---------------- | ----------------------------- |
-| Inicio           | Panel principal               |
-| Nuevo registro   | Nueva entrada diaria          |
-| Historial        | Historial de registros        |
-| Síntomas         | Catálogo de síntomas          |
-| Medicación       | Catálogo de medicamentos      |
-| Evolución        | Estadísticas y patrones       |
-| Mi perfil        | Acceso a los datos de sesión  |
+| Sección del menú | Pantalla de destino          |
+| ---------------- | ---------------------------- |
+| Inicio           | Panel principal              |
+| Nuevo registro   | Nueva entrada diaria         |
+| Historial        | Historial de registros       |
+| Síntomas         | Catálogo de síntomas         |
+| Medicación       | Catálogo de medicamentos     |
+| Evolución        | Estadísticas y patrones      |
+| Mi perfil        | Acceso a los datos de sesión |
 
 Syntia es una SPA de JavaScript nativo: `index.html` es el único documento y
 el router de `assets/js/router.js` muestra cada vista en su contenedor según la
@@ -581,21 +581,21 @@ Elegí rutas hash porque la aplicación se despliega en GitHub Pages, donde no h
 
 ### 7.2. Mapa de rutas
 
-| Ruta                          | Vista                                          | Acceso                                              |
-| ----------------------------- | ---------------------------------------------- | --------------------------------------------------- |
-| Sin `#`, `#/` o `#/inicio`    | Inicio                                         | Privada: sin sesión redirige a `#/login`            |
-| `#/login`                     | Iniciar sesión                                 | Invitados: con sesión redirige a `#/inicio`         |
-| `#/registro`                  | Crear cuenta                                   | Invitados: con sesión redirige a `#/inicio`         |
-| `#/registro?editar=1`         | Editar perfil                                  | Privada                                             |
-| `#/contacto`                  | Contacto                                       | Pública                                             |
-| `#/historial`                 | Historial de registros                         | Privada                                             |
-| `#/medicacion`                | Medicación                                     | Privada                                             |
-| `#/mensajes`                  | Mensajes enviados                              | Privada                                             |
-| `#/nuevo-registro`            | Nueva entrada diaria                            | Privada                                             |
-| `#/perfil`                    | Mi perfil                                      | Privada                                             |
-| `#/sintomas`                  | Síntomas                                       | Privada                                             |
-| `#/evolucion`                 | Evolución                                      | Privada                                             |
-| Cualquier otra ruta           | Página no encontrada (vista 404 del router)    | El enlace de vuelta va a `#/inicio` o a `#/login` según haya sesión |
+| Ruta                       | Vista                                       | Acceso                                                              |
+| -------------------------- | ------------------------------------------- | ------------------------------------------------------------------- |
+| Sin `#`, `#/` o `#/inicio` | Inicio                                      | Privada: sin sesión redirige a `#/login`                            |
+| `#/login`                  | Iniciar sesión                              | Invitados: con sesión redirige a `#/inicio`                         |
+| `#/registro`               | Crear cuenta                                | Invitados: con sesión redirige a `#/inicio`                         |
+| `#/registro?editar=1`      | Editar perfil                               | Privada                                                             |
+| `#/contacto`               | Contacto                                    | Pública                                                             |
+| `#/historial`              | Historial de registros                      | Privada                                                             |
+| `#/medicacion`             | Medicación                                  | Privada                                                             |
+| `#/mensajes`               | Mensajes enviados                           | Privada                                                             |
+| `#/nuevo-registro`         | Nueva entrada diaria                        | Privada                                                             |
+| `#/perfil`                 | Mi perfil                                   | Privada                                                             |
+| `#/sintomas`               | Síntomas                                    | Privada                                                             |
+| `#/evolucion`              | Evolución                                   | Privada                                                             |
+| Cualquier otra ruta        | Página no encontrada (vista 404 del router) | El enlace de vuelta va a `#/inicio` o a `#/login` según haya sesión |
 
 ### 7.3. Guardas de sesión en el router
 
