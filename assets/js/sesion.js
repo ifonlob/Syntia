@@ -3,10 +3,19 @@
 const claveSesion = "usuarioActivo";
 
 export const EVENTO_SESION = "cambio-sesion";
+export const ANTES_DE_CERRAR = "antes-de-cerrar-sesion";
 
 export const obtenerSesion = () => {
   const sesion = sessionStorage.getItem(claveSesion);
-  return sesion === null ? null : JSON.parse(sesion);
+  if (!sesion) return null;
+  try {
+    const usuario = JSON.parse(sesion);
+    if (typeof usuario?.id === "string" && usuario.id.trim()) return usuario;
+  } catch {
+    // Una sesión incompleta o corrupta no permite abrir vistas privadas.
+  }
+  sessionStorage.removeItem(claveSesion);
+  return null;
 };
 
 export const iniciarSesion = ({ id, nombreUsuario }) => {
@@ -37,7 +46,10 @@ export const inicializarCabeceraSesion = () => {
   botonCerrar.type = "button";
   botonCerrar.classList.add("enlace-texto", "sesion-cabecera__cerrar");
   botonCerrar.textContent = "Cerrar sesión";
-  botonCerrar.addEventListener("click", cerrarSesion);
+  botonCerrar.addEventListener("click", () => {
+    const aviso = new Event(ANTES_DE_CERRAR, { cancelable: true });
+    if (document.dispatchEvent(aviso)) cerrarSesion();
+  });
 
   const mostrarSesion = () => {
     const usuario = obtenerSesion();
@@ -45,8 +57,6 @@ export const inicializarCabeceraSesion = () => {
     if (usuario) {
       nombre.textContent = usuario.nombreUsuario ?? "Sesión iniciada";
       cabecera.replaceChildren(nombre, botonCerrar);
-    } else if (document.body.dataset.page === "login") {
-      cabecera.replaceChildren();
     } else {
       const focoEnCerrar = document.activeElement === botonCerrar;
       cabecera.replaceChildren(enlaceAcceso);

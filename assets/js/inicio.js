@@ -1,0 +1,131 @@
+import { obtenerAparicionesPorEntradas, obtenerTodos } from "./almacen.js";
+import { obtenerSesion } from "./sesion.js";
+import { obtenerFechaHoy } from "./validacion.js";
+
+const elemento = (etiqueta, clase, texto) => {
+  const nodo = document.createElement(etiqueta);
+  nodo.className = clase;
+  nodo.textContent = texto;
+  return nodo;
+};
+
+const mostrarSemana = (entradas) => {
+  const fechas = new Set(entradas.map((entrada) => entrada.fecha));
+  const hoy = new Date();
+  let total = 0;
+  document.querySelectorAll(".actividad-semanal__dia").forEach((fila, i) => {
+    const dia = new Date(hoy);
+    dia.setDate(hoy.getDate() - 6 + i);
+    const registrado = fechas.has(dia.toLocaleDateString("sv-SE"));
+    if (registrado) total++;
+    fila.querySelector(".actividad-semanal__etiqueta").textContent = "DLMXJVS"[
+      dia.getDay()
+    ];
+    const barra = fila.querySelector(".actividad-semanal__barra");
+    barra.classList.toggle("actividad-semanal__barra--registrada", registrado);
+    barra.classList.toggle("actividad-semanal__barra--vacia", !registrado);
+    fila.setAttribute(
+      "aria-label",
+      `${dia.toLocaleDateString("es-ES")}: ${registrado ? "con registro" : "sin registro"}`
+    );
+  });
+  document.querySelector(".actividad-semanal__total").textContent =
+    `${total} de 7 días con registro`;
+};
+
+export const montarInicio = (signal) => {
+  const propietario = obtenerSesion().id;
+  const fecha = document.querySelector(".tarjeta-entrada__fecha");
+  const sintomas = document.querySelector(".tarjeta-sintomas__lista");
+  const recientes = document.querySelector(".actividad-reciente ul");
+  const total = document.querySelector(".actividad-semanal__total");
+  const metricas = document.querySelectorAll(".metricas-ultimo__valor");
+  const limpiar = () => {
+    fecha.removeAttribute("datetime");
+    fecha.textContent = "";
+    sintomas.replaceChildren();
+    recientes.replaceChildren();
+    metricas.forEach((valor) => valor.replaceChildren("—"));
+    mostrarSemana([]);
+    total.textContent = "";
+  };
+  signal.addEventListener("abort", limpiar, { once: true });
+
+  const vigente = () => !signal.aborted && obtenerSesion()?.id === propietario;
+  const cargar = async () => {
+    limpiar();
+    fecha.textContent = "Consultando tus registros…";
+    total.textContent = "Calculando actividad…";
+    try {
+      const datos = await obtenerTodos("entradasDiarias", {
+        usuarioId: propietario,
+        fecha_lte: obtenerFechaHoy(),
+        _sort: "fecha,id",
+        _order: "desc,asc",
+      });
+      if (!vigente()) return;
+      const entradas = datos.filter(
+        (dato) => String(dato.usuarioId) === propietario
+      );
+      const ultima = entradas[0];
+      const apariciones = ultima
+        ? await obtenerAparicionesPorEntradas([ultima])
+        : [];
+      if (!vigente()) return;
+      mostrarSemana(entradas);
+      if (!ultima) {
+        fecha.textContent = "Aún no tienes registros.";
+        recientes.append(
+          elemento("li", "estado-vacio", "Todavía no hay registros.")
+        );
+      } else {
+        fecha.dateTime = ultima.fecha;
+        fecha.textContent = ultima.fecha;
+        metricas[0].textContent = `${ultima.horasSueno} h`;
+        [ultima.nivelEnergia, ultima.nivelEstres].forEach((nivel, i) => {
+          const escala = elemento("ol", "escala-puntos", "");
+          escala.setAttribute("aria-hidden", "true");
+          for (let punto = 1; punto <= 10; punto++) {
+            const marca = elemento("li", "escala-puntos__punto", "");
+            marca.classList.toggle(
+              "escala-puntos__punto--activo",
+              punto <= nivel
+            );
+            escala.append(marca);
+          }
+          metricas[i + 1].replaceChildren(`${nivel}/10`, escala);
+        });
+      }
+      entradas.slice(0, 3).forEach((entrada) => {
+        recientes.append(
+          elemento(
+            "li",
+            "lista-historial__elemento",
+            `${entrada.fecha} · Sueño: ${entrada.horasSueno} h`
+          )
+        );
+      });
+      if (!apariciones.length)
+        sintomas.append(
+          elemento("li", "estado-vacio", "Sin síntomas registrados.")
+        );
+      apariciones.forEach((dato) => {
+        sintomas.append(
+          elemento(
+            "li",
+            "tarjeta-sintomas__elemento",
+            `${dato.nombreRegistrado} · ${dato.intensidad}/10`
+          )
+        );
+      });
+    } catch {
+      if (!vigente()) return;
+      limpiar();
+      fecha.textContent = "No se pudo cargar el resumen.";
+      const boton = elemento("button", "enlace-texto", "Reintentar");
+      boton.addEventListener("click", cargar, { once: true, signal });
+      total.append(boton);
+    }
+  };
+  cargar();
+};

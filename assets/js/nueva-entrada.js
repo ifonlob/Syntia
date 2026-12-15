@@ -248,7 +248,8 @@ export const montarNuevaEntrada = async (
     Boolean(usuarioId) && obtenerSesion()?.id === usuarioId;
   const comprobarVigencia = () => {
     const version = versionSesion;
-    return () => version === versionSesion && sesionValida();
+    return () =>
+      !signal?.aborted && version === versionSesion && sesionValida();
   };
   const recuperacionPendiente = () => recuperaciones.get(usuarioId);
   const altaDisponible = () =>
@@ -980,7 +981,7 @@ export const montarNuevaEntrada = async (
       !guardado &&
       hayCambiosEdicion() &&
       !window.confirm(
-        "Tienes cambios sin guardar. Si vuelves al historial, se descartarán y la entrada original permanecerá intacta."
+        "Tienes cambios sin guardar. Si sales, se descartarán y la entrada original permanecerá intacta."
       )
     ) {
       return false;
@@ -990,7 +991,6 @@ export const montarNuevaEntrada = async (
 
   const volverAlHistorial = () => {
     if (enviando || recuperacionPendiente()) return;
-    document.removeEventListener(EVENTO_SESION, cambiarSesion);
     // El router vuelve a consultar confirmarSalida antes de desmontar.
     navegar?.("#/historial");
   };
@@ -1105,15 +1105,7 @@ export const montarNuevaEntrada = async (
 
   botonCancelarEdicion.addEventListener("click", () => {
     if (!editando || !formularioDisponible()) return;
-    if (
-      hayCambiosEdicion() &&
-      !window.confirm(
-        "Tienes cambios sin guardar. Si cancelas, se descartarán y la entrada original permanecerá intacta."
-      )
-    ) {
-      return;
-    }
-    volverAlHistorial(false);
+    volverAlHistorial();
   });
 
   const reanudarVista = () => {
@@ -1174,7 +1166,9 @@ export const montarNuevaEntrada = async (
   };
 
   const cambiarSesion = () => {
-    usuarioId = obtenerSesion()?.id ?? null;
+    const siguienteId = obtenerSesion()?.id ?? null;
+    if (usuarioId === siguienteId) return;
+    usuarioId = siguienteId;
     versionSesion++;
     limpiarVista();
     return reanudarVista();
@@ -1386,10 +1380,13 @@ export const montarNuevaEntrada = async (
     }
   });
 
-  await cambiarSesion();
+  void cambiarSesion();
 
   return {
     puedeSalir: confirmarSalida,
-    bloqueado: () => enviando || Boolean(recuperacionPendiente()),
+    bloqueado: () =>
+      enviando ||
+      recuperaciones.size > 0 ||
+      (editando && !guardado && hayCambiosEdicion()),
   };
 };

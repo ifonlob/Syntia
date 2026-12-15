@@ -1,6 +1,8 @@
 import { montarContacto } from "./contacto.js";
 import { montarEvolucion } from "./evolucion.js";
 import { montarHistorial } from "./historial.js";
+import { montarInicio } from "./inicio.js";
+import { obtenerFechaHoy } from "./validacion.js";
 import { montarLogin } from "./login.js";
 import { montarMedicacion } from "./medicacion.js";
 import { montarMensajes } from "./mensajes.js";
@@ -8,7 +10,7 @@ import { montarNuevaEntrada } from "./nueva-entrada.js";
 import { montarPerfil } from "./perfil.js";
 import { montarRegistro } from "./registro.js";
 import { montarSintomas } from "./sintomas.js";
-import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
+import { ANTES_DE_CERRAR, EVENTO_SESION, obtenerSesion } from "./sesion.js";
 
 const rutas = {
   "#/login": {
@@ -91,6 +93,11 @@ export const inicializarRouter = () => {
   };
 
   const aplicarLayout = (definicion) => {
+    const fecha = document.querySelector("#fecha-actual");
+    fecha.dateTime = obtenerFechaHoy();
+    fecha.textContent = new Date().toLocaleDateString("es-ES", {
+      dateStyle: "full",
+    });
     const esPublica =
       definicion?.acceso === "publica" || definicion?.acceso === "invitados";
     if (barraLateral) barraLateral.hidden = esPublica;
@@ -124,9 +131,7 @@ export const inicializarRouter = () => {
 
   const mostrarInicio = (conFoco) => {
     controlador?.abort();
-    controlador = undefined;
-    vistaActual = null;
-    rutaVigente = window.location.hash;
+    controlador = new AbortController();
     token++;
     vista.hidden = true;
     vista.replaceChildren();
@@ -134,12 +139,11 @@ export const inicializarRouter = () => {
     aplicarLayout(null);
     document.title = "Inicio · Syntia";
     marcarEnlaceActivo("inicio");
+    montarInicio(controlador.signal);
     if (conFoco) enfocar(document.querySelector(".bienvenida__titulo"));
   };
 
   const mostrar404 = () => {
-    vistaActual = null;
-    rutaVigente = window.location.hash;
     aplicarLayout(obtenerSesion() ? null : rutas["#/login"]);
     mostrarBloquesInicio(false);
     vista.hidden = false;
@@ -162,6 +166,8 @@ export const inicializarRouter = () => {
   };
 
   const accesoDe = (rutaBase, parametros) => {
+    if (!rutaBase || rutaBase === "#/" || rutaBase === "#/inicio")
+      return "privada";
     if (rutaBase === "#/registro" && parametros.get("editar") === "1") {
       return "privada";
     }
@@ -173,7 +179,7 @@ export const inicializarRouter = () => {
     const [rutaBase, query = ""] = rutaCompleta.split("?");
     const parametros = new URLSearchParams(query);
 
-    if (vistaActual?.puedeSalir && !(await vistaActual.puedeSalir())) {
+    if (vistaActual?.puedeSalir && !vistaActual.puedeSalir()) {
       window.history.replaceState(
         null,
         "",
@@ -182,11 +188,18 @@ export const inicializarRouter = () => {
       return;
     }
 
+    const acceso = accesoDe(rutaBase, parametros);
+    if (acceso === "privada" && !obtenerSesion()) {
+      window.location.replace("#/login");
+      return;
+    }
+    if (acceso === "invitados" && obtenerSesion()) {
+      window.location.replace("#/inicio");
+      return;
+    }
+    vistaActual = null;
+    rutaVigente = rutaCompleta;
     if (!rutaCompleta || rutaCompleta === "#/" || rutaBase === "#/inicio") {
-      if (!obtenerSesion()) {
-        navegar("#/login");
-        return;
-      }
       mostrarInicio(conFoco);
       return;
     }
@@ -198,16 +211,6 @@ export const inicializarRouter = () => {
 
     if (!definicion) {
       mostrar404();
-      return;
-    }
-
-    const acceso = accesoDe(rutaBase, parametros);
-    if (acceso === "privada" && !obtenerSesion()) {
-      navegar("#/login");
-      return;
-    }
-    if (acceso === "invitados" && obtenerSesion()) {
-      navegar("#/inicio");
       return;
     }
 
@@ -228,12 +231,42 @@ export const inicializarRouter = () => {
     document.title = definicionEfectiva.titulo;
     marcarEnlaceActivo(definicionEfectiva.seccion);
 
-    const contexto = { signal: controlador.signal, navegar };
-    const montaje =
-      rutaBase === "#/registro" && parametros.get("editar") === "1"
-        ? await montarRegistro(vista, { ...contexto, modoEdicion: true })
-        : await definicion.montar(vista, contexto);
-    if (miToken !== token || controlador.signal.aborted) return;
+    const { signal } = controlador;
+    const contexto = {
+      signal,
+      navegar:
+        acceso === "invitados"
+          ? (ruta) => window.location.replace(ruta)
+          : navegar,
+    };
+    const carga = document.createElement("p");
+    carga.setAttribute("role", "status");
+    carga.textContent = "Cargando…";
+    vista.append(carga);
+    let montaje;
+    try {
+      montaje =
+        rutaBase === "#/registro" && parametros.get("editar") === "1"
+          ? await montarRegistro(vista, { ...contexto, modoEdicion: true })
+          : await definicion.montar(vista, contexto);
+    } catch (error) {
+      if (signal.aborted) return;
+      controlador.abort();
+      console.error("No se pudo cargar la vista:", error);
+      const aviso = document.createElement("h2");
+      aviso.textContent = "No se pudo cargar la vista.";
+      const boton = document.createElement("button");
+      boton.className = "boton boton--principal";
+      boton.textContent = "Reintentar";
+      boton.addEventListener("click", () => resolverRuta(true), {
+        once: true,
+      });
+      vista.replaceChildren(aviso, boton);
+      enfocar(aviso);
+      return;
+    }
+    carga.remove();
+    if (miToken !== token || signal.aborted) return;
     vistaActual =
       montaje?.puedeSalir || montaje?.bloqueado
         ? {
@@ -242,7 +275,8 @@ export const inicializarRouter = () => {
           }
         : null;
     rutaVigente = rutaCompleta;
-    if (conFoco) enfocar(vista.querySelector("h1, h2"));
+    if (conFoco && !vista.contains(document.activeElement))
+      enfocar(vista.querySelector("h1, h2"));
   };
 
   // El salto accesible no es una ruta de la SPA.
@@ -253,21 +287,41 @@ export const inicializarRouter = () => {
       enfocar(document.querySelector("#main-content"));
     });
   window.addEventListener("hashchange", () => resolverRuta(true));
+  document.addEventListener(ANTES_DE_CERRAR, (evento) => {
+    if (vistaActual?.puedeSalir && !vistaActual.puedeSalir()) {
+      evento.preventDefault();
+    } else {
+      vistaActual = null;
+    }
+  });
   window.addEventListener("beforeunload", (evento) => {
     if (!vistaActual?.bloqueado?.()) return;
     evento.preventDefault();
     evento.returnValue = "";
   });
+  let propietario = obtenerSesion()?.id;
   document.addEventListener(EVENTO_SESION, () => {
     const [rutaBase, query = ""] = window.location.hash.split("?");
     const acceso = accesoDe(rutaBase, new URLSearchParams(query));
     const sesion = obtenerSesion();
+    const cambio = propietario !== sesion?.id;
+    propietario = sesion?.id;
     if (acceso === "privada" && !sesion) {
       // Si la vista conserva un diario de recuperación, no se desmonta:
       // su propio listener de sesión refleja el cierre y podrá reanudar.
-      if (vistaActual?.puedeSalir && !vistaActual.puedeSalir()) return;
+      if (vistaActual?.bloqueado?.()) return;
+      vistaActual = null;
       controlador?.abort();
-      navegar("#/login");
+      window.location.replace("#/login");
+    } else if (acceso === "invitados" && cambio && !sesion) {
+      resolverRuta(false);
+    } else if (
+      cambio &&
+      ["", "#/", "#/inicio", "#/sintomas", "#/mensajes", "#/contacto"].includes(
+        rutaBase
+      )
+    ) {
+      resolverRuta(false);
     }
     // En rutas de invitados no se redirige aquí: el propio login/registro
     // navega al terminar, para no interrumpir su temporizador ni su mensaje.

@@ -1120,6 +1120,8 @@
     max-inline-size: 70ch;
     font-size: 0.7rem;
   }
+  .pagina-login .cabecera-superior a[href="#/login"],
+  #vista-router [hidden],
   .bienvenida[hidden],
   .cuadricula-resumen[hidden],
   .pie-pagina[hidden],

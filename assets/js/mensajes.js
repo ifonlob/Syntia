@@ -2,12 +2,18 @@
 
 import { obtenerTodos, borrar } from "./almacen.js";
 import { cargarMensajes } from "./ui.js";
+import { obtenerSesion } from "./sesion.js";
 
 const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
   if (!contenedor || signal?.aborted) return;
 
-  let mensajes = await obtenerTodos("mensajes");
-  if (signal?.aborted) return;
+  const usuarioId = obtenerSesion()?.id;
+  if (!usuarioId) return;
+  const datos = await obtenerTodos("mensajes", { usuarioId, usuarioId_ne: "" });
+  if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
+  let mensajes = datos.filter(
+    (mensaje) => String(mensaje.usuarioId) === usuarioId
+  );
   cargarMensajes(mensajes);
   contenedor.append(estadoSeccion);
 
@@ -25,6 +31,11 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
       if (!confirm("¿Estás seguro de que quieres borrar este mensaje?")) return;
 
       const id = tarjeta.dataset.mensajeId;
+      if (
+        obtenerSesion()?.id !== usuarioId ||
+        !mensajes.some((mensaje) => String(mensaje.id) === id)
+      )
+        return;
       const botonesBorrar = contenedor.querySelectorAll(selectorBorrar);
       botonesBorrar.forEach((boton) => (boton.disabled = true));
       estadoSeccion.textContent = "Borrando mensaje…";

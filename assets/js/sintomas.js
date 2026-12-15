@@ -1,4 +1,5 @@
 import { crear, obtenerTodos } from "./almacen.js";
+import { obtenerSesion } from "./sesion.js";
 import { cargarListadoDeSintomas } from "./ui.js";
 import {
   normalizarNombreSintoma,
@@ -9,13 +10,21 @@ import {
 export const montarSintomas = async (contenedor, { signal } = {}) => {
   if (!contenedor || signal?.aborted) return;
 
-  const [entradasDiarias, definiciones, aparicionesSintomas] =
-    await Promise.all([
-      obtenerTodos("entradasDiarias"),
-      obtenerTodos("definicionesSintomas"),
-      obtenerTodos("aparicionesSintomas"),
-    ]);
-  if (signal?.aborted) return;
+  const usuarioId = obtenerSesion()?.id;
+  if (!usuarioId) return;
+  const [entradas, definiciones, apariciones] = await Promise.all([
+    obtenerTodos("entradasDiarias", { usuarioId }),
+    obtenerTodos("definicionesSintomas"),
+    obtenerTodos("aparicionesSintomas"),
+  ]);
+  if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
+  const entradasDiarias = entradas.filter(
+    (entrada) => String(entrada.usuarioId) === usuarioId
+  );
+  const propias = new Set(entradasDiarias.map((entrada) => String(entrada.id)));
+  const aparicionesSintomas = apariciones.filter((dato) =>
+    propias.has(String(dato.entradaId))
+  );
   let sintomas = definiciones;
   let categorias = [];
   let guardando = false;
@@ -172,6 +181,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
         actualizarCatalogo();
         estado.textContent = "Síntoma guardado correctamente.";
       } catch (error) {
+        if (signal?.aborted) return;
         console.error("No se pudo guardar el síntoma:", error);
         estado.dataset.error = "true";
         estado.textContent =

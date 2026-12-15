@@ -69,11 +69,9 @@ const montarFormularioRegistro = async (
       usuarioEnEdicion = await obtenerPorId("usuarios", usuarioId);
     } catch (error) {
       if (signal?.aborted || !comprobarSesionEdicion()) return;
-
+      if (error.status !== 404) throw error;
       estadoRegistro.textContent =
-        error.status === 404
-          ? "No se ha encontrado el usuario que quieres editar."
-          : "No se han podido cargar los datos de tu perfil. Recarga la página para volver a intentarlo.";
+        "No se ha encontrado el usuario que quieres editar.";
       return;
     }
 
@@ -275,6 +273,7 @@ const montarFormularioRegistro = async (
 
       if (signal?.aborted) return;
       if (modoEdicion && !comprobarSesionEdicion()) return;
+      if (!modoEdicion && obtenerSesion()) return;
       if (!modoEdicion) limpiarFormulario();
 
       try {
@@ -310,6 +309,15 @@ export const montarRegistro = async (
   const plantilla = document.querySelector("#plantilla-registro");
   if (!contenedor || !plantilla || signal?.aborted) return;
   contenedor.replaceChildren(plantilla.content.cloneNode(true));
+  if (modoEdicion) {
+    contenedor.querySelector("#titulo-registro").textContent = "Editar perfil";
+    contenedor.querySelector(".registro__descripcion").textContent =
+      "Revisa los datos de tu cuenta.";
+    contenedor.querySelector("#titulo-formulario-registro").textContent =
+      "Datos personales";
+    contenedor.querySelector(".registro__texto-formulario").textContent =
+      "Actualiza los campos que hayan cambiado.";
+  }
   await montarFormularioRegistro(
     contenedor.querySelector("#formulario-registro"),
     { signal, navegar, modoEdicion }

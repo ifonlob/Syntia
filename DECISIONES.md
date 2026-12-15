@@ -206,3 +206,19 @@
 - Alternativas consideradas: Limitar el filtro a Historial o descartar filas después de paginar, lo que no corrige el total.
 - Consecuencias y limitaciones: JSON Server 0.17 excluye entradas sin propietario antes de contar. No proporciona autorización real.
 - Ayuda de la IA: Trasladó el cambio local al acceso común y probó datos históricos y dos propietarios ficticios.
+
+## 2026-12-15 · #35 · Ciclo de vida y aislamiento en la SPA
+
+- Elección: Montar Inicio con su propia señal, limpiar al salir y validar la sesión antes de pintar. Aplicar las guardas también a Inicio y consultar la salida antes del cierre manual de sesión.
+- Motivo expresado por la estudiante: Verificar actualización, aislamiento y respuestas obsoletas conservando recuperación y cambios pendientes.
+- Alternativas consideradas: Mantener el panel estático o recargar el documento, perdiendo estado temporal.
+- Consecuencias y limitaciones: Las lecturas tardías no actualizan una vista desmontada. Las escrituras no se cancelan a mitad de una compensación. La recuperación sigue en memoria.
+- Ayuda de la IA: Reprodujo los fallos, implementó el montaje y ensayó errores de red y cancelación en Chrome.
+
+## 2026-12-15 · #35 · Propiedad de los mensajes y recuentos
+
+- Elección: Añadir `usuarioId` a los nuevos mensajes con sesión y limitar la consulta y el borrado en la interfaz a mensajes propios. Separar las cookies de contacto y calcular las apariciones del catálogo con entradas propias.
+- Motivo expresado por la estudiante: Comprobar el aislamiento de usuarios y mantener intactos los datos históricos.
+- Alternativas consideradas: Mostrar la colección completa expone consultas ajenas. Deducir la propiedad por email no acredita la sesión del envío.
+- Consecuencias y limitaciones: Sin migración. Los mensajes anónimos o sin propietario no se muestran en listas privadas. La sesión simulada no protege la API.
+- Ayuda de la IA: Identificó las lecturas globales, aplicó el filtro y comprobó el cambio entre cuentas ficticias.
