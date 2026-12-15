@@ -189,7 +189,7 @@
     <main id="main-content" class="contenido-principal" tabindex="-1">
       <header class="cabecera-superior">
         <p class="cabecera-superior__fecha">
-          <time id="fecha-actual" datetime="2026-11-16">lunes, 16 de noviembre de 2026</time>
+          <time id="fecha-actual"></time>
         </p>
         <div class="sesion-cabecera" data-sesion-cabecera></div>
       </header>
@@ -256,9 +256,7 @@
             <section class="tarjeta-entrada__encabezado" aria-label="Fecha del último registro">
               <p class="texto-ceja">TU PUNTO DE PARTIDA</p>
               <h2 class="titulo-tarjeta">Tu último registro</h2>
-              <time class="tarjeta-entrada__fecha" datetime="2026-11-16"
-                >Consultando tus registros…</time
-              >
+              <time class="tarjeta-entrada__fecha" role="status">Consultando tus registros…</time>
             </section>
             <a
               class="enlace-texto tarjeta-entrada__enlace"
@@ -352,7 +350,7 @@
             ></span>
             <section class="tarjeta-sintomas__encabezado" aria-label="Síntomas del último registro">
               <p class="texto-ceja">ESCUCHA A TU CUERPO</p>
-              <h2 class="titulo-tarjeta">Síntomas registrados</h2>
+              <h2 class="titulo-tarjeta" id="symptoms-title">Síntomas registrados</h2>
             </section>
           </header>
           <ul class="tarjeta-sintomas__lista">
@@ -518,7 +516,11 @@
       </footer>
       <section id="vista-router" class="contenido-seccion" hidden></section>
     </main>
-    <dialog class="dialogo-detalles" id="dialogo-detalles">
+    <dialog
+      class="dialogo-detalles"
+      id="dialogo-detalles"
+      aria-labelledby="dialogo-detalles-titulo"
+    >
       <header class="dialogo-detalles__cabecera">
         <section class="dialogo-detalles__identificacion">
           <h2 class="dialogo-detalles__titulo" id="dialogo-detalles-titulo">

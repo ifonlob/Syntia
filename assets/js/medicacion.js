@@ -102,7 +102,7 @@ const mostrarError = (campo, mensajeError) => {
   campo.setAttribute("aria-invalid", String(Boolean(mensajeError)));
 };
 
-const crearFormularioMedicamento = (alGuardar) => {
+const crearFormularioMedicamento = (alGuardar, signal) => {
   const formulario = crearElemento("form", "formulario-medicacion");
   formulario.method = "post";
   formulario.noValidate = true;
@@ -196,12 +196,14 @@ const crearFormularioMedicamento = (alGuardar) => {
         nombre: campoNombre.control.value.trim(),
         dosisPrescritaTexto: campoDosis.control.value.trim(),
       });
+      if (signal?.aborted) return;
       alGuardar(medicamento);
       formulario.reset();
       camposTocados.clear();
       campos.forEach((campo) => mostrarError(campo, null));
       estado.textContent = "Medicamento guardado correctamente.";
     } catch (error) {
+      if (signal?.aborted) return;
       console.error("No se pudo guardar el medicamento:", error);
       estado.textContent =
         "No se ha podido guardar el medicamento. Inténtalo de nuevo.";
@@ -366,8 +368,10 @@ export const montarMedicacion = async (
   };
 
   medicamentos.forEach(registrarMedicamento);
-  const formularioMedicamento =
-    crearFormularioMedicamento(registrarMedicamento);
+  const formularioMedicamento = crearFormularioMedicamento(
+    registrarMedicamento,
+    signal
+  );
   contenedorPrincipal.append(
     cabecera,
     formularioMedicamento,
@@ -677,11 +681,10 @@ export const montarMedicacion = async (
             nombre: campoNombreNuevo.control.value.trim(),
             dosisPrescritaTexto: dosis,
           });
+          if (signal?.aborted) return;
           registrarMedicamento(nuevoMedicamento);
           medicamentoId = nuevoMedicamento.id;
           medicamentoCreado = true;
-          // No iniciar una nueva escritura desde una instancia desmontada.
-          if (signal?.aborted) return;
           // Si falla el tratamiento, el reintento usa el medicamento ya creado.
           campoMedicamento.control.value = String(medicamentoId);
           actualizarMedicamentoSeleccionado();
@@ -708,6 +711,7 @@ export const montarMedicacion = async (
         obtenerCampos().forEach((campo) => mostrarError(campo, null));
         estadoFormulario.textContent = "Tratamiento guardado correctamente.";
       } catch (error) {
+        if (signal?.aborted) return;
         console.error("No se pudo guardar el tratamiento:", error);
         estadoFormulario.textContent = medicamentoCreado
           ? "El medicamento se ha creado, pero no se ha podido guardar el tratamiento. Inténtalo de nuevo."

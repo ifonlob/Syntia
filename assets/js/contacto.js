@@ -9,6 +9,7 @@ import {
 } from "./validacion.js";
 
 import { crear } from "./almacen.js";
+import { obtenerSesion } from "./sesion.js";
 
 const montarFormularioContacto = async (formulario, { signal } = {}) => {
   if (!formulario) return;
@@ -34,7 +35,10 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   const camposTocados = new Set();
   let enviando = false;
 
-  const nombreCookie = "syntia_contacto";
+  const usuarioId = obtenerSesion()?.id;
+  const nombreCookie = usuarioId
+    ? `syntia_contacto_${encodeURIComponent(usuarioId)}`
+    : "syntia_contacto_invitado";
 
   const obtenerCookie = (nombre) => {
     const prefijo = `${nombre}=`;
@@ -201,6 +205,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
       }
 
       const nuevoMensaje = {
+        ...(usuarioId ? { usuarioId } : {}),
         id: globalThis.crypto?.randomUUID?.() ?? `mensaje-${Date.now()}`,
         nombre: campoNombre.value.trim(),
         email: campoEmail.value.trim(),
@@ -220,6 +225,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
         await crear("mensajes", nuevoMensaje);
         if (signal?.aborted) return;
       } catch (error) {
+        if (signal?.aborted) return;
         console.error("No se pudo guardar el mensaje:", error);
 
         if (estadoContacto) {
@@ -259,7 +265,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   textoAyuda.textContent = "Cargando la ayuda…";
 
   try {
-    const respuesta = await fetch("./assets/ayuda.txt", { method: "GET" });
+    const respuesta = await fetch("./assets/ayuda.txt", { signal });
 
     if (!respuesta.ok) {
       throw new Error(`Error ${respuesta.status} al cargar la ayuda`);
@@ -267,6 +273,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
 
     textoAyuda.textContent = await respuesta.text();
   } catch (error) {
+    if (signal?.aborted) return;
     console.error("No se pudo cargar la ayuda:", error);
     textoAyuda.textContent = "No se pudo cargar la ayuda. Inténtalo más tarde.";
   }

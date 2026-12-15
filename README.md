@@ -605,9 +605,15 @@ Estas guardas solo controlan la navegación. Como ya expliqué en el apartado 6.
 
 ### 7.4. Ciclo de vida de las vistas
 
-Al entrar en una ruta, el router aborta el controlador de la visita anterior y crea uno nuevo con un token de intento. Cada vista recibe ese `signal` para cancelar sus peticiones en curso, y el token permite ignorar la respuesta de una vista si el usuario cambia de ruta (o de cuenta) mientras la respuesta todavía está en camino. Así, entrar y salir repetidamente de una vista no acumula listeners ni respuestas obsoletas.
+Al entrar en una ruta, el router aborta el controlador de la visita anterior y crea uno nuevo con un token de intento. Las vistas usan `signal` para retirar listeners, temporizadores y observadores. Las lecturas que terminan después del desmontaje se descartan antes de actualizar la vista. Abortar el controlador no deshace una escritura en la API.
 
-Si una vista devuelve `puedeSalir`, el router le pregunta antes de cambiar de ruta y cancela la navegación si la respuesta es negativa, restaurando la URL anterior. Si declara estar `bloqueado` (por ejemplo, a mitad de una operación de recuperación), el evento `beforeunload` también impide cerrar o recargar la pestaña hasta que la operación termine.
+Si una vista devuelve `puedeSalir`, el router la consulta antes de navegar o cerrar sesión. Una respuesta negativa conserva la vista y su URL. Si declara estar `bloqueado`, `beforeunload` solicita al navegador que avise antes de cerrar o recargar la pestaña.
+
+### 7.5. Datos personales en la SPA
+
+Inicio consulta las entradas de la cuenta activa al entrar y al cambiar de cuenta. Muestra el último registro con sus síntomas, los últimos siete días y tres registros recientes. El catálogo de síntomas es común, pero sus recuentos se calculan con entradas propias.
+
+Contacto sigue siendo público. Los nuevos mensajes enviados con sesión incluyen `usuarioId`; solo esa cuenta los ve en Mensajes. Los envíos sin sesión y los históricos sin propietario no se asignan por correo ni aparecen en listados privados. Los datos de contacto recordados se separan por cuenta y para invitados.
 
 ## 8. Puesta en marcha
 

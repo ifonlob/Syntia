@@ -129,8 +129,12 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
 
       try {
         const [usuario] = await obtenerTodos("usuarios", parametros);
-        if (signal?.aborted) return;
-        if (!usuario) {
+        if (signal?.aborted || obtenerSesion()) return;
+        if (
+          !usuario ||
+          usuario.nombreUsuario !== parametros.get("nombreUsuario") ||
+          usuario.email !== parametros.get("email")
+        ) {
           estadoLogin.textContent =
             "El nombre de usuario y el correo no coinciden con ninguna cuenta.";
           return;
@@ -142,6 +146,7 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
         camposTocados.clear();
         navegar?.("#/inicio");
       } catch (error) {
+        if (signal?.aborted) return;
         console.error("No se pudo iniciar sesión:", error);
         estadoLogin.textContent =
           "No se pudo iniciar sesión en este momento. Inténtalo de nuevo.";

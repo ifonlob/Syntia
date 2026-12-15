@@ -21,11 +21,17 @@ export const montarPerfil = async (
   const salirAlLogin = () => navegar("#/login");
 
   let ultimoUsuarioId;
+  let ultimaCarga = 0;
   let eliminando = false;
   const cargarPerfil = async () => {
     const usuarioId = obtenerSesion()?.id ?? null;
     if (usuarioId === ultimoUsuarioId) return;
     ultimoUsuarioId = usuarioId;
+    const carga = ++ultimaCarga;
+    const vigente = () =>
+      !signal?.aborted &&
+      carga === ultimaCarga &&
+      obtenerSesion()?.id === usuarioId;
     contenedorPrincipal.replaceChildren(
       ...(estadoExterno ? [] : [estadoSeccion])
     );
@@ -41,17 +47,29 @@ export const montarPerfil = async (
     try {
       usuario = await obtenerPorId("usuarios", usuarioId);
     } catch (error) {
-      if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
+      if (!vigente()) return;
 
       console.error("No se pudo cargar el perfil:", error);
       estadoSeccion.textContent =
         error.status === 404
           ? "No se ha encontrado la información de tu perfil."
           : "No se pudo cargar el perfil. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
+      const reintentar = document.createElement("button");
+      reintentar.className = "boton boton--principal";
+      reintentar.textContent = "Reintentar";
+      reintentar.addEventListener(
+        "click",
+        () => {
+          ultimoUsuarioId = undefined;
+          cargarPerfil();
+        },
+        { signal, once: true }
+      );
+      contenedorPrincipal.append(reintentar);
       return;
     }
 
-    if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
+    if (!vigente()) return;
 
     mostrarDatosPerfil(usuario);
     estadoSeccion.textContent = "";
