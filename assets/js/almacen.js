@@ -8,6 +8,11 @@ const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
       : `${urlColeccion}/${encodeURIComponent(id)}`
   );
   url.search = new URLSearchParams(parametros).toString();
+  // JSON Server 0.17 ignora la igualdad si ninguna fila tiene usuarioId.
+  // Excluir los campos ausentes antes de contar y paginar.
+  if (coleccion === "entradasDiarias" && url.searchParams.has("usuarioId")) {
+    url.searchParams.set("usuarioId_ne", "");
+  }
   const opciones = { method: metodo };
 
   if (metodo === "POST" || metodo === "PATCH" || metodo === "PUT") {

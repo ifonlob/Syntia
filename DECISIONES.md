@@ -198,3 +198,11 @@
 - Cambios realizados por la estudiante: Aprobé el plan de cierre tras revisar la evidencia, expliqué por qué #1, #2 y #4 se cerraban vía #29, y actualicé la rama local (54 commits) resolviendo el estado de `db.json`.
 - Consecuencias y limitaciones: El backlog queda a cero; el cierre se apoyó en las PR fusionadas y los commits, sin reverificar la app en `origin/hito4`. La documentación se escribe sobre `origin/hito4` sincronizado.
 - Ayuda de la IA: Inspeccionó issues, PR, commits y el router; propuso el plan de cierre y el mapa de rutas real desde `assets/js/router.js`; ejecutó los cierres tras mi aprobación.
+
+## 2026-12-15 · #31 · Consultas de entradas con propietario
+
+- Elección: Aplicar `usuarioId_ne=` junto a `usuarioId` en `almacen.js` para todas las lecturas filtradas de entradas, manteniendo la validación local.
+- Motivo expresado por la estudiante: Conservar el filtro y la comprobación de propiedad y revisar consultas equivalentes.
+- Alternativas consideradas: Limitar el filtro a Historial o descartar filas después de paginar, lo que no corrige el total.
+- Consecuencias y limitaciones: JSON Server 0.17 excluye entradas sin propietario antes de contar. No proporciona autorización real.
+- Ayuda de la IA: Trasladó el cambio local al acceso común y probó datos históricos y dos propietarios ficticios.
