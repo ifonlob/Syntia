@@ -29,11 +29,12 @@ La primera ejecución debe fallar: sirve para observar el problema en el código
 ### Antes y después
 
 - En 42 combinaciones de ruta, tema y estado, la línea base registró 48 incidencias `label-content-name-mismatch`, 30 `page-has-heading-one` y 4 `landmark-unique`. Las cifras cuentan nodos por ejecución, no defectos únicos. También marcó para revisión siete fechas de Evolución con `aria-label` y pares de contraste con fondos degradados.
-- La batería incluye 65 pruebas, con 42 combinaciones de ruta, tema y estado, y recorridos de alta o envío en Registro, Contacto, Medicación, Síntomas y Nueva entrada. Al bloquear los controles durante el envío, el foco permanece en el aviso de estado; los casos prueban validación, confirmación y escritura ficticia. No quedaron infracciones de axe en las combinaciones auditadas ni en el diálogo abierto. Las comprobaciones de consola no detectaron errores de la aplicación en el recorrido normal.
+- La batería incluye 69 pruebas, con 42 combinaciones de ruta, tema y estado, y recorridos de alta o envío en Registro, Contacto, Medicación, Síntomas y Nueva entrada. Al bloquear los controles durante el envío, el foco permanece en el aviso de estado; los casos prueban validación, confirmación y escritura ficticia. No quedaron infracciones de axe en las combinaciones auditadas ni en el diálogo abierto. Las comprobaciones de consola no detectaron errores de la aplicación en el recorrido normal.
 - Las marcas y los enlaces mantienen su texto visible en el nombre accesible. Las fechas de Evolución usan texto completo disponible al árbol de accesibilidad y la región de desplazamiento tiene un nombre distinto de «Detalle diario».
 - El anillo de la barra claro pasaba de 2,50:1 frente al fondo base a 9,57:1 con el token de navegación; el arreglo H5-01 del propio enlace conserva 8,26:1 sobre el panel claro y 9,27:1 en oscuro, tanto en el texto como en el anillo. El borde de campo claro cambia de `--border-subtle` a `--border-default`: el nuevo `#50827e` alcanza 3,72:1 frente a `#e3f0ee`. El campo enfocado usa `--focus-ring`; Playwright mide por separado texto, borde y foco.
-- La gráfica semanal ofrece formas diferenciadas y la tabla del mismo modelo como alternativa. El mínimo de las cuatro series contra la superficie fue 6,64:1 en claro y 6,78:1 en oscuro; para el texto de los ejes, 6,09:1 y 9,69:1. Los pares sobre degradados necesitan revisión fuera de axe; que axe no informe una infracción no demuestra que todos los píxeles de todos los estados cumplan.
-- Además de las pruebas por anchura, se aplicó zoom nativo mediante `chrome.tabs.setZoom` en Chromium sobre una ventana de 1280 px. Las 13 rutas a 200 % y 400 % (26 comprobaciones) reportaron respectivamente 640 y 320 px CSS y ningún desplazamiento horizontal de página. A 320 px la navegación se distribuye en líneas, y Contacto permanece disponible.
+- La gráfica semanal ofrece formas diferenciadas y la tabla del mismo modelo como alternativa. El mínimo de las cuatro series contra la superficie fue 6,64:1 en claro y 6,78:1 en oscuro; para el texto de los ejes, 6,09:1 y 9,69:1. Antes, el dato emergente de Chart.js estaba pintado sobre el lienzo y Escape no lo descartaba. Ahora aparece debajo, sin tapar la gráfica, se puede señalar con el puntero y se mantiene hasta salir de la zona o pulsar Escape. La tabla sigue siendo la alternativa por teclado.
+- En una segunda pasada se midieron 90 pares (45 por tema) de texto, iconos, bordes y foco, incluidos los degradados de Inicio, Perfil y las pantallas públicas, y estados normal, hover, activo, foco e inválido. Se compusieron las paradas computadas en sRGB contra los fondos inferiores. Mínimos observados: texto **4,63:1 en claro y 4,58:1 en oscuro**, no textual **3,16:1 y 4,46:1**. La evidencia es de los pares muestreados, no una inspección de cada píxel.
+- Con zoom nativo (`chrome.tabs.setZoom`) sobre una ventana de 1280 px, 200 % y 400 % reportaron 640 y 320 px CSS sin desplazamiento horizontal de página. Se comprobaron además **808 posiciones de foco en 52 recorridos** (13 rutas × 2 temas × 2 niveles), con Tab y retorno con Mayús+Tab. Las fechas nativas de Historial y Medicación perdían el contorno al enfocar uno de sus segmentos: ahora conservan el anillo con `:focus-within`. La prueba verifica el contorno computado y la visibilidad del centro de la parte visible del objetivo; no afirma que todo el perímetro quede siempre visible.
 - Las casillas de Registro, Contacto y confirmación de tomas pasaron a 24 × 24 px. La prueba de 375 px comprueba cada objetivo visible y, en casillas como las de la leyenda, cuenta su etiqueta asociada como área pulsable.
 
 ## Matriz WCAG 2.2 A/AA
@@ -51,13 +52,13 @@ La primera ejecución debe fallar: sirve para observar el problema en el código
 | 1.3.5 Propósito de entrada                          | Conforme     | Nombre, correo, teléfono, fecha de nacimiento y credenciales tienen `autocomplete` apropiado.                                                     |
 | 1.4.1 Uso del color                                 | Conforme     | Fecha y estado en texto, indicador activo con forma/borde y gráfica con formas y tabla.                                                           |
 | 1.4.2 Control de audio                              | No aplicable | No hay reproducción de audio.                                                                                                                     |
-| 1.4.3 Contraste mínimo                              | Pendiente    | Axe y las muestras independientes superan el mínimo en los casos probados; falta una revisión exhaustiva de degradados y estados.                 |
+| 1.4.3 Contraste mínimo                              | Conforme     | 90 pares computados y compuestos en ambos temas; los pares de texto muestreados quedaron por encima de 4,5:1.                                     |
 | 1.4.4 Cambio del tamaño del texto                   | Conforme     | Se verificó el reflow con zoom nativo del navegador al 200 % en las 13 rutas.                                                                     |
 | 1.4.5 Imágenes de texto                             | Conforme     | El contenido se representa como texto nativo; la gráfica tiene alternativa.                                                                       |
 | 1.4.10 Reflow                                       | Conforme     | No hay desbordamiento de página en las anchuras probadas; la tabla de dos dimensiones tiene desplazamiento propio.                                |
-| 1.4.11 Contraste no textual                         | Pendiente    | Bordes, anillo y series muestreados; falta medir todos los estados y superficies de controles.                                                    |
+| 1.4.11 Contraste no textual                         | Conforme     | Bordes, iconos, series y anillos de los estados muestreados alcanzaron 3:1.                                                                       |
 | 1.4.12 Espaciado de texto                           | Conforme     | Se aplican los cuatro valores WCAG en el recorrido responsive.                                                                                    |
-| 1.4.13 Contenido al pasar el puntero o con foco     | Pendiente    | Falta una revisión completa de la información emergente de la gráfica; sus valores están en la tabla.                                             |
+| 1.4.13 Contenido al pasar el puntero o con foco     | Conforme     | Lectura fuera del lienzo, apuntable, persistente y descartable con Escape.                                                                        |
 | 2.1.1 Teclado                                       | Conforme     | Navegación, formularios muestreados, diálogo, reintentos y tabla recorridos.                                                                      |
 | 2.1.2 Sin trampas de teclado                        | Conforme     | El diálogo confina el foco y se cierra con Escape; la tabla permite salir con Tab.                                                                |
 | 2.1.4 Atajos de caracteres                          | No aplicable | No se añadieron atajos globales de una sola tecla de carácter.                                                                                    |
@@ -71,7 +72,7 @@ La primera ejecución debe fallar: sirve para observar el problema en el código
 | 2.4.5 Múltiples vías                                | Pendiente    | La navegación y los accesos contextuales se revisaron, sin inventariar vías alternativas de todas las vistas.                                     |
 | 2.4.6 Encabezados y etiquetas                       | Conforme     | Se comprueba la jerarquía y el propósito de los encabezados principales y controles muestreados.                                                  |
 | 2.4.7 Foco visible                                  | Conforme     | Anillo probado en claro, oscuro y colores forzados.                                                                                               |
-| 2.4.11 Foco no oculto                               | Pendiente    | Se verificó el enlace lateral y las transiciones principales; la prueba con zoom nativo midió reflow, no la visibilidad de todos los focos.       |
+| 2.4.11 Foco no oculto                               | Conforme     | 52 recorridos de teclado con zoom nativo, con indicador presente y objetivo sin ocultación completa en las posiciones medidas.                    |
 | 2.5.1 Gestos del puntero                            | No aplicable | No se requieren gestos multipunto.                                                                                                                |
 | 2.5.2 Cancelación del puntero                       | Conforme     | Las acciones revisadas usan activación nativa, no `pointerdown`.                                                                                  |
 | 2.5.3 Etiqueta en el nombre                         | Conforme     | Se eliminan discrepancias de marcas y acciones; axe y nombres por rol verifican los casos.                                                        |
@@ -92,16 +93,31 @@ La primera ejecución debe fallar: sirve para observar el problema en el código
 | 3.3.7 Entrada redundante                            | Pendiente    | Contacto reutiliza los datos recordados; falta examinar flujos completos para descartar reintroducción innecesaria.                               |
 | 3.3.8 Autenticación accesible                       | Conforme     | Acceso simulado sin CAPTCHA ni acertijos, compatible con autocompletado y entrada de texto.                                                       |
 | 4.1.2 Nombre, función, valor                        | Conforme     | Árbol por roles, ARIA, etiquetas, controles nativos e IDs comprobados.                                                                            |
-| 4.1.3 Mensajes de estado                            | Pendiente    | Se verificó el contenido de regiones vivas y los cambios de foco; falta confirmar los anuncios con lector de pantalla.                            |
+| 4.1.3 Mensajes de estado                            | Conforme     | Orca/Firefox verbalizó carga, error y vacío en Historial y confirmación de envío en Contacto en los escenarios reproducidos.                      |
 
 ## Límites operativos
 
-Se abrió Contacto en Firefox 162 con Orca 50 en un escritorio virtual aislado.
-Tras arrancar el registro de AT-SPI explícitamente, Orca registró el anuncio
-«Finished loading Contacto · Syntia». El diálogo de bienvenida del navegador
-interfirió con el recorrido de campos. Los anuncios interiores no se dan por
-verificados: las comprobaciones de nombres y roles en Chromium no sustituyen
-esa prueba.
+### Comprobación con Orca/Firefox
+
+Se usaron Firefox 162 y Orca 50, en un escritorio Xvfb aislado con su propio
+bus D-Bus y registro AT-SPI. Firefox se dirigió con GeckoDriver 0.36. Para
+reproducir la prueba, abrir Contacto con un perfil de prueba, cargar una
+sesión ficticia, usar una respuesta 503 en `entradasDiarias` y reintentar
+con `[]` y `X-Total-Count: 0`. En Contacto, enviar datos ficticios a una
+respuesta POST 201. En el registro de `orca --debug --debug-file …` comprobar
+las líneas `SPEECH DISPATCHER: Speaking`; distinguirlas de los eventos de
+AT-SPI y del resultado visual.
+
+Antes, Orca clasificó los avisos expuestos por Firefox con `role="status"`
+como actualizaciones de interfaz (`UI_UPDATE`), aunque registró los cambios.
+Los avisos se conservan en su posición y ahora usan `aria-live="polite"`
+y `aria-atomic="true"` explícitos; el contador de caracteres de Contacto
+es texto ordinario, no una región viva. Se registraron «No se pudo cargar el
+historial…», «Cargando…», «0 registros», «Guardando el mensaje…» y
+«Tu mensaje se ha guardado correctamente» como texto enviado al sintetizador.
+En una pasada, Orca repitió el aviso de guardado al coincidir su anuncio con
+el foco que recibe el párrafo durante el envío. El resultado corresponde a
+estos recorridos, no a todas las combinaciones de lector y navegador.
 
 La trazabilidad externa en Langfuse queda pendiente: no se encontró una
 integración disponible para Syntia. Issue, hashes, resultados de PR y

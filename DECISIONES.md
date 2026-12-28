@@ -246,3 +246,11 @@
 - Alternativas consideradas: Añadir roles a controles personalizados o confiar solo en axe-core para detectar pérdidas de foco. Se eligió verificar las transiciones con eventos de teclado y comprobar el destino del foco.
 - Consecuencias y limitaciones: Se conserva Escape nativo y la restauración al botón de origen. El contenedor desplazable de la tabla tiene un nombre separado del título de la región y solo entra en la secuencia de Tab cuando se necesita.
 - Ayuda de la IA: Revisó el recorrido por teclado, reprodujo los fallos de lectura y añadió casos de regresión.
+
+## 2026-12-28 · #42 · Lectura de puntos, foco con zoom y avisos en Orca
+
+- Elección: Mostrar la lectura por puntero de Evolución debajo del lienzo, conservar el contorno de los campos temporales al enfocar sus segmentos y usar regiones vivas explícitas para los avisos no urgentes.
+- Motivo del incremento: Completar la revisión de contenido emergente, foco al 200 % y 400 % y avisos dinámicos pedida en H5-02.
+- Alternativas consideradas: Mantener el dato dibujado sobre el lienzo o presentar una lectura de texto que no tape la gráfica. Mantener el rol implícito de barra de estado o usar los atributos de región viva equivalentes; Orca con Firefox distinguió estas dos representaciones.
+- Consecuencias y limitaciones: La lectura mantiene los valores y los deja apuntar con el puntero; se puede cerrar con Escape y la tabla sigue siendo la vía por teclado. Se verifican el contorno y la visibilidad del objetivo en las rutas recorridas con zoom nativo.
+- Ayuda de la IA: Reprodujo la ausencia de contorno en segmentos nativos, comprobó la traza de Orca y añadió pruebas de zoom, contraste y lectura emergente.
