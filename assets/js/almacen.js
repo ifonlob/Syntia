@@ -212,6 +212,7 @@ export const limpiarIntentoEntrada = async (intento, sesionValida) => {
   await limpiarDependientes("tomasMedicacion", tomasIds);
   if (await comprobarEntrada()) {
     await borrarSiExiste("entradasDiarias", intento.entradaId);
+    intento.altaNoConfirmada = false;
   }
 };
 
@@ -296,6 +297,10 @@ export const crearEntradaConSintomas = async ({
     comprobarSesion();
     return creada;
   } catch (error) {
+    intento.altaNoConfirmada =
+      error.resultadoIncierto &&
+      error.metodo === "POST" &&
+      error.coleccion === "entradasDiarias";
     try {
       await limpiarIntentoEntrada(intento, sesionValida);
       if (error.status === 409 && error.coleccion === "entradasDiarias") {
@@ -305,6 +310,7 @@ export const crearEntradaConSintomas = async ({
       error.intentoPendiente = intento;
       error.errorLimpieza = errorLimpieza;
     }
+    if (intento.altaNoConfirmada) error.idAltaNoConfirmada = intento.entradaId;
     throw error;
   }
 };

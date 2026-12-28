@@ -187,7 +187,17 @@ export const montarNuevaEntrada = async (
   botonRestaurar.classList.add("boton", "boton--principal");
   botonRestaurar.textContent = "Reintentar restauración";
   botonRestaurar.hidden = true;
-  formulario.append(botonHistorial, botonCancelarEdicion, botonRestaurar);
+  const botonComprobarAlta = document.createElement("button");
+  botonComprobarAlta.type = "button";
+  botonComprobarAlta.classList.add("boton", "boton--principal");
+  botonComprobarAlta.textContent = "Comprobar fecha";
+  botonComprobarAlta.hidden = true;
+  formulario.append(
+    botonHistorial,
+    botonCancelarEdicion,
+    botonRestaurar,
+    botonComprobarAlta
+  );
 
   const resumen = document.createElement("section");
   resumen.classList.add("entrada-resumen");
@@ -238,6 +248,7 @@ export const montarNuevaEntrada = async (
   let fechaAplicada = null;
   const tocados = new Set();
   const recuperaciones = new Map();
+  const altasNoConfirmadas = new Map();
   const restauracionesNoConfirmadas = new Set();
   let usuarioId;
   let versionSesion = 0;
@@ -263,6 +274,17 @@ export const montarNuevaEntrada = async (
       !signal?.aborted && version === versionSesion && sesionValida();
   };
   const recuperacionPendiente = () => recuperaciones.get(usuarioId);
+  const claveAlta = (propietario, dia) => JSON.stringify([propietario, dia]);
+  const altaNoConfirmada = () =>
+    [...altasNoConfirmadas.values()].includes(
+      claveAlta(usuarioId, fecha.value)
+    );
+  const resolverAltasDeFecha = (propietario, dia) => {
+    const clave = claveAlta(propietario, dia);
+    for (const [id, fechaCuenta] of altasNoConfirmadas) {
+      if (fechaCuenta === clave) altasNoConfirmadas.delete(id);
+    }
+  };
   const restauracionNoConfirmada = () =>
     restauracionesNoConfirmadas.has(usuarioId);
   const altaDisponible = () =>
@@ -354,6 +376,9 @@ export const montarNuevaEntrada = async (
       pendiente?.tipo === "alta"
         ? "Reintentar limpieza"
         : "Reintentar restauración";
+    botonComprobarAlta.hidden =
+      !valida || Boolean(pendiente) || !altaNoConfirmada() || !altaDisponible();
+    botonComprobarAlta.disabled = !formularioDisponible();
     botonEditarResumen.disabled =
       !valida ||
       enviando ||
@@ -378,6 +403,13 @@ export const montarNuevaEntrada = async (
   const mostrarEstado = (mensaje, error = false) => {
     estado.textContent = mensaje;
     estado.dataset.error = String(error);
+  };
+
+  const mostrarAltaNoConfirmada = (detalle = "") => {
+    mostrarEstado(
+      `No se pudo confirmar el resultado del envío. La entrada aún podría aparecer. Pulsa Comprobar fecha para consultar si existe.${detalle}`,
+      true
+    );
   };
 
   const mostrarRestauracionNoConfirmada = () => {
@@ -441,9 +473,9 @@ export const montarNuevaEntrada = async (
 
   const mostrarResumenError = () => {
     tituloResumen.textContent = "No se pudo comprobar la fecha";
-    avisoResumen.textContent =
-      "No se ha podido comprobar si existe una entrada para este día. " +
-      "Tus datos se conservan y el guardado está bloqueado hasta comprobarlo.";
+    avisoResumen.textContent = altaNoConfirmada()
+      ? "El resultado del envío sigue sin confirmarse. Pulsa Reintentar búsqueda para comprobar la fecha."
+      : "No se ha podido comprobar si existe una entrada para este día. Tus datos se conservan y el guardado está bloqueado hasta comprobarlo.";
     limpiarResumen();
     resumen.hidden = false;
     botonHistorial.hidden = false;
@@ -493,6 +525,8 @@ export const montarNuevaEntrada = async (
       return false;
     }
 
+    if (fechaBorradorEnConflicto !== fechaValor)
+      fechaBorradorEnConflicto = null;
     const secuencia = ++secuenciaBusqueda;
     const vigencia = comprobarVigencia();
     const propietario = usuarioId;
@@ -522,7 +556,8 @@ export const montarNuevaEntrada = async (
         estadoBusqueda = "sin-entrada";
         resumen.hidden = true;
         botonHistorial.hidden = true;
-        mostrarEstado("");
+        if (altaNoConfirmada()) mostrarAltaNoConfirmada();
+        else mostrarEstado("");
         actualizarSesion();
         return;
       }
@@ -549,6 +584,7 @@ export const montarNuevaEntrada = async (
       };
       buscando = false;
       estadoBusqueda = "ok";
+      resolverAltasDeFecha(propietario, fechaValor);
       mostrarEstado("");
       mostrarResumen();
       actualizarSesion();
@@ -560,11 +596,7 @@ export const montarNuevaEntrada = async (
       estadoBusqueda = "error";
       entradaExistente = null;
       mostrarResumenError();
-      mostrarEstado(
-        "No se ha podido comprobar si existe una entrada para este día. " +
-          "El guardado está bloqueado hasta comprobarlo.",
-        true
-      );
+      mostrarEstado(avisoResumen.textContent, true);
       actualizarSesion();
       return false;
     }
@@ -1170,6 +1202,23 @@ export const montarNuevaEntrada = async (
     });
   });
 
+  botonComprobarAlta.addEventListener("click", async () => {
+    if (!formularioDisponible() || !altaNoConfirmada()) return;
+    const vigencia = comprobarVigencia();
+    const fechaConsultada = fecha.value;
+    enfocarEstadoDeFormulario(formulario, estado);
+    await buscarEntradaExistente();
+    if (
+      vigencia() &&
+      fecha.value === fechaConsultada &&
+      !resumen.hidden &&
+      !buscando
+    ) {
+      tituloResumen.tabIndex = -1;
+      tituloResumen.focus();
+    }
+  });
+
   botonCancelarEdicion.addEventListener("click", () => {
     if (!editando || !formularioDisponible()) return;
     volverAlHistorial();
@@ -1259,8 +1308,14 @@ export const montarNuevaEntrada = async (
     enfocarEstadoDeFormulario(formulario, estado);
     actualizarSesion();
     try {
-      if (esAlta) await limpiarIntentoEntrada(intento, vigencia);
-      else await restaurarIntentoEdicion(intento, vigencia);
+      if (esAlta) {
+        await limpiarIntentoEntrada(intento, vigencia);
+        if (!intento.altaNoConfirmada) {
+          altasNoConfirmadas.delete(intento.entradaId);
+        }
+      } else {
+        await restaurarIntentoEdicion(intento, vigencia);
+      }
       if (!esAlta && intento.escrituraAceptadaSinConfirmar) {
         restauracionesNoConfirmadas.add(intento.usuarioId);
       }
@@ -1286,13 +1341,15 @@ export const montarNuevaEntrada = async (
     } else if (!recuperacionPendiente()) {
       if (estadoBusqueda === "pendiente") await buscarEntradaExistente();
       if (vigencia() && ["ok", "sin-entrada"].includes(estadoBusqueda)) {
-        mostrarEstado(
-          esAlta
-            ? "Limpieza completada. Ya puedes volver a registrar una entrada."
-            : editando
-              ? "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
-              : "La entrada se ha restaurado a su estado anterior."
-        );
+        if (esAlta && altaNoConfirmada()) mostrarAltaNoConfirmada();
+        else if (!esAlta || estadoBusqueda === "sin-entrada")
+          mostrarEstado(
+            esAlta
+              ? "Limpieza completada. Ya puedes volver a registrar una entrada."
+              : editando
+                ? "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
+                : "La entrada se ha restaurado a su estado anterior."
+          );
       }
     }
   });
@@ -1324,7 +1381,8 @@ export const montarNuevaEntrada = async (
       resumen.hidden = true;
       limpiarResumen();
     }
-    mostrarEstado("");
+    if (altaNoConfirmada()) mostrarAltaNoConfirmada();
+    else mostrarEstado("");
     botonHistorial.hidden = true;
     if (tocados.has(target)) mostrarError(target);
     actualizarSesion();
@@ -1404,6 +1462,7 @@ export const montarNuevaEntrada = async (
           },
         });
       }
+      if (!esEdicion) resolverAltasDeFecha(propietario, fechaIntento);
       if (!vigencia()) return;
       guardado = true;
       mostrarEstado(
@@ -1423,11 +1482,18 @@ export const montarNuevaEntrada = async (
       if (error.restauracionNoConfirmada) {
         restauracionesNoConfirmadas.add(propietario);
       }
+      if (error.idAltaNoConfirmada) {
+        altasNoConfirmadas.set(
+          error.idAltaNoConfirmada,
+          claveAlta(propietario, fechaIntento)
+        );
+      }
       if (!vigencia()) return;
+      if (error.idAltaNoConfirmada) fechaBorradorEnConflicto = fechaIntento;
       if (error.propiedadPerdida || error.errorRestauracion?.propiedadPerdida) {
         limpiarVista();
       }
-      // Tras revertir la escritura, un aviso de resultado incierto ya no aplica.
+      // Los estados de recuperación indican aparte si el alta sigue incierta.
       const detalle = error.resultadoIncierto ? "" : mensajeError(error, "");
       const aviso = detalle ? ` ${detalle}` : "";
       if (!esEdicion) {
@@ -1437,6 +1503,8 @@ export const montarNuevaEntrada = async (
         } else if (error.fechaNoComprobada) {
           estadoBusqueda = "error";
           mostrarResumenError();
+        } else if (!error.intentoPendiente && altaNoConfirmada()) {
+          mostrarAltaNoConfirmada(aviso);
         } else {
           mostrarEstado(
             error.intentoPendiente

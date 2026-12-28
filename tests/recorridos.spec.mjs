@@ -866,6 +866,148 @@ test("La API acepta un solo POST concurrente por cuenta y fecha", async () => {
   }
 });
 
+for (const [titulo, requiereLimpieza, borrarAlReintentar] of [
+  ["mantiene el aviso hasta comprobar la fecha", false, false],
+  ["mantiene el aviso tras reintentar la limpieza", true, false],
+  [
+    "deja de estar incierto si la limpieza encuentra y borra la fila",
+    true,
+    true,
+  ],
+]) {
+  test(`Nueva entrada: un POST tardío sin reintento ${titulo}`, async ({
+    page,
+  }) => {
+    const db = await preparar(page, { vacio: true });
+    const { servidor, url } = await servirRegistrosFicticios(db);
+    let diferido;
+    let envios = 0;
+    let bloquearLimpieza = requiereLimpieza;
+    let fallarConsulta = false;
+    try {
+      await page.route(
+        "http://localhost:3000/entradasDiarias**",
+        async (route) => {
+          const peticion = route.request();
+          if (["GET", "DELETE"].includes(peticion.method())) {
+            const { pathname, search } = new URL(peticion.url());
+            if (
+              bloquearLimpieza &&
+              pathname === `/entradasDiarias/${diferido?.id}`
+            ) {
+              return route.fulfill({ status: 503 });
+            }
+            if (fallarConsulta && pathname === "/entradasDiarias") {
+              return route.fulfill({ status: 503 });
+            }
+            const respuesta = await fetch(
+              new URL(`${pathname}${search}`, url),
+              {
+                method: peticion.method(),
+              }
+            );
+            return route.fulfill({
+              status: respuesta.status,
+              json: await respuesta.json(),
+            });
+          }
+          if (peticion.method() !== "POST") return route.fallback();
+          envios++;
+          diferido = peticion.postDataJSON();
+          await route.abort("failed");
+        }
+      );
+      await page.goto("/#/nuevo-registro");
+      await page.getByLabel("Horas de sueño").fill("8");
+      await page.getByLabel("Energía (1–10)").fill("7");
+      await page.getByLabel("Estrés (1–10)").fill("3");
+      const nota = page.getByLabel(/Nota personal/);
+      await nota.fill("Primer envío ficticio.");
+      const estado = page.locator(".formulario-entrada__estado");
+      await page
+        .getByRole("button", { name: "Guardar entrada" })
+        .press("Enter");
+      if (requiereLimpieza) {
+        const reintentar = page.getByRole("button", {
+          name: "Reintentar limpieza",
+        });
+        await expect(reintentar).toBeEnabled();
+        bloquearLimpieza = false;
+        if (borrarAlReintentar) {
+          const aplicado = await escribirEntrada(url, diferido);
+          expect(aplicado.status).toBe(201);
+          await aplicado.json();
+        }
+        await reintentar.press("Enter");
+        await expect(reintentar).toBeHidden();
+      } else {
+        await expect(estado).toHaveText(
+          /No se ha podido guardar|No se pudo confirmar/
+        );
+      }
+      const avisoAntesDelPost = await estado.textContent();
+      expect(await (await fetch(url)).json()).toEqual([]);
+
+      const consultar = page.getByRole("button", { name: "Comprobar fecha" });
+      if (borrarAlReintentar) {
+        await expect(estado).toContainText("Limpieza completada.");
+        await expect(consultar).toBeHidden();
+        expect(envios).toBe(1);
+        return;
+      }
+      await consultar.press("Enter");
+      await expect(consultar).toBeEnabled();
+      await expect(estado).toContainText("No se pudo confirmar");
+      await expect(estado).toBeFocused();
+      if (!requiereLimpieza) {
+        fallarConsulta = true;
+        await consultar.press("Enter");
+        await expect(estado).toContainText(
+          "El resultado del envío sigue sin confirmarse."
+        );
+        fallarConsulta = false;
+        await page
+          .getByRole("button", { name: "Reintentar búsqueda" })
+          .press("Enter");
+        await expect(consultar).toBeEnabled();
+        await expect(estado).toContainText("No se pudo confirmar");
+      }
+
+      const aplicado = await escribirEntrada(url, diferido);
+      expect(aplicado.status).toBe(201);
+      await aplicado.json();
+      expect(await (await fetch(url)).json()).toEqual([diferido]);
+      expect(envios).toBe(1);
+      expect(avisoAntesDelPost).not.toMatch(
+        /completó la limpieza|limpieza completada/i
+      );
+      await expect(estado).toContainText(
+        "No se pudo confirmar el resultado del envío."
+      );
+      await expect(estado).toHaveAttribute("aria-live", "polite");
+      await expect(nota).toHaveValue("Primer envío ficticio.");
+      await nota.fill("Borrador conservado al comprobar.");
+      await expect(estado).toContainText(
+        "No se pudo confirmar el resultado del envío."
+      );
+
+      await consultar.press("Enter");
+      const resumen = page.getByRole("heading", { name: "Entrada existente" });
+      await expect(resumen).toBeFocused();
+      await expect(
+        page.getByText("Nota personal: Primer envío ficticio.")
+      ).toBeVisible();
+      await expect(consultar).toBeHidden();
+      expect(envios).toBe(1);
+      await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+      await expect(nota).toHaveValue("Borrador conservado al comprobar.");
+    } finally {
+      servidor.close();
+      servidor.closeAllConnections();
+    }
+  });
+}
+
 for (const { gana, cambios } of [
   { gana: "reintento", cambios: true },
   { gana: "primer envío", cambios: true },
@@ -932,7 +1074,9 @@ for (const { gana, cambios } of [
       const guardar = page.getByRole("button", { name: "Guardar entrada" });
       const estado = page.locator(".formulario-entrada__estado");
       await guardar.press("Enter");
-      await expect(estado).toHaveText(/Se completó la limpieza/);
+      await expect(estado).toContainText(
+        "No se pudo confirmar el resultado del envío."
+      );
       await expect(nota).toHaveValue("Primer borrador ficticio.");
       expect(await (await fetch(url)).json()).toEqual([]);
 
