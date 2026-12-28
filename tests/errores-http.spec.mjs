@@ -1,3 +1,5 @@
+import { once } from "node:events";
+import { createServer } from "node:http";
 import { expect, test } from "@playwright/test";
 import { preparar } from "./datos.mjs";
 
@@ -13,6 +15,83 @@ const mensajesPorEstado = {
   502: [/servidor no está disponible/i, "servidor-no-disponible", true, false],
   503: [/servidor no está disponible/i, "servidor-no-disponible", true, false],
 };
+
+test("Abortar la lectura del cuerpo JSON conserva la clasificación de cancelación", async ({
+  page,
+}) => {
+  await preparar(page);
+  await page.goto("/#/inicio");
+
+  const servidor = createServer((peticion, respuesta) => {
+    respuesta.writeHead(peticion.method === "GET" ? 200 : 201, {
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json",
+    });
+    respuesta.write('{"id":');
+  });
+  servidor.listen(0, "127.0.0.1");
+  await once(servidor, "listening");
+
+  const url = `http://127.0.0.1:${servidor.address().port}/mensajes`;
+  const errores = await page
+    .evaluate(async (url) => {
+      const { leerJson } = await import("/assets/js/peticiones.js");
+      const resultados = [];
+      for (const metodo of ["GET", "POST"]) {
+        const controlador = new AbortController();
+        const respuesta = await fetch(url, {
+          method: metodo,
+          signal: controlador.signal,
+        });
+        const lectura = leerJson(
+          respuesta,
+          { metodo, coleccion: "mensajes" },
+          "object-id"
+        );
+        controlador.abort();
+        try {
+          await lectura;
+          resultados.push(null);
+        } catch (error) {
+          resultados.push({
+            codigo: error.codigo,
+            esCancelacion: error.esCancelacion,
+            metodo: error.metodo,
+            coleccion: error.coleccion,
+            operacion: error.operacion,
+            reintentable: error.reintentable,
+            resultadoIncierto: error.resultadoIncierto,
+          });
+        }
+      }
+      return resultados;
+    }, url)
+    .finally(() => {
+      servidor.close();
+      servidor.closeAllConnections();
+    });
+
+  expect(errores).toEqual([
+    {
+      codigo: "cancelada",
+      esCancelacion: true,
+      metodo: "GET",
+      coleccion: "mensajes",
+      operacion: "lectura",
+      reintentable: false,
+      resultadoIncierto: false,
+    },
+    {
+      codigo: "cancelada",
+      esCancelacion: true,
+      metodo: "POST",
+      coleccion: "mensajes",
+      operacion: "escritura",
+      reintentable: false,
+      resultadoIncierto: true,
+    },
+  ]);
+});
 
 test("Errores HTTP: clasifica estados sin exponer la URL ni los parámetros", async ({
   page,

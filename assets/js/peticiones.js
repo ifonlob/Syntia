@@ -179,7 +179,10 @@ export const leerJson = async (respuesta, contexto, forma) => {
   let dato;
   try {
     dato = await respuesta.json();
-  } catch {
+  } catch (error) {
+    if (error?.name === "AbortError") {
+      throw clasificarErrorPeticion(error, contexto);
+    }
     throw errorRespuestaInvalida(respuesta, contexto);
   }
   const esObjeto = (valor) =>
