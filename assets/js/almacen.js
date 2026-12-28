@@ -30,6 +30,12 @@ const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
   return solicitarRespuesta(url, opciones, { metodo, coleccion });
 };
 
+const coincidenCampos = (registro, esperado) =>
+  Object.entries(esperado).every(
+    ([campo, valor]) =>
+      JSON.stringify(registro[campo]) === JSON.stringify(valor)
+  );
+
 export const obtenerTodos = async (coleccion, parametros) => {
   const respuesta = await solicitar(coleccion, "GET", { parametros });
   return leerJson(respuesta, { metodo: "GET", coleccion }, "array");
@@ -75,14 +81,27 @@ export const crear = async (coleccion, dato) => {
 };
 
 export const actualizar = async (coleccion, id, dato) => {
-  const cambios = { ...dato };
-  delete cambios.id;
+  const cambios = Object.fromEntries(
+    Object.entries(dato ?? {}).filter(
+      ([campo, valor]) => campo !== "id" && valor !== undefined
+    )
+  );
   const respuesta = await solicitar(coleccion, "PATCH", { id, dato: cambios });
-  return leerJson(
+  const actualizado = await leerJson(
     respuesta,
     { metodo: "PATCH", coleccion, idEsperado: id },
     "object-id"
   );
+  if (!coincidenCampos(actualizado, cambios)) {
+    throw new ErrorPeticion("La respuesta no confirma los cambios enviados.", {
+      codigo: "respuesta-invalida",
+      status: respuesta.status,
+      metodo: "PATCH",
+      coleccion,
+      reintentable: true,
+    });
+  }
+  return actualizado;
 };
 
 export const borrar = async (coleccion, id) => {
@@ -302,11 +321,7 @@ export const crearComprobandoId = async (
     if (!guardado && antesDeReenviar) await antesDeReenviar();
   }
   guardado ??= await crear(coleccion, dato);
-  const coincide = Object.entries(dato).every(
-    ([campo, valor]) =>
-      JSON.stringify(guardado[campo]) === JSON.stringify(valor)
-  );
-  if (!coincide) {
+  if (!coincidenCampos(guardado, dato)) {
     throw new ErrorPeticion("El registro no coincide con el envío original.", {
       codigo: "respuesta-invalida",
       metodo: "POST",
@@ -526,39 +541,35 @@ const restaurarCampos = async (
       .filter((campo) => Object.hasOwn(original, campo))
       .map((campo) => [campo, original[campo]])
   );
-  const reemplazoCompleto = Object.keys(anteriores).length !== campos.length;
-  const metodo = reemplazoCompleto ? "PUT" : "PATCH";
-  let esperado = anteriores;
-  if (reemplazoCompleto) {
-    // PATCH no puede devolver un campo al estado «ausente».
-    const actual = await obtenerPorId(coleccion, original.id);
-    for (const campo of campos) {
-      delete actual[campo];
-    }
-    esperado = { ...actual, ...anteriores };
+  if (Object.keys(anteriores).length === campos.length) {
+    comprobarSesion();
+    await actualizar(coleccion, original.id, anteriores);
+    return;
   }
+  // PATCH no puede devolver un campo al estado «ausente».
+  const actual = await obtenerPorId(coleccion, original.id);
+  for (const campo of campos) {
+    delete actual[campo];
+  }
+  const esperado = { ...actual, ...anteriores };
   comprobarSesion();
-  const respuesta = await solicitar(coleccion, metodo, {
+  const respuesta = await solicitar(coleccion, "PUT", {
     id: original.id,
     dato: esperado,
   });
   const restaurado = await leerJson(
     respuesta,
-    { metodo, coleccion, idEsperado: original.id },
+    { metodo: "PUT", coleccion, idEsperado: original.id },
     "object-id"
   );
-  const coincidenCampos = Object.entries(esperado).every(
-    ([campo, valor]) =>
-      JSON.stringify(restaurado[campo]) === JSON.stringify(valor)
-  );
-  const sobranCampos =
-    reemplazoCompleto &&
-    Object.keys(restaurado).length !== Object.keys(esperado).length;
-  if (!coincidenCampos || sobranCampos) {
+  if (
+    Object.keys(restaurado).length !== Object.keys(esperado).length ||
+    !coincidenCampos(restaurado, esperado)
+  ) {
     throw new ErrorPeticion("La respuesta no confirma la restauración.", {
       codigo: "respuesta-invalida",
       status: respuesta.status,
-      metodo,
+      metodo: "PUT",
       coleccion,
       reintentable: true,
     });

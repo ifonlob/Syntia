@@ -41,6 +41,8 @@ Si los campos ya existían, la restauración por `PATCH` exige que la respuesta 
 
 La respuesta del `PATCH` y el `GET` posterior coinciden también con los valores restaurados en `json-server` real, manteniendo los campos ajenos a la edición en un registro ficticio en memoria.
 
+El guardado normal y la restauración por `PATCH` comparten la comprobación en `actualizar()`: la respuesta debe devolver el ID solicitado y confirmar todos los campos enviados. La regresión de guardado devuelve `200`, el ID correcto y la nueva marca temporal, pero mantiene la energía anterior. Se informa del fallo, el formulario conserva la edición y el foco queda en el aviso; el reintento válido actualiza el registro existente y confirma el éxito.
+
 ## Cobertura previa de H5-02 y carencias encontradas
 
 H5-02 ya probaba conservación de formularios, recuperación del foco y recuperación tras respuestas 503 en los recorridos principales. La auditoría inicial de H5-03 encontró estas carencias:

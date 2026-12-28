@@ -244,6 +244,53 @@ test("Entrada existente: sin cambios no escribe; fallo conserva y reintento guar
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
+test("Guardar una edición exige que el PATCH confirme los campos enviados", async ({
+  page,
+}) => {
+  const db = await preparar(page);
+  const original = { ...db.entradasDiarias[0] };
+  let confirmarEdicion = false;
+  await page.route(
+    "http://localhost:3000/entradasDiarias/entrada-0",
+    async (route) => {
+      const peticion = route.request();
+      if (peticion.method() === "PATCH" && !confirmarEdicion) {
+        const cambios = peticion.postDataJSON();
+        return route.fulfill({
+          status: 200,
+          json: { ...original, actualizadoEn: cambios.actualizadoEn },
+        });
+      }
+      await route.fallback();
+    }
+  );
+  await page.goto("/#/nuevo-registro");
+  await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+  const energia = page.getByLabel("Energía (1–10)");
+  await energia.fill("9");
+  const guardar = page.getByRole("button", { name: "Guardar cambios" });
+  const estado = page.locator(".formulario-entrada__estado");
+  await guardar.press("Enter");
+
+  await expect(estado).toHaveText(/No se han podido guardar los cambios/);
+  await expect(estado).toBeFocused();
+  await expect(energia).toHaveValue("9");
+  await expect(energia).toBeEnabled();
+  await expect(guardar).toBeEnabled();
+  expect(db.entradasDiarias[0]).toEqual(original);
+
+  confirmarEdicion = true;
+  await guardar.press("Enter");
+  await expect(estado).toHaveText("Cambios guardados correctamente.");
+  await expect(estado).toBeFocused();
+  expect(db.entradasDiarias[0]).toMatchObject({
+    id: original.id,
+    nivelEnergia: 9,
+    notas: original.notas,
+  });
+  expect(db.entradasDiarias).toHaveLength(2);
+});
+
 test("Edición parcial: el PATCH de restauración debe confirmar los valores originales", async ({
   page,
 }) => {
