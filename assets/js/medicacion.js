@@ -1,6 +1,7 @@
 "use strict";
 
 import { obtenerTodos, crear } from "./almacen.js";
+import { enfocarEstadoDeFormulario } from "./ui.js";
 import {
   validarNombreMedicamento,
   validarDosisMedicamento,
@@ -187,9 +188,10 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
     }
 
     enviando = true;
+    estado.textContent = "Guardando el medicamento…";
+    enfocarEstadoDeFormulario(formulario, estado);
     grupo.disabled = true;
     actualizarBoton();
-    estado.textContent = "Guardando el medicamento…";
 
     try {
       const medicamento = await crear("medicamentos", {
@@ -669,9 +671,10 @@ export const montarMedicacion = async (
       let medicamentoCreado = false;
 
       enviando = true;
+      estadoFormulario.textContent = "Guardando el tratamiento…";
+      enfocarEstadoDeFormulario(formulario, estadoFormulario);
       actualizarBotonGuardar();
       grupo.disabled = true;
-      estadoFormulario.textContent = "Guardando el tratamiento…";
 
       try {
         let medicamentoId = campoMedicamento.control.value;

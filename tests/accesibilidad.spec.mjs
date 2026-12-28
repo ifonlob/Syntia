@@ -81,6 +81,19 @@ for (const tema of ["light", "dark"]) {
           .soft(page.getByRole("heading", { level: 1 }))
           .toHaveCount(1, { timeout: 500 });
         await auditar(page, info);
+        if (
+          !vacio &&
+          ["inicio", "historial", "evolucion", "contacto"].includes(ruta)
+        ) {
+          await info.attach("arbol-accesibilidad", {
+            contentType: "text/plain",
+            body: await page.getByRole("main").ariaSnapshot(),
+          });
+          await info.attach("captura", {
+            contentType: "image/png",
+            body: await page.screenshot({ animations: "disabled" }),
+          });
+        }
         const estructura = await page.evaluate(() => {
           const ids = [...document.querySelectorAll("[id]")].map(
             (nodo) => nodo.id

@@ -11,6 +11,7 @@ import {
 
 import { crear, obtenerPorId, actualizar } from "./almacen.js";
 import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
+import { enfocarEstadoDeFormulario } from "./ui.js";
 
 const montarFormularioRegistro = async (
   formulario,
@@ -237,10 +238,11 @@ const montarFormularioRegistro = async (
         actualizadoEn: ahora,
       };
 
-      bloquearFormulario(true);
       estadoRegistro.textContent = modoEdicion
         ? "Guardando los cambios…"
         : "Creando tu cuenta…";
+      enfocarEstadoDeFormulario(formulario, estadoRegistro);
+      bloquearFormulario(true);
 
       let usuarioGuardado;
       try {

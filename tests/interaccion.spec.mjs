@@ -196,3 +196,92 @@ test("Contacto: instrucciones, error asociado y envío ficticio", async ({
   await expect(estado).toBeFocused();
   expect(datos.mensajes).toHaveLength(2);
 });
+
+test("Registro: instrucciones, validación y confirmación de alta sin guardar la contraseña", async ({
+  page,
+}) => {
+  const datos = await preparar(page, { sesion: false });
+  await page.goto("/#/registro");
+  await page.getByLabel("Nombre de usuario").fill("nueva-prueba");
+  await page.getByLabel("Correo electrónico").fill("alta@example.test");
+  const clave = page.getByLabel("Contraseña", { exact: true });
+  await expect(clave).toHaveAccessibleDescription(/8 caracteres/);
+  await clave.fill("Mal");
+  await clave.press("Tab");
+  await expect(clave).toHaveAttribute("aria-invalid", "true");
+  await clave.fill("Ejemplo-42");
+  await page.getByLabel("Repetir contraseña").fill("Ejemplo-42");
+  await page.getByLabel("Fecha de nacimiento").fill("1990-01-01");
+  await page.getByRole("checkbox", { name: /He leído y acepto/ }).check();
+  await page.getByRole("button", { name: "Crear mi cuenta" }).press("Enter");
+  const estado = page.locator("#estado-registro");
+  await expect(estado).toHaveText(/Tu cuenta se ha creado correctamente/);
+  await expect(estado).toBeFocused();
+  expect(datos.usuarios.at(-1)).not.toHaveProperty("password");
+  await expect(page).toHaveURL(/#\/inicio$/);
+});
+
+test("Medicación: validación con etiqueta y foco en la confirmación", async ({
+  page,
+}) => {
+  const datos = await preparar(page);
+  await page.goto("/#/medicacion");
+  const nombre = page.getByLabel("Nombre del medicamento", { exact: true });
+  await nombre.focus();
+  await nombre.press("Tab");
+  await expect(nombre).toHaveAttribute("aria-invalid", "true");
+  await nombre.fill("Medicamento ficticio");
+  await page
+    .getByRole("group", { name: "Nuevo medicamento" })
+    .getByLabel("Dosis")
+    .fill("1 unidad");
+  await page
+    .getByRole("button", { name: "Guardar medicamento" })
+    .press("Enter");
+  const estado = page
+    .getByRole("status")
+    .filter({ hasText: "Medicamento guardado correctamente." });
+  await expect(estado).toBeFocused();
+  expect(datos.medicamentos.at(-1).nombre).toBe("Medicamento ficticio");
+});
+
+test("Síntomas: duplicado asociado al campo y alta confirmada", async ({
+  page,
+}) => {
+  const datos = await preparar(page);
+  await page.goto("/#/sintomas");
+  await page.getByLabel("Categoría").selectOption("general");
+  const nombre = page.getByLabel("Nombre", { exact: true });
+  await nombre.fill("fatiga");
+  await nombre.press("Tab");
+  await expect(nombre).toHaveAttribute("aria-invalid", "true");
+  await nombre.fill("Tensión de prueba");
+  await page.getByRole("button", { name: "Guardar síntoma" }).press("Enter");
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Síntoma guardado correctamente." })
+  ).toBeFocused();
+  expect(datos.definicionesSintomas.at(-1).nombre).toBe("tensión de prueba");
+});
+
+test("Nueva entrada: validación, guardado y foco en su estado", async ({
+  page,
+}) => {
+  const datos = await preparar(page, { vacio: true });
+  await page.goto("/#/nuevo-registro");
+  const sueno = page.getByLabel("Horas de sueño");
+  await sueno.fill("25");
+  await sueno.press("Tab");
+  await expect(sueno).toHaveAttribute("aria-invalid", "true");
+  await sueno.fill("8");
+  await page.getByLabel(/Energía/).fill("7");
+  await page.getByLabel(/Estrés/).fill("3");
+  await page.getByRole("button", { name: "Guardar entrada" }).press("Enter");
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Entrada guardada correctamente." })
+  ).toBeFocused();
+  expect(datos.entradasDiarias).toHaveLength(1);
+});

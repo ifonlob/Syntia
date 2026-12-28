@@ -10,6 +10,7 @@ import {
 
 import { crear } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
+import { enfocarEstadoDeFormulario } from "./ui.js";
 
 const montarFormularioContacto = async (formulario, { signal } = {}) => {
   if (!formulario) return;
@@ -215,10 +216,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
 
       enviando = true;
       estadoContacto.textContent = "Guardando el mensaje…";
-      if (formulario.contains(document.activeElement)) {
-        estadoContacto.tabIndex = -1;
-        estadoContacto.focus();
-      }
+      enfocarEstadoDeFormulario(formulario, estadoContacto);
       actualizarBotonEnvio();
       gruposFormulario.forEach((grupo) => (grupo.disabled = true));
 

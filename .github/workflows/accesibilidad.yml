@@ -20,10 +20,12 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npx playwright install --with-deps chromium
-      - run: npm test
+      - run: npm test -- --reporter=dot,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: test-results/informe-playwright.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: evidencias-accesibilidad
           path: test-results/
-          if-no-files-found: ignore
+          if-no-files-found: error

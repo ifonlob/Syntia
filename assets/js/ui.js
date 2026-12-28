@@ -1,5 +1,11 @@
 "use strict";
 
+export const enfocarEstadoDeFormulario = (formulario, estado) => {
+  if (!formulario.contains(document.activeElement)) return;
+  estado.tabIndex = -1;
+  estado.focus();
+};
+
 const mostrarDetalles = (
   entradaSeleccionada,
   definicionesSintomas,

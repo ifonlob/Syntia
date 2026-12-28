@@ -1,6 +1,6 @@
 import { crear, obtenerTodos } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
-import { cargarListadoDeSintomas } from "./ui.js";
+import { cargarListadoDeSintomas, enfocarEstadoDeFormulario } from "./ui.js";
 import {
   normalizarNombreSintoma,
   validarCategoriaSintoma,
@@ -147,10 +147,11 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
       }
 
       guardando = true;
-      grupo.disabled = true;
-      actualizarBoton();
       estado.dataset.error = "false";
       estado.textContent = "Guardando el síntoma…";
+      enfocarEstadoDeFormulario(formulario, estado);
+      grupo.disabled = true;
+      actualizarBoton();
 
       try {
         // El catálogo puede haber cambiado desde que se abrió esta pantalla.

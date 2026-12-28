@@ -6,7 +6,11 @@ import {
   obtenerTodos,
   restaurarIntentoEdicion,
 } from "./almacen.js";
-import { cargarMedicacion, cargarSintomas } from "./ui.js";
+import {
+  cargarMedicacion,
+  cargarSintomas,
+  enfocarEstadoDeFormulario,
+} from "./ui.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import {
   obtenerFechaHoy,
@@ -1295,12 +1299,13 @@ export const montarNuevaEntrada = async (
     const fechaIntento = fecha.value;
     let volverABuscar = false;
     enviando = true;
-    actualizarSesion();
     mostrarEstado(
       esEdicion
         ? "Guardando cambios…"
         : "Comprobando la fecha y guardando la entrada…"
     );
+    enfocarEstadoDeFormulario(formulario, estado);
+    actualizarSesion();
     try {
       if (esEdicion) {
         const cambios = Object.fromEntries(
