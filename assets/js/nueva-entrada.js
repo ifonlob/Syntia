@@ -1186,12 +1186,13 @@ export const montarNuevaEntrada = async (
     const esAlta = tipo === "alta";
     const vigencia = comprobarVigencia();
     enviando = true;
-    actualizarSesion();
     mostrarEstado(
       esAlta
         ? "Reintentando la limpieza…"
         : "Reintentando restaurar la entrada original…"
     );
+    enfocarEstadoDeFormulario(formulario, estado);
+    actualizarSesion();
     try {
       if (esAlta) await limpiarIntentoEntrada(intento, vigencia);
       else await restaurarIntentoEdicion(intento, vigencia);

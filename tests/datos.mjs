@@ -10,6 +10,7 @@ export async function preparar(
   page,
   { tema = "light", sesion = true, vacio = false, falla } = {}
 ) {
+  const cuenta = { ...usuario };
   const ahora = new Date();
   const fecha = (dias) => {
     const dia = new Date(ahora);
@@ -17,7 +18,7 @@ export async function preparar(
     return dia.toLocaleDateString("sv-SE");
   };
   const db = {
-    usuarios: [usuario],
+    usuarios: [cuenta],
     entradasDiarias: [0, 1].map((dia) => ({
       id: `entrada-${dia}`,
       usuarioId: usuario.id,
@@ -79,7 +80,7 @@ export async function preparar(
         sessionStorage.setItem("prueba-inicializada", "1");
       }
     },
-    sesion ? usuario : null
+    sesion ? cuenta : null
   );
   await page.route("http://localhost:3000/**", async (route) => {
     const peticion = route.request();
@@ -87,7 +88,7 @@ export async function preparar(
     const [, coleccion, id] = url.pathname.split("/");
     const filas = db[coleccion];
     if (!filas) return route.fulfill({ status: 404 });
-    if (falla?.(url)) return route.fulfill({ status: 503 });
+    if (falla?.(url, peticion)) return route.fulfill({ status: 503 });
     const indice = filas.findIndex((fila) => String(fila.id) === id);
     if (peticion.method() === "POST") {
       const dato = peticion.postDataJSON();
