@@ -301,8 +301,8 @@ const obtenerSiExiste = async (coleccion, id) => {
   }
 };
 
-// Solo debe usarse tras un resultado incierto: comprueba el ID del intento
-// antes de repetir un POST que pudo haberse aplicado sin respuesta.
+// Confirma los datos creados; si el ID ya pudo haberse guardado, lo consulta
+// antes de reenviar el POST.
 export const crearComprobandoId = async (
   coleccion,
   dato,
@@ -622,12 +622,8 @@ const aplicarDiferencias = async ({
     if (!conservados.has(original.id)) {
       await ejecutar(
         () => borrar(coleccion, original.id),
-        async (comprobarSesion) => {
-          if (!(await obtenerSiExiste(coleccion, original.id))) {
-            comprobarSesion();
-            await crear(coleccion, original);
-          }
-        }
+        (comprobarSesion) =>
+          crearComprobandoId(coleccion, original, true, comprobarSesion)
       );
     }
   }

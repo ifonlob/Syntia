@@ -43,6 +43,8 @@ La respuesta del `PATCH` y el `GET` posterior coinciden también con los valores
 
 El guardado normal y la restauración por `PATCH` comparten la comprobación en `actualizar()`: la respuesta debe devolver el ID solicitado y confirmar todos los campos enviados. La regresión de guardado devuelve `200`, el ID correcto y la nueva marca temporal, pero mantiene la energía anterior. Se informa del fallo, el formulario conserva la edición y el foco queda en el aviso; el reintento válido actualiza el registro existente y confirma el éxito.
 
+Al recuperar una aparición de síntoma o una toma eliminada, se consulta su ID original antes de recrearla. Tanto un registro encontrado por `GET` como la respuesta al `POST` deben confirmar los valores originales. Si el mismo ID contiene datos incoherentes, la operación queda pendiente sin sobrescribir el registro ni volver a enviar el alta. La regresión provoca ese conflicto en el `POST` y después en el `GET`; al confirmar la ausencia del registro incoherente, el reintento restaura una sola fila con los valores originales.
+
 ## Cobertura previa de H5-02 y carencias encontradas
 
 H5-02 ya probaba conservación de formularios, recuperación del foco y recuperación tras respuestas 503 en los recorridos principales. La auditoría inicial de H5-03 encontró estas carencias:

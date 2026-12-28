@@ -417,6 +417,79 @@ test("Edición parcial: el PUT solo completa la restauración al confirmar los d
   expect(db.aparicionesSintomas).toEqual([aparicionOriginal]);
 });
 
+test("Restaurar un síntoma eliminado exige confirmar sus valores y no duplica el registro", async ({
+  page,
+}) => {
+  const db = await preparar(page, {
+    falla: (url, peticion) =>
+      url.pathname === "/entradasDiarias/entrada-0" &&
+      peticion.method() === "PATCH",
+  });
+  const original = { ...db.aparicionesSintomas[0] };
+  let recreaciones = 0;
+  await page.route(
+    "http://localhost:3000/aparicionesSintomas",
+    async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      recreaciones++;
+      if (recreaciones === 1) {
+        expect(db.aparicionesSintomas).toHaveLength(0);
+        expect(route.request().postDataJSON()).toEqual(original);
+        const incoherente = { ...original, intensidad: 8 };
+        db.aparicionesSintomas.push(incoherente);
+        return route.fulfill({ status: 201, json: incoherente });
+      }
+      await route.fallback();
+    }
+  );
+
+  await page.goto("/#/nuevo-registro");
+  await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+  const quitar = page.getByRole("button", { name: "Quitar Fatiga" });
+  await quitar.press("Enter");
+  const guardar = page.getByRole("button", { name: "Guardar cambios" });
+  const estado = page.locator(".formulario-entrada__estado");
+  const reintentar = page.getByRole("button", {
+    name: "Reintentar restauración",
+  });
+  await guardar.press("Enter");
+
+  await expect(estado).toHaveText(/ni terminar la restauración/);
+  await expect(reintentar).toBeEnabled();
+  await expect(guardar).toBeDisabled();
+  expect(db.aparicionesSintomas).toEqual([{ ...original, intensidad: 8 }]);
+
+  const comprobacion = page.waitForResponse(
+    (respuesta) =>
+      respuesta.url() === "http://localhost:3000/aparicionesSintomas/a1" &&
+      respuesta.request().method() === "GET" &&
+      respuesta.status() === 200
+  );
+  await reintentar.press("Enter");
+  expect(await (await comprobacion).json()).toEqual({
+    ...original,
+    intensidad: 8,
+  });
+  await expect(estado).toHaveText(/La restauración sigue pendiente/);
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeEnabled();
+  expect(db.aparicionesSintomas).toEqual([{ ...original, intensidad: 8 }]);
+  expect(recreaciones).toBe(1);
+
+  // El servidor vuelve a ofrecer una vista coherente: el registro no existe.
+  db.aparicionesSintomas.splice(0, 1);
+  await reintentar.press("Enter");
+  await expect(estado).toHaveText(
+    "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
+  );
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeHidden();
+  await expect(guardar).toBeEnabled();
+  await expect(quitar).toHaveCount(0);
+  expect(recreaciones).toBe(2);
+  expect(db.aparicionesSintomas).toEqual([original]);
+});
+
 test("Alta con limpieza pendiente: conserva el formulario y permite reintentar", async ({
   page,
 }) => {
