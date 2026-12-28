@@ -36,6 +36,19 @@ const coincidenCampos = (registro, esperado) =>
       JSON.stringify(registro[campo]) === JSON.stringify(valor)
   );
 
+const confirmarDatosCreacion = (registro, dato, coleccion, status) => {
+  if (!coincidenCampos(registro, dato ?? {})) {
+    throw new ErrorPeticion("El registro no coincide con el envío original.", {
+      codigo: "respuesta-invalida",
+      status,
+      metodo: "POST",
+      coleccion,
+      resultadoIncierto: true,
+    });
+  }
+  return registro;
+};
+
 export const obtenerTodos = async (coleccion, parametros) => {
   const respuesta = await solicitar(coleccion, "GET", { parametros });
   return leerJson(respuesta, { metodo: "GET", coleccion }, "array");
@@ -73,11 +86,12 @@ export const obtenerPorId = async (coleccion, id) => {
 
 export const crear = async (coleccion, dato) => {
   const respuesta = await solicitar(coleccion, "POST", { dato });
-  return leerJson(
+  const creado = await leerJson(
     respuesta,
     { metodo: "POST", coleccion, idEsperado: dato?.id },
     "object-id"
   );
+  return confirmarDatosCreacion(creado, dato, coleccion, respuesta.status);
 };
 
 export const actualizar = async (coleccion, id, dato) => {
@@ -320,16 +334,9 @@ export const crearComprobandoId = async (
     }
     if (!guardado && antesDeReenviar) await antesDeReenviar();
   }
-  guardado ??= await crear(coleccion, dato);
-  if (!coincidenCampos(guardado, dato)) {
-    throw new ErrorPeticion("El registro no coincide con el envío original.", {
-      codigo: "respuesta-invalida",
-      metodo: "POST",
-      coleccion,
-      resultadoIncierto: true,
-    });
-  }
-  return guardado;
+  return guardado
+    ? confirmarDatosCreacion(guardado, dato, coleccion)
+    : crear(coleccion, dato);
 };
 
 const comprobarPropiedadEntrada = async (

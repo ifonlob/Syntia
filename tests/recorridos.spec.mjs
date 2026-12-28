@@ -289,6 +289,94 @@ test("Guardar una edición exige que el PATCH confirme los campos enviados", asy
   expect(db.entradasDiarias).toHaveLength(2);
 });
 
+for (const caso of [
+  {
+    nombre: "síntoma",
+    coleccion: "aparicionesSintomas",
+    propiedad: "intensidad",
+    esperado: 6,
+    incorrecto: 8,
+  },
+  {
+    nombre: "toma",
+    coleccion: "tomasMedicacion",
+    propiedad: "hora",
+    esperado: "10:00",
+    incorrecto: "11:00",
+  },
+]) {
+  test(`Edición: rechaza el 201 incoherente al añadir un registro de ${caso.nombre}`, async ({
+    page,
+  }) => {
+    const db = await preparar(page);
+    db.definicionesSintomas.push({
+      id: "s2",
+      nombre: "Mareo ficticio",
+      categoria: "general",
+    });
+    db.medicamentos.push({
+      id: "m2",
+      nombre: "Puntual ficticio",
+      dosisPrescritaTexto: "1 unidad",
+    });
+    const filas = db[caso.coleccion];
+    const originales = filas.map((fila) => ({ ...fila }));
+    let idIncorrecto;
+    await page.route(
+      `http://localhost:3000/${caso.coleccion}`,
+      async (route) => {
+        if (route.request().method() === "POST" && !idIncorrecto) {
+          const dato = route.request().postDataJSON();
+          idIncorrecto = dato.id;
+          const incoherente = { ...dato, [caso.propiedad]: caso.incorrecto };
+          filas.push(incoherente);
+          return route.fulfill({ status: 201, json: incoherente });
+        }
+        await route.fallback();
+      }
+    );
+
+    await page.goto("/#/nuevo-registro");
+    await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+    let campo;
+    if (caso.nombre === "síntoma") {
+      await page.getByLabel("Añadir un síntoma (opcional)").selectOption("s2");
+      campo = page.getByLabel("Intensidad de Mareo ficticio (0–10)");
+    } else {
+      await page
+        .getByLabel("Añadir un medicamento puntual (opcional)")
+        .selectOption("m2");
+      await page
+        .getByRole("checkbox", {
+          name: /Confirmo la toma 1 de Puntual ficticio/,
+        })
+        .check();
+      campo = page.getByLabel("Hora de Puntual ficticio, toma 1");
+    }
+    await campo.fill(String(caso.esperado));
+    const guardar = page.getByRole("button", { name: "Guardar cambios" });
+    const estado = page.locator(".formulario-entrada__estado");
+    await guardar.press("Enter");
+
+    await expect(estado).toHaveText(/No se han podido guardar los cambios/);
+    await expect(estado).toBeFocused();
+    await expect(campo).toHaveValue(String(caso.esperado));
+    await expect(guardar).toBeEnabled();
+    expect(idIncorrecto).toBeTruthy();
+    expect(filas).toEqual(originales);
+
+    await guardar.press("Enter");
+    await expect(estado).toHaveText("Cambios guardados correctamente.");
+    await expect(estado).toBeFocused();
+    expect(filas).toHaveLength(originales.length + 1);
+    expect(filas.at(-1)).toMatchObject({
+      entradaId: "entrada-0",
+      [caso.propiedad]: caso.esperado,
+    });
+    expect(filas.some(({ id }) => id === idIncorrecto)).toBe(false);
+  });
+}
+
 test("Edición parcial: el PATCH de restauración debe confirmar los valores originales", async ({
   page,
 }) => {

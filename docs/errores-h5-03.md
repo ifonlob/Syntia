@@ -45,6 +45,8 @@ El guardado normal y la restauración por `PATCH` comparten la comprobación en 
 
 Al recuperar una aparición de síntoma o una toma eliminada, se consulta su ID original antes de recrearla. Tanto un registro encontrado por `GET` como la respuesta al `POST` deben confirmar los valores originales. Si el mismo ID contiene datos incoherentes, la operación queda pendiente sin sobrescribir el registro ni volver a enviar el alta. La regresión provoca ese conflicto en el `POST` y después en el `GET`; al confirmar la ausencia del registro incoherente, el reintento restaura una sola fila con los valores originales.
 
+La comprobación de campos se aplica en `crear()` a todos los `POST`. Las regresiones de edición reproducen un `201` con el ID esperado pero una intensidad de síntoma o una hora de toma incorrectas. El diario revierte el alta incoherente, el formulario conserva los valores elegidos y un reintento válido guarda una sola fila nueva.
+
 ## Cobertura previa de H5-02 y carencias encontradas
 
 H5-02 ya probaba conservación de formularios, recuperación del foco y recuperación tras respuestas 503 en los recorridos principales. La auditoría inicial de H5-03 encontró estas carencias:
