@@ -10,7 +10,11 @@ import {
 
 import { crearComprobandoId } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
-import { MENSAJE_COMPROBAR_ENVIO, obtenerTexto } from "./peticiones.js";
+import {
+  MENSAJE_COMPROBAR_ENVIO,
+  mensajeError,
+  obtenerTexto,
+} from "./peticiones.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
 
 const montarFormularioContacto = async (formulario, { signal } = {}) => {
@@ -236,7 +240,10 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
         if (estadoContacto) {
           estadoContacto.textContent = verificarPendiente
             ? MENSAJE_COMPROBAR_ENVIO
-            : "No se ha podido guardar el mensaje. Inténtalo de nuevo.";
+            : mensajeError(
+                error,
+                "No se ha podido guardar el mensaje. Inténtalo de nuevo."
+              );
         }
 
         return;

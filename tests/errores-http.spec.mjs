@@ -398,6 +398,61 @@ test("Perfil: un 503 con el cuerpo abierto permite reintentar sin esperar su cie
   }
 });
 
+test("Contacto: un 429 avisa de la espera y permite reintentar sin duplicar", async ({
+  page,
+}) => {
+  const db = await preparar(page, { sesion: false });
+  let limitar = true;
+  let envios = 0;
+  await page.route("http://localhost:3000/mensajes", async (route) => {
+    if (route.request().method() === "POST") {
+      envios++;
+      if (limitar) return route.fulfill({ status: 429 });
+    }
+    await route.fallback();
+  });
+  await page.goto("/#/contacto");
+  const nombre = page.getByLabel("Nombre", { exact: true });
+  const correo = page.getByLabel("Correo electrónico");
+  const motivo = page.getByLabel("Motivo");
+  const mensaje = page.getByRole("textbox", { name: "Mensaje" });
+  const enviar = page.getByRole("button", { name: "Enviar mensaje" });
+  const estado = page.locator("#estado-contacto");
+  const texto = "Mensaje ficticio para reintentar después de esperar.";
+  await nombre.fill("Persona ficticia");
+  await correo.fill("espera@example.test");
+  await motivo.selectOption("otra-consulta");
+  await mensaje.fill(texto);
+  const cantidadInicial = db.mensajes.length;
+
+  await enviar.press("Enter");
+  await expect(estado).toHaveText(
+    "Se han enviado demasiadas solicitudes. Espera un momento y vuelve a intentarlo."
+  );
+  await expect(estado).toHaveAttribute("aria-live", "polite");
+  await expect(estado).toBeFocused();
+  await expect(nombre).toHaveValue("Persona ficticia");
+  await expect(correo).toHaveValue("espera@example.test");
+  await expect(motivo).toHaveValue("otra-consulta");
+  await expect(mensaje).toHaveValue(texto);
+  await expect(mensaje).toBeEditable();
+  await expect(enviar).toBeEnabled();
+  expect(envios).toBe(1);
+  expect(db.mensajes).toHaveLength(cantidadInicial);
+
+  limitar = false;
+  await enviar.press("Enter");
+  await expect(estado).toHaveText("Tu mensaje se ha guardado correctamente.");
+  expect(envios).toBe(2);
+  expect(db.mensajes).toHaveLength(cantidadInicial + 1);
+  expect(db.mensajes.at(-1)).toMatchObject({
+    nombre: "Persona ficticia",
+    email: "espera@example.test",
+    motivo: "otra-consulta",
+    mensaje: texto,
+  });
+});
+
 test("Contacto: una escritura incierta conserva los campos y avisa antes de reenviar", async ({
   page,
 }) => {
