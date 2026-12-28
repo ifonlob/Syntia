@@ -6,7 +6,12 @@ import {
   obtenerTodos,
   restaurarIntentoEdicion,
 } from "./almacen.js";
-import { cargarMedicacion, cargarSintomas } from "./ui.js";
+import {
+  cargarMedicacion,
+  cargarSintomas,
+  enfocarEstadoDeFormulario,
+  hacerAnunciable,
+} from "./ui.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import {
   obtenerFechaHoy,
@@ -24,7 +29,7 @@ export const montarNuevaEntrada = async (
 ) => {
   if (!contenedor || signal?.aborted) return;
 
-  const titulo = document.createElement("h2");
+  const titulo = document.createElement("h1");
   titulo.classList.add("seccion-introduccion__titulo");
   titulo.textContent = "Nueva entrada diaria";
 
@@ -77,38 +82,38 @@ export const montarNuevaEntrada = async (
         <textarea id="entrada-notas" name="notas" rows="4"></textarea>
       </div>
       <section class="entrada-sintomas campo-entrada campo-entrada--ancho">
-        <h3>Síntomas del día</h3>
+        <h2>Síntomas del día</h2>
         <label for="entrada-sintoma">Añadir un síntoma (opcional)</label>
         <select id="entrada-sintoma" aria-describedby="ayuda-entrada-sintomas"></select>
         <p id="ayuda-entrada-sintomas">
           Selecciona un síntoma e indica su intensidad de 0 a 10.
           Puedes quitarlo antes de guardar.
         </p>
-        <p class="entrada-sintomas__estado" role="status"></p>
+        <p class="entrada-sintomas__estado" aria-live="polite" aria-atomic="true"></p>
         <ul class="entrada-sintomas__lista"></ul>
         <p class="entrada-sintomas__historicos" hidden></p>
       </section>
       <section class="entrada-medicacion campo-entrada campo-entrada--ancho">
-        <h3>Tomas de tratamientos</h3>
+        <h2>Tomas de tratamientos</h2>
         <p>Revisa las horas y confirma solo las tomas realizadas.
           Sin confirmar significa únicamente «sin tomas registradas».</p>
-        <p class="entrada-medicacion__estado" role="status"></p>
+        <p class="entrada-medicacion__estado" aria-live="polite" aria-atomic="true"></p>
         <ul class="entrada-medicacion__lista"></ul>
       </section>
       <section class="entrada-medicacion-puntual campo-entrada campo-entrada--ancho">
-        <h3>Medicación puntual</h3>
+        <h2>Medicación puntual</h2>
         <label for="entrada-medicamento-puntual">Añadir un medicamento puntual (opcional)</label>
         <select id="entrada-medicamento-puntual" aria-describedby="ayuda-entrada-medicamento-puntual"></select>
         <p id="ayuda-entrada-medicamento-puntual">
           Los medicamentos con tratamiento vigente en la fecha aparecen
           en la sección anterior. Aquí solo se guardan las tomas confirmadas.
         </p>
-        <p class="entrada-medicacion-puntual__estado" role="status"></p>
+        <p class="entrada-medicacion-puntual__estado" aria-live="polite" aria-atomic="true"></p>
         <ul class="entrada-medicacion-puntual__lista entrada-medicacion__lista"></ul>
       </section>
       <section class="entrada-medicacion-historica campo-entrada campo-entrada--ancho"
         aria-labelledby="entrada-medicacion-historica-titulo" hidden>
-        <h3 id="entrada-medicacion-historica-titulo">Tomas históricas (solo lectura)</h3>
+        <h2 id="entrada-medicacion-historica-titulo">Tomas históricas (solo lectura)</h2>
         <p>Estas tomas conservan los datos con los que se registraron.</p>
         <ul class="entrada-resumen__lista"></ul>
       </section>
@@ -116,7 +121,7 @@ export const montarNuevaEntrada = async (
     <button class="boton boton--principal formulario-entrada__enviar" type="submit">
       Guardar entrada
     </button>
-    <p class="formulario-entrada__estado" role="status"></p>
+    <p class="formulario-entrada__estado" aria-live="polite" aria-atomic="true"></p>
   `;
   const grupo = formulario.querySelector("fieldset");
   const camposBase = [...formulario.querySelectorAll("input")];
@@ -184,19 +189,19 @@ export const montarNuevaEntrada = async (
   resumen.classList.add("entrada-resumen");
   resumen.hidden = true;
   resumen.setAttribute("aria-labelledby", "entrada-resumen-titulo");
-  const tituloResumen = document.createElement("h3");
+  const tituloResumen = document.createElement("h2");
   tituloResumen.id = "entrada-resumen-titulo";
   tituloResumen.textContent = "Entrada existente";
   const avisoResumen = document.createElement("p");
   avisoResumen.classList.add("entrada-resumen__aviso");
-  avisoResumen.setAttribute("role", "status");
+  hacerAnunciable(avisoResumen);
   const datosResumen = document.createElement("ul");
   datosResumen.classList.add("entrada-resumen__datos");
-  const tituloSintomasResumen = document.createElement("h4");
+  const tituloSintomasResumen = document.createElement("h3");
   tituloSintomasResumen.textContent = "Síntomas registrados";
   const listaSintomasResumen = document.createElement("ul");
   listaSintomasResumen.classList.add("entrada-resumen__lista");
-  const tituloMedicacionResumen = document.createElement("h4");
+  const tituloMedicacionResumen = document.createElement("h3");
   tituloMedicacionResumen.textContent = "Medicación registrada";
   const listaMedicacionResumen = document.createElement("ul");
   listaMedicacionResumen.classList.add("entrada-resumen__lista");
@@ -654,7 +659,7 @@ export const montarNuevaEntrada = async (
       "entrada-medicacion__tratamiento",
       "entrada-medicacion-puntual__tarjeta"
     );
-    const nombre = document.createElement("h4");
+    const nombre = document.createElement("h3");
     nombre.textContent = medicamento.nombre;
     const dosis = document.createElement("p");
     dosis.textContent = `Dosis: ${medicamento.dosisPrescritaTexto}`;
@@ -745,7 +750,7 @@ export const montarNuevaEntrada = async (
       );
       const tarjeta = document.createElement("li");
       tarjeta.classList.add("entrada-medicacion__tratamiento");
-      const nombre = document.createElement("h4");
+      const nombre = document.createElement("h3");
       nombre.textContent = medicamento?.nombre ?? "Medicamento no disponible";
       const dosis = document.createElement("p");
       dosis.textContent = medicamento
@@ -887,7 +892,7 @@ export const montarNuevaEntrada = async (
     contadorSintomas++;
     const elemento = document.createElement("li");
     elemento.classList.add("entrada-sintomas__seleccion");
-    const nombre = document.createElement("h4");
+    const nombre = document.createElement("h3");
     nombre.textContent = sintoma.nombre;
     const campo = document.createElement("input");
     campo.type = "number";
@@ -1100,7 +1105,13 @@ export const montarNuevaEntrada = async (
   botonEditarResumen.addEventListener("click", iniciarEdicion);
 
   botonReintentarBusqueda.addEventListener("click", () => {
-    void buscarEntradaExistente();
+    tituloResumen.tabIndex = -1;
+    tituloResumen.focus();
+    void buscarEntradaExistente().then(() => {
+      if (!sesionValida()) return;
+      if (resumen.hidden) horasSueno.focus();
+      else tituloResumen.focus();
+    });
   });
 
   botonCancelarEdicion.addEventListener("click", () => {
@@ -1181,12 +1192,13 @@ export const montarNuevaEntrada = async (
     const esAlta = tipo === "alta";
     const vigencia = comprobarVigencia();
     enviando = true;
-    actualizarSesion();
     mostrarEstado(
       esAlta
         ? "Reintentando la limpieza…"
         : "Reintentando restaurar la entrada original…"
     );
+    enfocarEstadoDeFormulario(formulario, estado);
+    actualizarSesion();
     try {
       if (esAlta) await limpiarIntentoEntrada(intento, vigencia);
       else await restaurarIntentoEdicion(intento, vigencia);
@@ -1295,12 +1307,13 @@ export const montarNuevaEntrada = async (
     const fechaIntento = fecha.value;
     let volverABuscar = false;
     enviando = true;
-    actualizarSesion();
     mostrarEstado(
       esEdicion
         ? "Guardando cambios…"
         : "Comprobando la fecha y guardando la entrada…"
     );
+    enfocarEstadoDeFormulario(formulario, estado);
+    actualizarSesion();
     try {
       if (esEdicion) {
         const cambios = Object.fromEntries(

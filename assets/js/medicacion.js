@@ -1,6 +1,7 @@
 "use strict";
 
 import { obtenerTodos, crear } from "./almacen.js";
+import { enfocarEstadoDeFormulario, hacerAnunciable } from "./ui.js";
 import {
   validarNombreMedicamento,
   validarDosisMedicamento,
@@ -137,7 +138,7 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
   );
   botonGuardar.type = "submit";
   const estado = crearElemento("p", "formulario-medicacion__estado");
-  estado.setAttribute("role", "status");
+  hacerAnunciable(estado);
   formulario.append(grupo, botonGuardar, estado);
 
   const campos = [campoNombre.control, campoDosis.control];
@@ -187,9 +188,10 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
     }
 
     enviando = true;
+    estado.textContent = "Guardando el medicamento…";
+    enfocarEstadoDeFormulario(formulario, estado);
     grupo.disabled = true;
     actualizarBoton();
-    estado.textContent = "Guardando el medicamento…";
 
     try {
       const medicamento = await crear("medicamentos", {
@@ -234,7 +236,7 @@ export const montarMedicacion = async (
 
   const cabecera = crearElemento("header", "seccion-introduccion__cabecera");
   cabecera.append(
-    crearElemento("h2", "seccion-introduccion__titulo", "Medicación"),
+    crearElemento("h1", "seccion-introduccion__titulo", "Medicación"),
     crearElemento(
       "p",
       "seccion-introduccion__subtitulo",
@@ -335,7 +337,7 @@ export const montarMedicacion = async (
     "formulario-medicacion__estado",
     ""
   );
-  estadoFormulario.setAttribute("role", "status");
+  hacerAnunciable(estadoFormulario);
 
   grupo.append(
     campoMedicamento.contenedor,
@@ -669,9 +671,10 @@ export const montarMedicacion = async (
       let medicamentoCreado = false;
 
       enviando = true;
+      estadoFormulario.textContent = "Guardando el tratamiento…";
+      enfocarEstadoDeFormulario(formulario, estadoFormulario);
       actualizarBotonGuardar();
       grupo.disabled = true;
-      estadoFormulario.textContent = "Guardando el tratamiento…";
 
       try {
         let medicamentoId = campoMedicamento.control.value;

@@ -2,6 +2,7 @@
 
 import { obtenerTodos } from "./almacen.js";
 import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
+import { enfocarEstadoDeFormulario } from "./ui.js";
 import { validarEmail, validarNombreUsuario } from "./validacion.js";
 
 const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
@@ -124,8 +125,9 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
       });
 
       comprobandoAcceso = true;
-      actualizarBloqueo(null);
       estadoLogin.textContent = "Comprobando los datos de acceso…";
+      enfocarEstadoDeFormulario(formulario, estadoLogin);
+      actualizarBloqueo(null);
 
       try {
         const [usuario] = await obtenerTodos("usuarios", parametros);

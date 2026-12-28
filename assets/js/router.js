@@ -77,6 +77,7 @@ const rutas = {
 
 export const inicializarRouter = () => {
   const vista = document.querySelector("#vista-router");
+  const estadoRuta = document.querySelector("#estado-ruta");
   const barraLateral = document.querySelector(".barra-lateral");
   const bloquesInicio = document.querySelectorAll(
     ".bienvenida, .cuadricula-resumen, .pie-pagina"
@@ -151,15 +152,16 @@ export const inicializarRouter = () => {
     marcarEnlaceActivo(null);
 
     const seccion = document.createElement("section");
-    const titulo = document.createElement("h2");
+    const titulo = document.createElement("h1");
     titulo.textContent = "Página no encontrada";
     const texto = document.createElement("p");
     texto.textContent =
       "La dirección que has abierto no corresponde a ninguna vista de Syntia.";
     const enlace = document.createElement("a");
     enlace.className = "boton boton--principal";
-    enlace.href = obtenerSesion() ? "#/inicio" : "#/login";
-    enlace.textContent = "Volver al inicio";
+    const conSesion = Boolean(obtenerSesion());
+    enlace.href = conSesion ? "#/inicio" : "#/login";
+    enlace.textContent = conSesion ? "Volver al inicio" : "Iniciar sesión";
     seccion.append(titulo, texto, enlace);
     vista.replaceChildren(seccion);
     enfocar(titulo);
@@ -199,6 +201,7 @@ export const inicializarRouter = () => {
     }
     vistaActual = null;
     rutaVigente = rutaCompleta;
+    estadoRuta.textContent = "";
     if (!rutaCompleta || rutaCompleta === "#/" || rutaBase === "#/inicio") {
       mostrarInicio(conFoco);
       return;
@@ -239,10 +242,7 @@ export const inicializarRouter = () => {
           ? (ruta) => window.location.replace(ruta)
           : navegar,
     };
-    const carga = document.createElement("p");
-    carga.setAttribute("role", "status");
-    carga.textContent = "Cargando…";
-    vista.append(carga);
+    estadoRuta.textContent = `Cargando ${definicionEfectiva.titulo.split(" · ")[0]}…`;
     let montaje;
     try {
       montaje =
@@ -252,8 +252,9 @@ export const inicializarRouter = () => {
     } catch (error) {
       if (signal.aborted) return;
       controlador.abort();
+      estadoRuta.textContent = "";
       console.error("No se pudo cargar la vista:", error);
-      const aviso = document.createElement("h2");
+      const aviso = document.createElement("h1");
       aviso.textContent = "No se pudo cargar la vista.";
       const boton = document.createElement("button");
       boton.className = "boton boton--principal";
@@ -265,8 +266,8 @@ export const inicializarRouter = () => {
       enfocar(aviso);
       return;
     }
-    carga.remove();
     if (miToken !== token || signal.aborted) return;
+    estadoRuta.textContent = "";
     vistaActual =
       montaje?.puedeSalir || montaje?.bloqueado
         ? {
@@ -276,7 +277,7 @@ export const inicializarRouter = () => {
         : null;
     rutaVigente = rutaCompleta;
     if (conFoco && !vista.contains(document.activeElement))
-      enfocar(vista.querySelector("h1, h2"));
+      enfocar(vista.querySelector("h1"));
   };
 
   // El salto accesible no es una ruta de la SPA.
@@ -284,7 +285,7 @@ export const inicializarRouter = () => {
     .querySelector(".utilidad-saltar")
     ?.addEventListener("click", (evento) => {
       evento.preventDefault();
-      enfocar(document.querySelector("#main-content"));
+      document.querySelector("#main-content").focus();
     });
   window.addEventListener("hashchange", () => resolverRuta(true));
   document.addEventListener(ANTES_DE_CERRAR, (evento) => {

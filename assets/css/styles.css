@@ -56,7 +56,7 @@
     --surface-empty: #f2f7f6;
     --text-primary: #123d40;
     --text-secondary: #426967;
-    --text-muted: #557674;
+    --text-muted: #496968;
     --text-on-navigation: #ffffff;
     --text-on-navigation-muted: #cdedeb;
     --text-on-primary: #ffffff;
@@ -65,7 +65,7 @@
     --action-on-primary: #ffffff;
     --action-secondary: #d9ece9;
     --action-on-secondary: #123d40;
-    --border-default: #5b9692;
+    --border-default: #50827e;
     --border-subtle: #c8dcd8;
     --border-accent: #c66a55;
     --border-accent-soft: color-mix(
@@ -292,8 +292,18 @@
   }
 
   html {
-    min-inline-size: 20rem;
     scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    :root {
+      --duration-fast: 0s;
+      --duration-base: 0s;
+    }
   }
 
   body {
@@ -371,7 +381,8 @@
 }
 
 @layer elements {
-  :focus-visible {
+  :focus-visible,
+  input:is([type="date"], [type="time"]):focus-within {
     outline: var(--focus-width, 0.2rem) solid var(--focus-ring);
     outline-offset: 0.2rem;
   }
@@ -424,6 +435,8 @@
 
 @layer components {
   .barra-lateral {
+    --focus-ring: var(--text-on-navigation-muted);
+
     position: sticky;
     inset-block-start: 0;
     display: flex;
@@ -960,7 +973,8 @@
   }
   .actividad-semanal__barra--vacia {
     min-block-size: 2.1rem;
-    opacity: 0.5;
+    border: 1px solid var(--border-default);
+    background: transparent;
   }
   .actividad-semanal__etiqueta {
     color: var(--text-secondary);
@@ -1145,7 +1159,8 @@
   }
 
   .contenido-seccion,
-  .contenido-detalle {
+  .contenido-detalle,
+  .mensajes {
     display: grid;
     gap: var(--space-5);
     min-inline-size: 0;
@@ -1350,7 +1365,7 @@
   }
 
   .evolucion__controles .boton {
-    border-color: var(--border-subtle);
+    border-color: var(--border-default);
     background: var(--surface-card-soft);
     color: var(--text-primary);
   }
@@ -1668,10 +1683,19 @@
     background: var(--surface-card);
   }
 
-  .evolucion__trazado[hidden],
+  .evolucion__visualizacion[hidden],
+  .evolucion__lectura-puntero[hidden],
   .evolucion__reintentar[hidden],
   .evolucion__reintentar-datos[hidden] {
     display: none;
+  }
+
+  .evolucion__lectura-puntero {
+    padding: var(--space-3);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    background: var(--surface-card);
+    color: var(--text-primary);
   }
 
   .evolucion__estado-grafica:not(:empty) {
@@ -2330,6 +2354,7 @@
   }
 
   .dialogo-detalles__nota {
+    overflow-wrap: anywhere;
     min-block-size: 3rem;
     padding: var(--space-3);
     border-inline-start: 3px solid var(--border-accent);
@@ -2462,16 +2487,20 @@
       gap: var(--space-2);
     }
     .navegacion__rotulo,
-    .barra-lateral__pie {
+    .barra-lateral__pie > :not(.barra-lateral__contacto) {
       display: none;
+    }
+    .barra-lateral__pie {
+      justify-items: start;
+      padding: 0 var(--space-2);
+      border: 0;
+      background: transparent;
     }
     .navegacion__lista {
       display: flex;
-      overflow-x: auto;
+      flex-wrap: wrap;
       gap: var(--space-1);
       padding-block: var(--space-1);
-      scrollbar-color: var(--icon-navigation) transparent;
-      scrollbar-width: thin;
     }
     .navegacion__elemento {
       flex: 0 0 auto;
@@ -2479,7 +2508,7 @@
     .navegacion__enlace {
       min-block-size: 2.75rem;
       padding-inline: 0.72rem;
-      white-space: nowrap;
+      white-space: normal;
     }
     .navegacion__icono {
       inline-size: 1.1rem;
@@ -2734,6 +2763,13 @@
   }
   .utilidad-saltar:focus-visible {
     transform: translateY(0);
+    outline-color: currentColor;
+    outline-offset: -0.3rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .utilidad-saltar {
+      transition: none;
+    }
   }
   .utilidad-oculta {
     position: absolute;
@@ -2986,7 +3022,7 @@
     min-inline-size: 0;
     min-block-size: 3rem;
     padding: 0.7rem 0.85rem;
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     background: var(--field-surface);
     color: var(--field-text);
@@ -3003,7 +3039,7 @@
   }
 
   .campo-registro__control:hover {
-    border-color: var(--border-default);
+    border-color: var(--action-primary);
   }
 
   .campo-registro__control:focus-visible {
@@ -3044,8 +3080,8 @@
   }
 
   .campo-registro__casilla {
-    inline-size: 1.15rem;
-    block-size: 1.15rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
     margin: 0.1rem 0 0;
     accent-color: var(--action-primary);
   }
@@ -3087,7 +3123,7 @@
   }
 
   .formulario-registro__estado:empty {
-    display: none;
+    position: absolute;
   }
 
   .registro__pie {
@@ -3450,7 +3486,7 @@
     min-inline-size: 0;
     min-block-size: 3rem;
     padding: 0.7rem 0.85rem;
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     background: var(--field-surface);
     color: var(--field-text);
@@ -3462,7 +3498,7 @@
   }
 
   .campo-login__control:hover {
-    border-color: var(--border-default);
+    border-color: var(--action-primary);
   }
 
   .campo-login__control:focus-visible {
@@ -3512,7 +3548,7 @@
   }
 
   .formulario-login__estado:empty {
-    display: none;
+    position: absolute;
   }
 
   .login__pie {
@@ -3887,7 +3923,7 @@
     min-inline-size: 0;
     min-block-size: 3rem;
     padding: 0.7rem 0.85rem;
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     background: var(--field-surface);
     color: var(--field-text);
@@ -3904,7 +3940,7 @@
   }
 
   .campo-contacto__control:hover {
-    border-color: var(--border-default);
+    border-color: var(--action-primary);
   }
 
   .campo-contacto__control:focus-visible {
@@ -3950,8 +3986,8 @@
   .campo-contacto__casilla {
     grid-column: 1;
     grid-row: 1 / span 2;
-    inline-size: 1.15rem;
-    block-size: 1.15rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
     margin: 0.1rem 0 0;
     accent-color: var(--action-primary);
   }
@@ -3995,6 +4031,7 @@
     box-shadow: none;
     transform: none;
     cursor: not-allowed;
+    opacity: 1;
   }
 
   .formulario-contacto__privacidad {
@@ -4013,7 +4050,7 @@
   }
 
   .formulario-contacto__estado:empty {
-    display: none;
+    position: absolute;
   }
 
   .contacto__mensajes {
@@ -4305,7 +4342,7 @@
   }
 
   .tarjeta-perfil__boton--eliminar {
-    border-color: color-mix(in srgb, var(--status-error), transparent 55%);
+    border-color: var(--status-error);
     background: color-mix(in srgb, var(--status-error), transparent 92%);
     color: var(--status-error);
     box-shadow: none;
@@ -4318,7 +4355,7 @@
   }
 
   .tarjeta-perfil__estado:empty {
-    display: none;
+    position: absolute;
   }
 
   /* ==========================================
@@ -4413,7 +4450,7 @@
     min-inline-size: 0;
     min-block-size: 3rem;
     padding: 0.7rem 0.85rem;
-    border: 1px solid var(--border-subtle);
+    border: 1px solid var(--border-default);
     border-radius: var(--radius-md);
     background: var(--field-surface);
     color: var(--field-text);
@@ -4432,7 +4469,7 @@
   .campo-entrada :is(input, select, textarea):hover,
   .campo-sintomas :is(input, select, textarea):hover,
   .campo-medicacion__control:hover {
-    border-color: var(--border-default);
+    border-color: var(--action-primary);
   }
 
   .campo-entrada :is(input, select, textarea):focus-visible,
@@ -4503,7 +4540,7 @@
   .formulario-entrada__estado:empty,
   .formulario-sintomas__estado:empty,
   .formulario-medicacion__estado:empty {
-    display: none;
+    position: absolute;
   }
 
   .tratamientos__listado {
@@ -4530,7 +4567,7 @@
     min-inline-size: 0;
   }
 
-  .catalogo-sintomas__categoria > h3 {
+  .catalogo-sintomas__categoria > h2 {
     text-transform: capitalize;
   }
 
@@ -4632,8 +4669,8 @@
   }
 
   .entrada-medicacion__confirmacion input {
-    inline-size: 1.25rem;
-    block-size: 1.25rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
     padding: 0;
     flex-shrink: 0;
   }

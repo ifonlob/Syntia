@@ -9,6 +9,8 @@ export default [
       ".opencode/skills/impeccable/**",
       "dist/**",
       "build/**",
+      "playwright-report/**",
+      "test-results/**",
       "assets/vendor/chart.js/chart.umd.min.js",
     ],
   },
@@ -29,6 +31,10 @@ export default [
       "prefer-const": "error",
       "no-var": "error",
     },
+  },
+  {
+    files: ["playwright.config.mjs", "tests/**/*.mjs"],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   eslintConfigPrettier,
 ];

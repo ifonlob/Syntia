@@ -1,5 +1,16 @@
 "use strict";
 
+export const hacerAnunciable = (elemento) => {
+  elemento.setAttribute("aria-live", "polite");
+  elemento.setAttribute("aria-atomic", "true");
+};
+
+export const enfocarEstadoDeFormulario = (formulario, estado) => {
+  if (!formulario.contains(document.activeElement)) return;
+  estado.tabIndex = -1;
+  estado.focus();
+};
+
 const mostrarDetalles = (
   entradaSeleccionada,
   definicionesSintomas,
@@ -22,6 +33,7 @@ const mostrarDetalles = (
   contenedorMedicacion.replaceChildren();
 
   fechaDetalle.textContent = entradaSeleccionada.fecha;
+  fechaDetalle.dateTime = entradaSeleccionada.fecha;
 
   horasSueno.textContent = `${entradaSeleccionada.horasSueno} horas`;
   nivelEnergia.textContent = `${entradaSeleccionada.nivelEnergia}/10`;
@@ -147,11 +159,20 @@ export const cargarHistorial = (
     return;
   }
 
+  const fechasRepetidas = new Map();
+  entradasDiarias.forEach(({ fecha }) => {
+    fechasRepetidas.set(fecha, (fechasRepetidas.get(fecha) ?? 0) + 1);
+  });
+  const posicionesPorFecha = new Map();
+  const formatoFecha = new Intl.DateTimeFormat("es-ES", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  });
   entradasDiarias.forEach((entrada) => {
     const tarjeta = document.createElement("article");
     const cabeceraTarjeta = document.createElement("header");
     const fechaTarjeta = document.createElement("time");
-    const tituloTarjeta = document.createElement("h3");
+    const tituloTarjeta = document.createElement("h2");
     const listaDatos = document.createElement("ul");
 
     tarjeta.classList.add("tarjeta-entrada");
@@ -217,6 +238,7 @@ export const cargarHistorial = (
     );
 
     fechaTarjeta.textContent = entrada.fecha;
+    fechaTarjeta.dateTime = entrada.fecha;
 
     valorSueno.textContent = `${entrada.horasSueno} h`;
     valorEnergia.textContent = `${entrada.nivelEnergia}/10`;
@@ -248,6 +270,17 @@ export const cargarHistorial = (
     const imagenBotonDetalles = document.createElement("span");
 
     botonDetalles.textContent = "Ver detalles";
+    const fechaCompleta = new Date(`${entrada.fecha}T00:00:00Z`);
+    const fechaAccesible = Number.isNaN(fechaCompleta.getTime())
+      ? entrada.fecha
+      : formatoFecha.format(fechaCompleta);
+    const posicion = (posicionesPorFecha.get(entrada.fecha) ?? 0) + 1;
+    posicionesPorFecha.set(entrada.fecha, posicion);
+    const total = fechasRepetidas.get(entrada.fecha);
+    botonDetalles.setAttribute(
+      "aria-label",
+      `Ver detalles del registro del ${fechaAccesible}${total > 1 ? `, ${posicion} de ${total}` : ""}`
+    );
     botonDetalles.classList.add("tarjeta-entrada__boton");
     botonDetalles.type = "button";
 
@@ -294,6 +327,7 @@ export const cargarHistorial = (
       return;
     }
 
+    if (document.activeElement !== boton) boton.focus({ preventScroll: true });
     mostrarDetalles(
       entradaSeleccionada,
       definicionesSintomas,
@@ -309,22 +343,8 @@ export const mostrarDatosPerfil = (usuario) => {
 
   if (!contenedorPrincipal || !usuario) return;
 
-  const cabecera = document.createElement("header");
-  const titulo = document.createElement("h2");
-  const subtitulo = document.createElement("p");
-
-  cabecera.classList.add("seccion-introduccion__cabecera");
-  titulo.classList.add("seccion-introduccion__titulo");
-  subtitulo.classList.add("seccion-introduccion__subtitulo");
-
-  titulo.textContent = "Mi perfil";
-  subtitulo.textContent = "Consulta y gestiona los datos de tu cuenta";
-
-  cabecera.append(titulo);
-  cabecera.append(subtitulo);
-
   const tarjeta = document.createElement("article");
-  const tituloTarjeta = document.createElement("h3");
+  const tituloTarjeta = document.createElement("h2");
   const listaDatos = document.createElement("ul");
 
   tarjeta.classList.add("tarjeta-perfil");
@@ -407,20 +427,17 @@ export const mostrarDatosPerfil = (usuario) => {
   const estadoPerfil = document.createElement("p");
 
   estadoPerfil.classList.add("tarjeta-perfil__estado");
-  estadoPerfil.setAttribute("role", "status");
+  hacerAnunciable(estadoPerfil);
 
   tarjeta.append(tituloTarjeta);
   tarjeta.append(listaDatos);
   tarjeta.append(acciones);
   tarjeta.append(estadoPerfil);
 
-  contenedorPrincipal.append(cabecera);
   contenedorPrincipal.append(tarjeta);
 };
 
-export const cargarMensajes = (mensajes) => {
-  const contenedorPrincipal = document.querySelector(".contenido-seccion");
-
+export const cargarMensajes = (contenedorPrincipal, mensajes) => {
   if (!contenedorPrincipal || !Array.isArray(mensajes)) return;
 
   const mensajesOrdenados = [...mensajes].sort((a, b) => {
@@ -433,7 +450,7 @@ export const cargarMensajes = (mensajes) => {
   contenedorPrincipal.replaceChildren();
 
   const cabecera = document.createElement("header");
-  const titulo = document.createElement("h2");
+  const titulo = document.createElement("h1");
   const subtitulo = document.createElement("p");
 
   cabecera.classList.add("seccion-introduccion__cabecera");
@@ -490,7 +507,7 @@ export const cargarMensajes = (mensajes) => {
     const tarjeta = document.createElement("article");
     const cabeceraTarjeta = document.createElement("header");
     const botonBorrar = document.createElement("button");
-    const tituloTarjeta = document.createElement("h3");
+    const tituloTarjeta = document.createElement("h2");
     const fechaTarjeta = document.createElement("time");
 
     tarjeta.classList.add("tarjeta-mensaje");
@@ -507,6 +524,10 @@ export const cargarMensajes = (mensajes) => {
       motivosConsulta[mensaje.motivo] || "Consulta de contacto";
     fechaTarjeta.textContent = formatearFecha(mensaje.creadoEn);
     botonBorrar.textContent = "Borrar mensaje";
+    botonBorrar.setAttribute(
+      "aria-label",
+      `Borrar mensaje: ${tituloTarjeta.textContent}, ${fechaTarjeta.textContent}`
+    );
 
     if (mensaje.creadoEn) {
       fechaTarjeta.dateTime = mensaje.creadoEn;
@@ -563,7 +584,7 @@ export const cargarMensajes = (mensajes) => {
     });
 
     const contenidoMensaje = document.createElement("section");
-    const tituloMensaje = document.createElement("h4");
+    const tituloMensaje = document.createElement("h3");
     const textoMensaje = document.createElement("p");
 
     contenidoMensaje.classList.add("tarjeta-mensaje__contenido");
@@ -611,7 +632,7 @@ export const cargarListadoDeSintomas = (
 
   porCategoria.forEach((sintomas, categoria) => {
     const seccion = document.createElement("section");
-    const titulo = document.createElement("h3");
+    const titulo = document.createElement("h2");
     const lista = document.createElement("ul");
     seccion.classList.add("catalogo-sintomas__categoria");
     titulo.textContent = categoria;
@@ -629,7 +650,7 @@ export const cargarListadoDeSintomas = (
 
       const elemento = document.createElement("li");
       const tarjeta = document.createElement("article");
-      const nombre = document.createElement("h4");
+      const nombre = document.createElement("h3");
       const descripcion = document.createElement("p");
       const contador = document.createElement("p");
       const ultimaFecha = document.createElement("p");

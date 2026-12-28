@@ -230,3 +230,35 @@
 - Alternativas consideradas: `--text-on-navigation` da un énfasis innecesario al enlace; `--icon-navigation` está destinado a iconos y queda cerca del mínimo AA en claro. Para el anillo también se compararon el color de texto principal y `--border-navigation-accent`.
 - Consecuencias y limitaciones: La regla afecta solo al enlace Contacto de la barra lateral y a su foco. El anillo sigue el color del enlace en cada tema, sin cambiar el indicador global de la aplicación.
 - Ayuda de la IA: Inspeccionó los estilos computados en Chromium, calculó el contraste sobre los fondos compuestos y preparó las comprobaciones de teclado.
+
+## 2026-12-28 · #42 · Pruebas de accesibilidad con datos aislados
+
+- Elección: Ejecutar Playwright, Chromium y axe-core con escenarios ficticios por prueba y publicar los resultados de la CI de las PR a `hito5`.
+- Motivo expresado por la estudiante: Verificación reproducible desde un clon limpio, en ambos temas y con datos ficticios aislados, sin alterar el despliegue existente.
+- Alternativas consideradas: Usar el `db.json` de trabajo o limitar la auditoría a la inspección manual. Se prefirió interceptar la API para probar estados de error de forma determinista y conservar las comprobaciones manuales como complemento.
+- Consecuencias y limitaciones: Las pruebas cubren la interfaz y el contrato HTTP reproducido por los casos; una prueba con API interceptada no sustituye una integración completa con `json-server` ni una revisión con lector de pantalla.
+- Ayuda de la IA: Preparó la batería, las mediciones independientes de contraste y la matriz de evidencias.
+
+## 2026-12-28 · #42 · Confirmaciones y foco tras fallos parciales
+
+- Elección: Conservar los datos introducidos ante un fallo, permitir el reintento desde la misma vista y devolver el foco al botón de borrado o al aviso de estado cuando la acción en curso se deshabilita.
+- Motivo expresado por la estudiante: Comprobar edición y borrado completos —confirmación, cancelación, recuperación tras fallo y reutilización de datos— dentro de H5-02.
+- Alternativas consideradas: Cerrar o reiniciar el formulario tras un error, y dejar el foco en el documento cuando el control activo se deshabilita. Se prefirió conservar el trabajo y mantener una posición de teclado predecible.
+- Consecuencias y limitaciones: Un borrado de cuenta puede quedar parcialmente aplicado si falla a mitad; el aviso lo indica y el reintento reconstruye el trabajo pendiente. La evidencia cubre los fallos simulados descritos en el informe.
+- Ayuda de la IA: Añadió recorridos con API interceptada, reprodujo dos pérdidas de foco y las corrigió.
+
+## 2026-12-28 · #42 · Semántica nativa y recuperación del foco
+
+- Elección: Mantener `<dialog>` y los controles nativos, usar encabezados y nombres visibles coherentes con cada ruta y mover el foco antes de retirar una acción activa de reintento.
+- Motivo expresado por la estudiante: Mantener la SPA y su diseño, priorizando HTML nativo y una navegación predecible mediante teclado y tecnologías de asistencia.
+- Alternativas consideradas: Añadir roles a controles personalizados o confiar solo en axe-core para detectar pérdidas de foco. Se eligió verificar las transiciones con eventos de teclado y comprobar el destino del foco.
+- Consecuencias y limitaciones: Se conserva Escape nativo y la restauración al botón de origen. El contenedor desplazable de la tabla tiene un nombre separado del título de la región y solo entra en la secuencia de Tab cuando se necesita.
+- Ayuda de la IA: Revisó el recorrido por teclado, reprodujo los fallos de lectura y añadió casos de regresión.
+
+## 2026-12-28 · #42 · Lectura de puntos, foco con zoom y avisos en Orca
+
+- Elección: Mostrar la lectura por puntero de Evolución debajo del lienzo, conservar el contorno de los campos temporales al enfocar sus segmentos y usar regiones vivas explícitas para los avisos no urgentes.
+- Motivo del incremento: Completar la revisión de contenido emergente, foco al 200 % y 400 % y avisos dinámicos pedida en H5-02.
+- Alternativas consideradas: Mantener el dato dibujado sobre el lienzo o presentar una lectura de texto que no tape la gráfica. Mantener el rol implícito de barra de estado o usar los atributos de región viva equivalentes; Orca con Firefox distinguió estas dos representaciones.
+- Consecuencias y limitaciones: La lectura mantiene los valores y los deja apuntar con el puntero; se puede cerrar con Escape y la tabla sigue siendo la vía por teclado. Se verifican el contorno y la visibilidad del objetivo en las rutas recorridas con zoom nativo.
+- Ayuda de la IA: Reprodujo la ausencia de contorno en segmentos nativos, comprobó la traza de Orca y añadió pruebas de zoom, contraste y lectura emergente.

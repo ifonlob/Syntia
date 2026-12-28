@@ -1,7 +1,7 @@
 "use strict";
 
 import { obtenerTodos, borrar } from "./almacen.js";
-import { cargarMensajes } from "./ui.js";
+import { cargarMensajes, hacerAnunciable } from "./ui.js";
 import { obtenerSesion } from "./sesion.js";
 
 const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
@@ -14,8 +14,10 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
   let mensajes = datos.filter(
     (mensaje) => String(mensaje.usuarioId) === usuarioId
   );
-  cargarMensajes(mensajes);
-  contenedor.append(estadoSeccion);
+  const listado = document.createElement("div");
+  listado.classList.add("mensajes");
+  contenedor.replaceChildren(listado, estadoSeccion);
+  cargarMensajes(listado, mensajes);
 
   const selectorBorrar = '[data-accion="borrar-mensaje"]';
 
@@ -49,14 +51,19 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
             ? "El mensaje ya no existe. Recarga la página para actualizar el listado."
             : "No se ha podido borrar el mensaje. Inténtalo de nuevo.";
         botonesBorrar.forEach((boton) => (boton.disabled = false));
+        if (document.activeElement === document.body) botonBorrar.focus();
         return;
       }
 
       if (signal?.aborted) return;
       mensajes = mensajes.filter((mensaje) => String(mensaje.id) !== id);
-      cargarMensajes(mensajes);
-      contenedor.append(estadoSeccion);
+      cargarMensajes(listado, mensajes);
       estadoSeccion.textContent = "Mensaje borrado.";
+      if (document.activeElement === document.body) {
+        const titulo = contenedor.querySelector("h1");
+        titulo.tabIndex = -1;
+        titulo.focus();
+      }
     },
     { signal }
   );
@@ -66,6 +73,6 @@ export const montarMensajes = async (contenedor, { signal } = {}) => {
   if (!contenedor) return;
   const estadoSeccion = document.createElement("p");
   estadoSeccion.id = "estado-seccion";
-  estadoSeccion.setAttribute("role", "status");
+  hacerAnunciable(estadoSeccion);
   await montarMensajesEn(contenedor, { signal, estadoSeccion });
 };

@@ -1,6 +1,6 @@
 import { crear, obtenerTodos } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
-import { cargarListadoDeSintomas } from "./ui.js";
+import { cargarListadoDeSintomas, enfocarEstadoDeFormulario } from "./ui.js";
 import {
   normalizarNombreSintoma,
   validarCategoriaSintoma,
@@ -56,7 +56,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
     <button class="boton boton--principal formulario-sintomas__enviar" type="submit">
       Guardar síntoma
     </button>
-    <p class="formulario-sintomas__estado" role="status"></p>
+    <p class="formulario-sintomas__estado" aria-live="polite" aria-atomic="true"></p>
   `;
 
   const grupo = formulario.querySelector("fieldset");
@@ -64,10 +64,10 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   const campoCategoria = formulario.querySelector("#sintoma-categoria");
   const campoDescripcion = formulario.querySelector("#sintoma-descripcion");
   const boton = formulario.querySelector("button");
-  const estado = formulario.querySelector('[role="status"]');
+  const estado = formulario.querySelector(".formulario-sintomas__estado");
   const campos = [campoNombre, campoCategoria];
   const camposTocados = new Set();
-  const titulo = document.createElement("h2");
+  const titulo = document.createElement("h1");
   titulo.classList.add("seccion-introduccion__titulo");
   titulo.textContent = "Catálogo de síntomas";
   const listado = document.createElement("div");
@@ -147,10 +147,11 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
       }
 
       guardando = true;
-      grupo.disabled = true;
-      actualizarBoton();
       estado.dataset.error = "false";
       estado.textContent = "Guardando el síntoma…";
+      enfocarEstadoDeFormulario(formulario, estado);
+      grupo.disabled = true;
+      actualizarBoton();
 
       try {
         // El catálogo puede haber cambiado desde que se abrió esta pantalla.

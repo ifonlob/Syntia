@@ -1,0 +1,546 @@
+import { expect, test } from "@playwright/test";
+import { preparar } from "./datos.mjs";
+
+function prepararConfirmaciones(page) {
+  const cola = [];
+  const mensajes = [];
+  page.on("dialog", async (dialogo) => {
+    mensajes.push(dialogo.message());
+    if (cola.shift()) await dialogo.accept();
+    else await dialogo.dismiss();
+  });
+  return {
+    mensajes,
+    responder: (...respuestas) => cola.push(...respuestas),
+  };
+}
+
+const desplazamiento = (dias) => {
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() - dias);
+  return fecha.toLocaleDateString("sv-SE");
+};
+
+test("Perfil: edición precargada, fallo con reintento y alta sin contraseña", async ({
+  page,
+}) => {
+  let fallarPatch = true;
+  const db = await preparar(page, {
+    falla: (url, peticion) =>
+      fallarPatch &&
+      peticion.method() === "PATCH" &&
+      url.pathname === "/usuarios/auditoria",
+  });
+  await page.goto("/#/registro?editar=1");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Editar perfil"
+  );
+  await expect(page.getByLabel("Nombre de usuario")).toHaveValue("prueba");
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue(
+    "prueba@example.test"
+  );
+  await expect(page.getByLabel("Fecha de nacimiento")).toHaveValue(
+    "1990-01-01"
+  );
+  await expect(page.getByLabel("Contraseña", { exact: true })).toBeHidden();
+  await expect(
+    page.getByRole("checkbox", { name: /He leído y acepto/ })
+  ).toBeChecked();
+  await expect(
+    page.getByRole("checkbox", { name: /He leído y acepto/ })
+  ).toBeDisabled();
+
+  await page.getByLabel("Nombre de usuario").fill("prueba-editada");
+  const guardar = page.getByRole("button", { name: "Actualizar Perfil" });
+  await guardar.press("Enter");
+  const estado = page.locator("#estado-registro");
+  await expect(estado).toHaveText(
+    "No se han podido guardar los cambios. Inténtalo de nuevo."
+  );
+  await expect(estado).toBeFocused();
+  await expect(page.getByLabel("Nombre de usuario")).toHaveValue(
+    "prueba-editada"
+  );
+  await expect(page.getByLabel("Nombre de usuario")).toBeEnabled();
+  expect(db.usuarios).toHaveLength(1);
+  expect(db.usuarios[0].nombreUsuario).toBe("prueba");
+
+  fallarPatch = false;
+  await guardar.press("Enter");
+  await expect(estado).toHaveText(/perfil se ha actualizado correctamente/);
+  expect(db.usuarios[0].nombreUsuario).toBe("prueba-editada");
+  expect(db.usuarios[0]).not.toHaveProperty("password");
+  await expect(page).toHaveURL(/#\/perfil$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("Perfil: cancelar el borrado conserva la cuenta; un fallo parcial se reintenta", async ({
+  page,
+}) => {
+  const confirmaciones = prepararConfirmaciones(page);
+  let fallarEntrada = true;
+  const db = await preparar(page, {
+    falla: (url, peticion) =>
+      fallarEntrada &&
+      peticion.method() === "DELETE" &&
+      url.pathname === "/entradasDiarias/entrada-0",
+  });
+  await page.goto("/#/perfil");
+  const eliminar = page.getByRole("button", { name: "Eliminar cuenta" });
+  await eliminar.focus();
+  confirmaciones.responder(false);
+  await eliminar.press("Enter");
+  await expect(page).toHaveURL(/#\/perfil$/);
+  await expect(eliminar).toBeEnabled();
+  await expect(eliminar).toBeFocused();
+  expect(db.usuarios).toHaveLength(1);
+  expect(db.entradasDiarias).toHaveLength(2);
+  expect(db.aparicionesSintomas).toHaveLength(1);
+
+  confirmaciones.responder(true);
+  await eliminar.press("Enter");
+  await expect(
+    page.getByText(/no se ha restaurado nada\. Puedes intentarlo de nuevo/)
+  ).toBeVisible();
+  await expect(eliminar).toBeEnabled();
+  await expect(eliminar).toBeFocused();
+  expect(db.usuarios).toHaveLength(1);
+  expect(db.aparicionesSintomas).toHaveLength(0);
+  expect(db.entradasDiarias).toHaveLength(2);
+
+  fallarEntrada = false;
+  confirmaciones.responder(true);
+  await eliminar.press("Enter");
+  await expect(page).toHaveURL(/#\/login$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  expect(db.usuarios).toHaveLength(0);
+  expect(db.entradasDiarias).toHaveLength(0);
+  expect(db.aparicionesSintomas).toHaveLength(0);
+  expect(confirmaciones.mensajes).toEqual([
+    "¿Estás seguro de que quieres eliminar tu cuenta? Esta acción no se puede deshacer.",
+    "¿Estás seguro de que quieres eliminar tu cuenta? Esta acción no se puede deshacer.",
+    "¿Estás seguro de que quieres eliminar tu cuenta? Esta acción no se puede deshacer.",
+  ]);
+});
+
+test("Mensajes: cancelar conserva el botón; fallo y éxito devuelven el foco", async ({
+  page,
+}) => {
+  const confirmaciones = prepararConfirmaciones(page);
+  let fallarBorrado = true;
+  const db = await preparar(page, {
+    falla: (url, peticion) =>
+      fallarBorrado &&
+      peticion.method() === "DELETE" &&
+      url.pathname === "/mensajes/msg",
+  });
+  await page.goto("/#/mensajes");
+  const borrar = page.getByRole("button", { name: /^Borrar mensaje:/ });
+  await borrar.focus();
+
+  confirmaciones.responder(false);
+  await borrar.press("Enter");
+  await expect(borrar).toBeEnabled();
+  await expect(borrar).toBeFocused();
+  expect(db.mensajes).toHaveLength(1);
+
+  confirmaciones.responder(true);
+  await borrar.press("Enter");
+  await expect(
+    page.locator('[aria-live="polite"]').filter({
+      hasText: "No se ha podido borrar el mensaje. Inténtalo de nuevo.",
+    })
+  ).toBeVisible();
+  await expect(borrar).toBeEnabled();
+  await expect(borrar).toBeFocused();
+  expect(db.mensajes).toHaveLength(1);
+
+  fallarBorrado = false;
+  confirmaciones.responder(true);
+  await borrar.press("Enter");
+  await expect(
+    page.locator('[aria-live="polite"]').filter({ hasText: "Mensaje borrado." })
+  ).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  expect(db.mensajes).toHaveLength(0);
+});
+
+test("Entrada existente: cancelar y rechazar la salida conservan la edición", async ({
+  page,
+}) => {
+  const confirmaciones = prepararConfirmaciones(page);
+  const db = await preparar(page);
+  await page.goto("/#/nuevo-registro");
+  await expect(
+    page.getByRole("heading", { name: "Entrada existente" })
+  ).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .getByLabel("Energía (1–10)")
+        .evaluate((campo) => Boolean(campo.closest("[inert]")))
+    )
+    .toBe(true);
+  await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+  await expect(page.getByLabel("Horas de sueño")).toBeFocused();
+  const energia = page.getByLabel("Energía (1–10)");
+  await expect(energia).toHaveValue("7");
+
+  const cancelar = page.getByRole("button", { name: "Cancelar edición" });
+  await energia.fill("8");
+  confirmaciones.responder(false);
+  await cancelar.press("Enter");
+  await expect(page).toHaveURL(/#\/nuevo-registro$/);
+  await expect(energia).toHaveValue("8");
+  expect(db.entradasDiarias[0].nivelEnergia).toBe(7);
+
+  confirmaciones.responder(true);
+  await cancelar.press("Enter");
+  await expect(page).toHaveURL(/#\/historial$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  expect(db.entradasDiarias[0].nivelEnergia).toBe(7);
+});
+
+test("Entrada existente: sin cambios no escribe; fallo conserva y reintento guarda", async ({
+  page,
+}) => {
+  let fallarPatch = true;
+  const db = await preparar(page, {
+    falla: (url, peticion) =>
+      fallarPatch &&
+      peticion.method() === "PATCH" &&
+      url.pathname === "/entradasDiarias/entrada-0",
+  });
+  await page.goto("/#/nuevo-registro");
+  await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+  const guardar = page.getByRole("button", { name: "Guardar cambios" });
+  await guardar.press("Enter");
+  await expect(
+    page.locator('[aria-live="polite"]').filter({
+      hasText: "No hay cambios para guardar.",
+    })
+  ).toBeVisible();
+  expect(db.entradasDiarias[0].nivelEnergia).toBe(7);
+
+  const energia = page.getByLabel("Energía (1–10)");
+  await energia.fill("9");
+  await guardar.press("Enter");
+  const estado = page.locator(".formulario-entrada__estado");
+  await expect(estado).toHaveText(
+    "No se han podido guardar los cambios. La entrada se ha restaurado y se conserva el formulario."
+  );
+  await expect(estado).toBeFocused();
+  await expect(energia).toHaveValue("9");
+  await expect(energia).toBeEnabled();
+  expect(db.entradasDiarias[0].nivelEnergia).toBe(7);
+
+  fallarPatch = false;
+  await guardar.press("Enter");
+  await expect(estado).toHaveText("Cambios guardados correctamente.");
+  await expect(estado).toBeFocused();
+  expect(db.entradasDiarias[0].nivelEnergia).toBe(9);
+  await page.getByRole("button", { name: "Ver Historial" }).press("Enter");
+  await expect(page).toHaveURL(/#\/historial$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+});
+
+test("Alta con limpieza pendiente: conserva el formulario y permite reintentar", async ({
+  page,
+}) => {
+  let fallarAparicion = true;
+  let fallarPrimeraLimpieza = true;
+  const db = await preparar(page, {
+    vacio: true,
+    falla: (url, peticion) => {
+      if (
+        peticion.method() === "POST" &&
+        url.pathname === "/aparicionesSintomas" &&
+        fallarAparicion
+      ) {
+        return true;
+      }
+      return (
+        fallarPrimeraLimpieza &&
+        peticion.method() === "DELETE" &&
+        url.pathname.startsWith("/entradasDiarias/")
+      );
+    },
+  });
+  db.definicionesSintomas.push({
+    id: "s1",
+    nombre: "Fatiga",
+    categoria: "general",
+  });
+  await page.goto("/#/nuevo-registro");
+  await page.getByLabel("Horas de sueño").fill("8");
+  await page.getByLabel("Energía (1–10)").fill("7");
+  await page.getByLabel("Estrés (1–10)").fill("3");
+  await page.getByLabel(/Nota personal/).fill("Nota que debe conservarse.");
+  await page.getByLabel("Añadir un síntoma (opcional)").selectOption("s1");
+  await page.getByLabel("Intensidad de Fatiga (0–10)").fill("6");
+
+  await page.getByRole("button", { name: "Guardar entrada" }).press("Enter");
+  const reintentar = page.getByRole("button", { name: "Reintentar limpieza" });
+  await expect(reintentar).toBeVisible();
+  await expect(
+    page.locator('[aria-live="polite"]').filter({
+      hasText: "No se pudo terminar la limpieza",
+    })
+  ).toBeVisible();
+  expect(db.entradasDiarias).toHaveLength(1);
+  expect(db.aparicionesSintomas).toHaveLength(0);
+
+  fallarPrimeraLimpieza = false;
+  await reintentar.press("Enter");
+  await expect(
+    page.locator('[aria-live="polite"]').filter({
+      hasText: "Limpieza completada. Ya puedes volver a registrar una entrada.",
+    })
+  ).toBeFocused();
+  await expect(page.getByLabel(/Nota personal/)).toHaveValue(
+    "Nota que debe conservarse."
+  );
+  await expect(page.getByLabel("Intensidad de Fatiga (0–10)")).toHaveValue("6");
+  expect(db.entradasDiarias).toHaveLength(0);
+
+  fallarAparicion = false;
+  await page.getByRole("button", { name: "Guardar entrada" }).press("Enter");
+  await expect(
+    page.locator('[aria-live="polite"]').filter({
+      hasText: "Entrada guardada correctamente.",
+    })
+  ).toBeVisible();
+  expect(db.entradasDiarias).toHaveLength(1);
+  expect(db.aparicionesSintomas).toHaveLength(1);
+});
+
+test("Medición: rechazar el cambio de fecha conserva la medicación pendiente; aceptarlo la descarta", async ({
+  page,
+}) => {
+  const confirmaciones = prepararConfirmaciones(page);
+  const db = await preparar(page);
+  db.medicamentos.push({
+    id: "m2",
+    nombre: "Puntual ficticio",
+    dosisPrescritaTexto: "1 unidad",
+  });
+  await page.goto("/#/nuevo-registro");
+  const fecha = page.getByLabel("Fecha", { exact: true });
+  await fecha.fill(desplazamiento(2));
+  await expect(page.getByLabel("Horas de sueño")).toBeEnabled();
+  await page.getByLabel("Horas de sueño").fill("8");
+  await page.getByLabel("Energía (1–10)").fill("7");
+  await page.getByLabel("Estrés (1–10)").fill("3");
+  await page
+    .getByLabel("Añadir un medicamento puntual (opcional)")
+    .selectOption("m2");
+  await page
+    .getByRole("checkbox", { name: /Confirmo la toma 1 de Puntual ficticio/ })
+    .check();
+  await page.getByLabel("Hora de Puntual ficticio, toma 1").fill("10:00");
+
+  confirmaciones.responder(false);
+  await fecha.fill(desplazamiento(3));
+  // `fill` no garantiza `change`; se dispara una interacción equivalente al salir.
+  await fecha.press("Tab");
+  await expect(fecha).toHaveValue(desplazamiento(2));
+  await expect(page.getByLabel("Hora de Puntual ficticio, toma 1")).toHaveValue(
+    "10:00"
+  );
+
+  confirmaciones.responder(true);
+  await fecha.fill(desplazamiento(3));
+  await fecha.press("Tab");
+  await expect(fecha).toHaveValue(desplazamiento(3));
+  await expect(
+    page.getByRole("heading", { name: "Puntual ficticio", exact: true })
+  ).toHaveCount(0);
+});
+
+test("Duplicado detectado al guardar: no crea otra entrada y ofrece editar la existente", async ({
+  page,
+}) => {
+  const db = await preparar(page, { vacio: true });
+  await page.goto("/#/nuevo-registro");
+  await page.getByLabel("Horas de sueño").fill("8");
+  await page.getByLabel("Energía (1–10)").fill("7");
+  await page.getByLabel("Estrés (1–10)").fill("3");
+  db.entradasDiarias.push({
+    id: "entrada-concurrente",
+    usuarioId: "auditoria",
+    fecha: desplazamiento(0),
+    horasSueno: 7,
+    nivelEnergia: 6,
+    nivelEstres: 4,
+    notas: "Entrada concurrente ficticia",
+  });
+
+  await page.getByRole("button", { name: "Guardar entrada" }).press("Enter");
+  await expect(
+    page.getByRole("heading", { name: "Entrada existente" })
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Editar entrada" })
+  ).toBeEnabled();
+  expect(db.entradasDiarias).toHaveLength(1);
+});
+
+test("Navegación y ayuda: menú, accesos contextuales y Contacto repetido", async ({
+  page,
+}) => {
+  await preparar(page);
+  await page.goto("/#/inicio");
+  const principal = page.getByRole("navigation", { name: "Principal" });
+  for (const [nombre, ruta] of [
+    ["Inicio", "inicio"],
+    ["Historial", "historial"],
+    ["Síntomas", "sintomas"],
+    ["Medicación", "medicacion"],
+    ["Evolución", "evolucion"],
+    ["Mi perfil", "perfil"],
+  ]) {
+    await expect(
+      principal.getByRole("link", { name: nombre, exact: true })
+    ).toHaveAttribute("href", `#/${ruta}`);
+  }
+
+  await page.getByRole("link", { name: /Registrar mi día/ }).press("Enter");
+  await expect(page).toHaveURL(/#\/nuevo-registro$/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Inicio");
+
+  await principal
+    .getByRole("link", { name: "Historial", exact: true })
+    .press("Enter");
+  await page
+    .getByRole("link", { name: "Nuevo registro", exact: true })
+    .press("Enter");
+  await expect(page).toHaveURL(/#\/nuevo-registro$/);
+  await page.goBack();
+
+  for (const ancho of [375, 1280]) {
+    await page.setViewportSize({ width: ancho, height: 800 });
+    await page.goto("/#/perfil");
+    const contacto = page.locator(".barra-lateral__contacto");
+    await expect(contacto).toBeVisible();
+    const orden = await principal.evaluate((nav) => {
+      const enlace = document.querySelector(".barra-lateral__contacto");
+      const posicion = nav.compareDocumentPosition(enlace);
+      return {
+        despues: Boolean(posicion & Node.DOCUMENT_POSITION_FOLLOWING),
+        enPie: Boolean(enlace.closest(".barra-lateral__pie")),
+      };
+    });
+    expect(orden).toEqual({ despues: true, enPie: true });
+  }
+
+  await page.locator(".barra-lateral__contacto").press("Enter");
+  await expect(page).toHaveURL(/#\/contacto$/);
+  await page
+    .getByRole("link", { name: /Consulta tus mensajes enviados/ })
+    .first()
+    .press("Enter");
+  await expect(page).toHaveURL(/#\/mensajes$/);
+
+  await page.evaluate(() => sessionStorage.removeItem("usuarioActivo"));
+  for (const ruta of ["login", "registro"]) {
+    await page.goto(`/#/${ruta}`);
+    const ayuda = page.getByRole("link", {
+      name: "Ayuda y contacto",
+      exact: true,
+    });
+    await expect(ayuda).toBeVisible();
+    const ordenPie = await page.evaluate(() => {
+      const enlace = [...document.querySelectorAll("a")].find((item) =>
+        item.textContent.trim().startsWith("Ayuda y contacto")
+      );
+      return Boolean(enlace?.closest("footer"));
+    });
+    expect(ordenPie).toBe(true);
+  }
+});
+
+test("Contacto: un fallo conserva los datos y las cookies separan invitado y cuenta", async ({
+  page,
+}) => {
+  let fallarEnvio = true;
+  await preparar(page, {
+    sesion: false,
+    falla: (url, peticion) =>
+      fallarEnvio &&
+      peticion.method() === "POST" &&
+      url.pathname === "/mensajes",
+  });
+  await page.goto("/#/contacto");
+  await page.getByLabel("Nombre", { exact: true }).fill("Persona invitada");
+  await page.getByLabel("Correo electrónico").fill("invitada@example.test");
+  await page.getByLabel("Motivo").selectOption("otra-consulta");
+  const mensaje = page.getByRole("textbox", { name: "Mensaje" });
+  await mensaje.fill("Mensaje que debe conservarse tras un fallo ficticio.");
+  const enviar = page.getByRole("button", { name: "Enviar mensaje" });
+  await enviar.press("Enter");
+  await expect(page.locator("#estado-contacto")).toHaveText(
+    "No se ha podido guardar el mensaje. Inténtalo de nuevo."
+  );
+  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue(
+    "Persona invitada"
+  );
+  await expect(mensaje).toHaveValue(
+    "Mensaje que debe conservarse tras un fallo ficticio."
+  );
+
+  fallarEnvio = false;
+  await enviar.press("Enter");
+  await expect(page.locator("#estado-contacto")).toHaveText(
+    "Tu mensaje se ha guardado correctamente."
+  );
+
+  await page.goto("/#/login");
+  await page.getByLabel("Nombre de usuario").fill("prueba");
+  await page.getByLabel("Correo electrónico").fill("prueba@example.test");
+  await page.getByRole("button", { name: "Iniciar sesión" }).press("Enter");
+  await expect(page).toHaveURL(/#\/inicio$/);
+  await page.goto("/#/contacto");
+  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue("");
+  await page.getByLabel("Nombre", { exact: true }).fill("Persona de la cuenta");
+  await page.getByLabel("Correo electrónico").fill("cuenta@example.test");
+
+  await page.evaluate(() => sessionStorage.removeItem("usuarioActivo"));
+  await page.reload();
+  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue(
+    "Persona invitada"
+  );
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue(
+    "invitada@example.test"
+  );
+});
+
+test("Contacto: reabrir reutiliza nombre y correo sin reintroducir el mensaje", async ({
+  page,
+}) => {
+  await preparar(page, { sesion: false });
+  await page.goto("/#/contacto");
+  await page.getByLabel("Nombre", { exact: true }).fill("Persona recordada");
+  await page.getByLabel("Correo electrónico").fill("recordada@example.test");
+  await page.getByLabel("Motivo").selectOption("otra-consulta");
+  await page
+    .getByRole("textbox", { name: "Mensaje" })
+    .fill("Mensaje ficticio para comprobar la reutilización.");
+  await page.getByRole("button", { name: "Enviar mensaje" }).press("Enter");
+  await expect(page.locator("#estado-contacto")).toHaveText(
+    "Tu mensaje se ha guardado correctamente."
+  );
+  const cookie = await page.context().cookies("http://127.0.0.1:5531");
+  expect(cookie.some((item) => item.name === "syntia_contacto_invitado")).toBe(
+    true
+  );
+
+  await page.reload();
+  await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue(
+    "Persona recordada"
+  );
+  await expect(page.getByLabel("Correo electrónico")).toHaveValue(
+    "recordada@example.test"
+  );
+  await expect(page.getByRole("textbox", { name: "Mensaje" })).toHaveValue("");
+});

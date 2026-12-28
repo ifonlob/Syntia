@@ -24,10 +24,14 @@ const mostrarSemana = (entradas) => {
     const barra = fila.querySelector(".actividad-semanal__barra");
     barra.classList.toggle("actividad-semanal__barra--registrada", registrado);
     barra.classList.toggle("actividad-semanal__barra--vacia", !registrado);
-    fila.setAttribute(
-      "aria-label",
-      `${dia.toLocaleDateString("es-ES")}: ${registrado ? "con registro" : "sin registro"}`
-    );
+    const etiqueta = fila.querySelector(".actividad-semanal__etiqueta");
+    etiqueta.setAttribute("aria-hidden", "true");
+    let detalle = fila.querySelector(".utilidad-oculta");
+    if (!detalle) {
+      detalle = elemento("span", "utilidad-oculta", "");
+      fila.append(detalle);
+    }
+    detalle.textContent = `${dia.toLocaleDateString("es-ES", { dateStyle: "full" })}: ${registrado ? "con registro" : "sin registro"}`;
   });
   document.querySelector(".actividad-semanal__total").textContent =
     `${total} de 7 días con registro`;
@@ -35,14 +39,13 @@ const mostrarSemana = (entradas) => {
 
 export const montarInicio = (signal) => {
   const propietario = obtenerSesion().id;
-  const fecha = document.querySelector(".tarjeta-entrada__fecha");
+  const estado = document.querySelector(".tarjeta-entrada__fecha");
   const sintomas = document.querySelector(".tarjeta-sintomas__lista");
   const recientes = document.querySelector(".actividad-reciente ul");
   const total = document.querySelector(".actividad-semanal__total");
   const metricas = document.querySelectorAll(".metricas-ultimo__valor");
   const limpiar = () => {
-    fecha.removeAttribute("datetime");
-    fecha.textContent = "";
+    estado.textContent = "";
     sintomas.replaceChildren();
     recientes.replaceChildren();
     metricas.forEach((valor) => valor.replaceChildren("—"));
@@ -54,7 +57,7 @@ export const montarInicio = (signal) => {
   const vigente = () => !signal.aborted && obtenerSesion()?.id === propietario;
   const cargar = async () => {
     limpiar();
-    fecha.textContent = "Consultando tus registros…";
+    estado.textContent = "Consultando tus registros…";
     total.textContent = "Calculando actividad…";
     try {
       const datos = await obtenerTodos("entradasDiarias", {
@@ -74,13 +77,14 @@ export const montarInicio = (signal) => {
       if (!vigente()) return;
       mostrarSemana(entradas);
       if (!ultima) {
-        fecha.textContent = "Aún no tienes registros.";
+        estado.textContent = "Aún no tienes registros.";
         recientes.append(
           elemento("li", "estado-vacio", "Todavía no hay registros.")
         );
       } else {
+        const fecha = elemento("time", "", ultima.fecha);
         fecha.dateTime = ultima.fecha;
-        fecha.textContent = ultima.fecha;
+        estado.replaceChildren(fecha);
         metricas[0].textContent = `${ultima.horasSueno} h`;
         [ultima.nivelEnergia, ultima.nivelEstres].forEach((nivel, i) => {
           const escala = elemento("ol", "escala-puntos", "");
@@ -121,9 +125,18 @@ export const montarInicio = (signal) => {
     } catch {
       if (!vigente()) return;
       limpiar();
-      fecha.textContent = "No se pudo cargar el resumen.";
+      estado.textContent = "No se pudo cargar el resumen.";
       const boton = elemento("button", "enlace-texto", "Reintentar");
-      boton.addEventListener("click", cargar, { once: true, signal });
+      boton.addEventListener(
+        "click",
+        () => {
+          const titulo = estado.closest(".tarjeta-entrada").querySelector("h2");
+          titulo.tabIndex = -1;
+          titulo.focus();
+          cargar();
+        },
+        { once: true, signal }
+      );
       total.append(boton);
     }
   };

@@ -2,13 +2,13 @@
 
 import { obtenerPagina, obtenerTodos } from "./almacen.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
-import { cargarHistorial } from "./ui.js";
+import { cargarHistorial, hacerAnunciable } from "./ui.js";
 
 export const montarHistorial = async (contenedor, { signal } = {}) => {
   if (!contenedor || signal?.aborted) return;
   const estadoSeccion = document.createElement("p");
   estadoSeccion.id = "estado-seccion";
-  estadoSeccion.setAttribute("role", "status");
+  hacerAnunciable(estadoSeccion);
 
   const cabecera = document.createElement("header");
   cabecera.classList.add("seccion-introduccion__cabecera");
@@ -20,7 +20,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   );
   icono.setAttribute("aria-hidden", "true");
 
-  const titulo = document.createElement("h2");
+  const titulo = document.createElement("h1");
   titulo.classList.add("seccion-introduccion__titulo");
   titulo.textContent = "Historial de registros";
 
@@ -104,6 +104,8 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   const botonReintentar = crearBotonPagina("Reintentar");
   botonReintentar.hidden = true;
   const indicadorPagina = document.createElement("span");
+  indicadorPagina.id = "indicador-pagina-historial";
+  indicadorPagina.tabIndex = -1;
   indicadorPagina.setAttribute("aria-live", "polite");
   paginacion.append(botonAnterior, indicadorPagina, botonSiguiente);
   contenedor.replaceChildren(
@@ -117,7 +119,25 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
 
   const dialogo = document.querySelector("#dialogo-detalles");
   const botonCerrar = document.querySelector("#cerrar-dialogo-detalles");
+  const contenidoDialogo = dialogo.querySelector("#contenido-detalles");
   botonCerrar.addEventListener("click", () => dialogo.close(), { signal });
+  dialogo.addEventListener(
+    "keydown",
+    (evento) => {
+      if (evento.key !== "Tab") return;
+      if (evento.shiftKey && document.activeElement === botonCerrar) {
+        evento.preventDefault();
+        contenidoDialogo.focus();
+      } else if (
+        !evento.shiftKey &&
+        document.activeElement === contenidoDialogo
+      ) {
+        evento.preventDefault();
+        botonCerrar.focus();
+      }
+    },
+    { signal }
+  );
 
   let catalogos;
   let usuarioId;
@@ -280,6 +300,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
       actualizarControles();
       estadoSeccion.textContent =
         total === 1 ? "1 registro" : `${total} registros`;
+      if (cambioPagina && !paginacion.hidden) indicadorPagina.focus();
     } catch (error) {
       if (!peticionVigente()) return;
 
@@ -294,8 +315,11 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
           "No se pudo cargar el historial. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
       }
       actualizarControles();
-      botonReintentar.onclick = () =>
-        programarActualizacion(0, paginaSolicitada, cambioPagina);
+      botonReintentar.onclick = () => {
+        titulo.tabIndex = -1;
+        titulo.focus();
+        return programarActualizacion(0, paginaSolicitada, cambioPagina);
+      };
       botonReintentar.hidden = false;
     }
   };
