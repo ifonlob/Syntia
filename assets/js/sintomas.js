@@ -1,5 +1,6 @@
 import { crear, obtenerTodos } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
+import { mensajeErrorEscritura } from "./peticiones.js";
 import { cargarListadoDeSintomas, enfocarEstadoDeFormulario } from "./ui.js";
 import {
   normalizarNombreSintoma,
@@ -185,8 +186,10 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
         if (signal?.aborted) return;
         console.error("No se pudo guardar el síntoma:", error);
         estado.dataset.error = "true";
-        estado.textContent =
-          "No se ha podido guardar el síntoma. Inténtalo de nuevo.";
+        estado.textContent = mensajeErrorEscritura(
+          error,
+          "No se ha podido guardar el síntoma. Inténtalo de nuevo."
+        );
       } finally {
         grupo.disabled = false;
         guardando = false;

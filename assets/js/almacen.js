@@ -1,3 +1,5 @@
+import { ErrorPeticion, leerJson, solicitarRespuesta } from "./peticiones.js";
+
 const URL_API = "http://localhost:3000";
 
 const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
@@ -20,20 +22,12 @@ const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
     opciones.body = JSON.stringify(dato);
   }
 
-  const respuesta = await fetch(url, opciones);
-
-  if (!respuesta.ok) {
-    const error = new Error(`Error ${respuesta.status} en ${metodo} ${url}`);
-    error.status = respuesta.status;
-    throw error;
-  }
-
-  return respuesta;
+  return solicitarRespuesta(url, opciones, { metodo, coleccion });
 };
 
 export const obtenerTodos = async (coleccion, parametros) => {
   const respuesta = await solicitar(coleccion, "GET", { parametros });
-  return respuesta.json();
+  return leerJson(respuesta, { metodo: "GET", coleccion }, "array");
 };
 
 export const obtenerPagina = async (coleccion, parametros) => {
@@ -42,39 +36,40 @@ export const obtenerPagina = async (coleccion, parametros) => {
   const total = Number(cabeceraTotal);
 
   if (!cabeceraTotal || !Number.isSafeInteger(total) || total < 0) {
-    throw new Error("La API no devolvió un total de registros válido.");
+    throw new ErrorPeticion("La respuesta del servidor no es válida.", {
+      codigo: "respuesta-invalida",
+      status: respuesta.status,
+      metodo: "GET",
+      coleccion,
+      reintentable: true,
+    });
   }
 
-  return { entradas: await respuesta.json(), total };
+  return {
+    entradas: await leerJson(respuesta, { metodo: "GET", coleccion }, "array"),
+    total,
+  };
 };
 
 export const obtenerPorId = async (coleccion, id) => {
   const respuesta = await solicitar(coleccion, "GET", { id });
-  return respuesta.json();
+  return leerJson(respuesta, { metodo: "GET", coleccion }, "object-id");
 };
 
 export const crear = async (coleccion, dato) => {
   const respuesta = await solicitar(coleccion, "POST", { dato });
-  return respuesta.json();
+  return leerJson(respuesta, { metodo: "POST", coleccion }, "object-id");
 };
 
 export const actualizar = async (coleccion, id, dato) => {
   const cambios = { ...dato };
   delete cambios.id;
   const respuesta = await solicitar(coleccion, "PATCH", { id, dato: cambios });
-  return respuesta.json();
+  return leerJson(respuesta, { metodo: "PATCH", coleccion }, "object-id");
 };
 
 export const borrar = async (coleccion, id) => {
-  const respuesta = await solicitar(coleccion, "DELETE", { id });
-
-  if (
-    respuesta.status !== 204 &&
-    respuesta.headers.get("Content-Type")?.includes("application/json")
-  ) {
-    await respuesta.json();
-  }
-
+  await solicitar(coleccion, "DELETE", { id });
   return true;
 };
 
@@ -187,6 +182,14 @@ export const crearEntradaConSintomas = async ({
   } catch (causa) {
     const error = new Error("No se pudo comprobar la fecha.", { cause: causa });
     error.fechaNoComprobada = true;
+    if (causa instanceof ErrorPeticion) {
+      error.codigo = causa.codigo;
+      error.status = causa.status;
+      error.metodo = causa.metodo;
+      error.coleccion = causa.coleccion;
+      error.reintentable = causa.reintentable;
+      error.resultadoIncierto = causa.resultadoIncierto;
+    }
     throw error;
   }
   comprobarSesion();
@@ -578,6 +581,14 @@ export const guardarEdicionEntrada = async ({
     );
     error.propiedadNoConfirmada = true;
     error.propiedadPerdida = causa.propiedadPerdida;
+    if (causa instanceof ErrorPeticion) {
+      error.codigo = causa.codigo;
+      error.status = causa.status;
+      error.metodo = causa.metodo;
+      error.coleccion = causa.coleccion;
+      error.reintentable = causa.reintentable;
+      error.resultadoIncierto = causa.resultadoIncierto;
+    }
     throw error;
   }
 

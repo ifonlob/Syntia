@@ -1,6 +1,7 @@
 "use strict";
 
 import { obtenerTodos, crear } from "./almacen.js";
+import { mensajeErrorEscritura } from "./peticiones.js";
 import { enfocarEstadoDeFormulario, hacerAnunciable } from "./ui.js";
 import {
   validarNombreMedicamento,
@@ -207,8 +208,10 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
     } catch (error) {
       if (signal?.aborted) return;
       console.error("No se pudo guardar el medicamento:", error);
-      estado.textContent =
-        "No se ha podido guardar el medicamento. Inténtalo de nuevo.";
+      estado.textContent = mensajeErrorEscritura(
+        error,
+        "No se ha podido guardar el medicamento. Inténtalo de nuevo."
+      );
     } finally {
       grupo.disabled = false;
       enviando = false;
@@ -716,9 +719,11 @@ export const montarMedicacion = async (
       } catch (error) {
         if (signal?.aborted) return;
         console.error("No se pudo guardar el tratamiento:", error);
-        estadoFormulario.textContent = medicamentoCreado
-          ? "El medicamento se ha creado, pero no se ha podido guardar el tratamiento. Inténtalo de nuevo."
-          : "No se ha podido guardar el tratamiento. Inténtalo de nuevo.";
+        estadoFormulario.textContent = error.resultadoIncierto
+          ? mensajeErrorEscritura(error, "")
+          : medicamentoCreado
+            ? "El medicamento se ha creado, pero no se ha podido guardar el tratamiento. Inténtalo de nuevo."
+            : "No se ha podido guardar el tratamiento. Inténtalo de nuevo.";
       } finally {
         grupo.disabled = false;
         enviando = false;

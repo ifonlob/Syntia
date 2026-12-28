@@ -10,6 +10,7 @@ import {
 
 import { crear } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
+import { mensajeErrorEscritura, obtenerTexto } from "./peticiones.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
 
 const montarFormularioContacto = async (formulario, { signal } = {}) => {
@@ -228,8 +229,10 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
         console.error("No se pudo guardar el mensaje:", error);
 
         if (estadoContacto) {
-          estadoContacto.textContent =
-            "No se ha podido guardar el mensaje. Inténtalo de nuevo.";
+          estadoContacto.textContent = mensajeErrorEscritura(
+            error,
+            "No se ha podido guardar el mensaje. Inténtalo de nuevo."
+          );
         }
 
         return;
@@ -264,13 +267,9 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   textoAyuda.textContent = "Cargando la ayuda…";
 
   try {
-    const respuesta = await fetch("./assets/ayuda.txt", { signal });
-
-    if (!respuesta.ok) {
-      throw new Error(`Error ${respuesta.status} al cargar la ayuda`);
-    }
-
-    textoAyuda.textContent = await respuesta.text();
+    textoAyuda.textContent = await obtenerTexto("./assets/ayuda.txt", {
+      signal,
+    });
   } catch (error) {
     if (signal?.aborted) return;
     console.error("No se pudo cargar la ayuda:", error);

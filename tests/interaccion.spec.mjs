@@ -99,16 +99,16 @@ for (const [ruta, api, mensaje, destino] of [
   [
     "inicio",
     "/entradasDiarias",
-    /No se pudo cargar el resumen/,
+    /servidor no está disponible/,
     "Tu último registro",
   ],
   [
     "historial",
     "/entradasDiarias",
-    /No se pudo cargar el historial/,
+    /servidor no está disponible/,
     "Historial de registros",
   ],
-  ["perfil", "/usuarios/auditoria", /No se pudo cargar el perfil/, "Mi perfil"],
+  ["perfil", "/usuarios/auditoria", /servidor no está disponible/, "Mi perfil"],
 ]) {
   test(`Recuperación de foco después de reintentar en ${ruta}`, async ({
     page,

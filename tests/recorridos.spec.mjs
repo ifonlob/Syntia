@@ -480,7 +480,7 @@ test("Contacto: un fallo conserva los datos y las cookies separan invitado y cue
   const enviar = page.getByRole("button", { name: "Enviar mensaje" });
   await enviar.press("Enter");
   await expect(page.locator("#estado-contacto")).toHaveText(
-    "No se ha podido guardar el mensaje. Inténtalo de nuevo."
+    /no se pudo confirmar/i
   );
   await expect(page.getByLabel("Nombre", { exact: true })).toHaveValue(
     "Persona invitada"
