@@ -1,6 +1,7 @@
 "use strict";
 
 import { obtenerTodos, borrar } from "./almacen.js";
+import { mensajeError } from "./peticiones.js";
 import { cargarMensajes, hacerAnunciable } from "./ui.js";
 import { obtenerSesion } from "./sesion.js";
 
@@ -49,7 +50,10 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
         estadoSeccion.textContent =
           error.status === 404
             ? "El mensaje ya no existe. Recarga la página para actualizar el listado."
-            : "No se ha podido borrar el mensaje. Inténtalo de nuevo.";
+            : mensajeError(
+                error,
+                "No se ha podido borrar el mensaje. Inténtalo de nuevo."
+              );
         botonesBorrar.forEach((boton) => (boton.disabled = false));
         if (document.activeElement === document.body) botonBorrar.focus();
         return;

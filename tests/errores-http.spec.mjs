@@ -16,6 +16,61 @@ const mensajesPorEstado = {
   503: [/servidor no está disponible/i, "servidor-no-disponible", true, false],
 };
 
+test("Mensajes: un DELETE 429 pide esperar y conserva la tarjeta hasta el reintento", async ({
+  page,
+}) => {
+  const db = await preparar(page);
+  const original = { ...db.mensajes[0] };
+  let borrados = 0;
+  await page.route("http://localhost:3000/mensajes/msg", async (route) => {
+    if (route.request().method() === "DELETE") {
+      borrados++;
+      if (borrados === 1) return route.fulfill({ status: 429 });
+    }
+    await route.fallback();
+  });
+  page.on("dialog", async (dialogo) => dialogo.accept());
+  await page.goto("/#/mensajes");
+
+  const borrar = page.getByRole("button", { name: /^Borrar mensaje:/ });
+  const estado = page.locator("#estado-seccion");
+  await borrar.press("Enter");
+  await expect(estado).toHaveText(
+    "Se han enviado demasiadas solicitudes. Espera un momento y vuelve a intentarlo."
+  );
+  await expect(estado).toHaveAttribute("aria-live", "polite");
+  await expect(page.getByText(original.mensaje, { exact: true })).toBeVisible();
+  await expect(borrar).toBeEnabled();
+  await expect(borrar).toBeFocused();
+  expect(borrados).toBe(1);
+  expect(db.mensajes).toEqual([original]);
+
+  await borrar.press("Enter");
+  await expect(estado).toHaveText("Mensaje borrado.");
+  await expect(borrar).toHaveCount(0);
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  expect(borrados).toBe(2);
+  expect(db.mensajes).toHaveLength(0);
+});
+
+test("Mensajes: un DELETE 404 mantiene el aviso de recargar el listado", async ({
+  page,
+}) => {
+  const db = await preparar(page);
+  page.on("dialog", async (dialogo) => dialogo.accept());
+  await page.goto("/#/mensajes");
+  const borrar = page.getByRole("button", { name: /^Borrar mensaje:/ });
+  await expect(borrar).toBeVisible();
+  db.mensajes.splice(0, 1);
+
+  await borrar.press("Enter");
+  await expect(page.locator("#estado-seccion")).toHaveText(
+    "El mensaje ya no existe. Recarga la página para actualizar el listado."
+  );
+  await expect(borrar).toBeEnabled();
+  await expect(borrar).toBeFocused();
+});
+
 for (const confirmacion of [200, 204]) {
   test(`Mensajes: rechaza el HTML de un proxy y admite el borrado ${confirmacion}`, async ({
     page,
@@ -43,7 +98,7 @@ for (const confirmacion of [200, 204]) {
     const borrar = page.getByRole("button", { name: /^Borrar mensaje:/ });
     const estado = page.locator("#estado-seccion");
     await borrar.press("Enter");
-    await expect(estado).toHaveText(/No se ha podido borrar el mensaje/);
+    await expect(estado).toHaveText("La respuesta del servidor no es válida.");
     await expect(borrar).toBeEnabled();
     await expect(borrar).toBeFocused();
     expect(db.mensajes.map(({ id }) => id)).toEqual(["msg"]);

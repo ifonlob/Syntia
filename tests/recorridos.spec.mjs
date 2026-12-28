@@ -146,7 +146,7 @@ test("Mensajes: cancelar conserva el botón; fallo y éxito devuelven el foco", 
   await borrar.press("Enter");
   await expect(
     page.locator('[aria-live="polite"]').filter({
-      hasText: "No se ha podido borrar el mensaje. Inténtalo de nuevo.",
+      hasText: "El servidor no está disponible",
     })
   ).toBeVisible();
   await expect(borrar).toBeEnabled();
