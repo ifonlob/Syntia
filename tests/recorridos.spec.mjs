@@ -444,6 +444,80 @@ test("Edición parcial: el PATCH de restauración debe confirmar los valores ori
   expect(db.entradasDiarias[0]).toEqual(original);
 });
 
+test("Restauración por PUT: un GET sin la nota mantiene la recuperación pendiente", async ({
+  page,
+}) => {
+  const db = await preparar(page);
+  const original = { ...db.entradasDiarias[0] };
+  let mostrarNota = false;
+  let lecturasIncompletas = 0;
+  let reemplazos = 0;
+  await page.route(
+    "http://localhost:3000/entradasDiarias/entrada-0",
+    async (route) => {
+      const peticion = route.request();
+      if (peticion.method() === "PATCH") {
+        Object.assign(db.entradasDiarias[0], peticion.postDataJSON());
+        return route.abort("failed");
+      }
+      if (peticion.method() === "GET" && !mostrarNota) {
+        const parcial = { ...db.entradasDiarias[0] };
+        delete parcial.notas;
+        lecturasIncompletas++;
+        return route.fulfill({ json: parcial });
+      }
+      if (peticion.method() === "PUT") reemplazos++;
+      await route.fallback();
+    }
+  );
+  await page.goto("/#/nuevo-registro");
+  await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+  const energia = page.getByLabel("Energía (1–10)");
+  await energia.fill("9");
+  const guardar = page.getByRole("button", { name: "Guardar cambios" });
+  const estado = page.locator(".formulario-entrada__estado");
+  const reintentar = page.getByRole("button", {
+    name: "Reintentar restauración",
+  });
+  await guardar.press("Enter");
+
+  await expect(estado).toHaveText(/No se han podido guardar los cambios/);
+  expect(db.entradasDiarias[0].notas).toBe(original.notas);
+  await expect(estado).toHaveText(/ni terminar la restauración/);
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeEnabled();
+  await expect(guardar).toBeDisabled();
+  expect(lecturasIncompletas).toBe(1);
+  expect(reemplazos).toBe(0);
+  expect(db.entradasDiarias[0]).toMatchObject({
+    notas: original.notas,
+    nivelEnergia: 9,
+  });
+
+  await reintentar.press("Enter");
+  await expect(estado).toHaveText(/La restauración sigue pendiente/);
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeEnabled();
+  expect(lecturasIncompletas).toBe(2);
+  expect(reemplazos).toBe(0);
+  expect(db.entradasDiarias[0].notas).toBe(original.notas);
+
+  // La nota puede cambiar fuera de esta edición antes del reintento.
+  const notaActual = "Nota ficticia actualizada en otra vista.";
+  db.entradasDiarias[0].notas = notaActual;
+  mostrarNota = true;
+  await reintentar.press("Enter");
+  await expect(estado).toHaveText(
+    "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
+  );
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeHidden();
+  await expect(guardar).toBeEnabled();
+  await expect(energia).toHaveValue("9");
+  expect(reemplazos).toBe(1);
+  expect(db.entradasDiarias[0]).toEqual({ ...original, notas: notaActual });
+});
+
 test("Edición parcial: el PUT solo completa la restauración al confirmar los datos originales", async ({
   page,
 }) => {

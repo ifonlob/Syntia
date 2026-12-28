@@ -555,6 +555,21 @@ const restaurarCampos = async (
   }
   // PATCH no puede devolver un campo al estado «ausente».
   const actual = await obtenerPorId(coleccion, original.id);
+  const faltanCamposAjenos = Object.keys(original).some(
+    (campo) => !campos.includes(campo) && !Object.hasOwn(actual, campo)
+  );
+  if (faltanCamposAjenos) {
+    // Un PUT a partir de una lectura incompleta eliminaría esos campos.
+    throw new ErrorPeticion(
+      "No se puede restaurar con un registro incompleto.",
+      {
+        codigo: "respuesta-invalida",
+        metodo: "GET",
+        coleccion,
+        reintentable: true,
+      }
+    );
+  }
   for (const campo of campos) {
     delete actual[campo];
   }
