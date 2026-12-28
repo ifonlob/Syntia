@@ -239,6 +239,14 @@
 - Consecuencias y limitaciones: Las pruebas cubren la interfaz y el contrato HTTP reproducido por los casos; una prueba con API interceptada no sustituye una integración completa con `json-server` ni una revisión con lector de pantalla.
 - Ayuda de la IA: Preparó la batería, las mediciones independientes de contraste y la matriz de evidencias.
 
+## 2026-12-28 · #42 · Confirmaciones y foco tras fallos parciales
+
+- Elección: Conservar los datos introducidos ante un fallo, permitir el reintento desde la misma vista y devolver el foco al botón de borrado o al aviso de estado cuando la acción en curso se deshabilita.
+- Motivo expresado por la estudiante: Comprobar edición y borrado completos —confirmación, cancelación, recuperación tras fallo y reutilización de datos— dentro de H5-02.
+- Alternativas consideradas: Cerrar o reiniciar el formulario tras un error, y dejar el foco en el documento cuando el control activo se deshabilita. Se prefirió conservar el trabajo y mantener una posición de teclado predecible.
+- Consecuencias y limitaciones: Un borrado de cuenta puede quedar parcialmente aplicado si falla a mitad; el aviso lo indica y el reintento reconstruye el trabajo pendiente. La evidencia cubre los fallos simulados descritos en el informe.
+- Ayuda de la IA: Añadió recorridos con API interceptada, reprodujo dos pérdidas de foco y las corrigió.
+
 ## 2026-12-28 · #42 · Semántica nativa y recuperación del foco
 
 - Elección: Mantener `<dialog>` y los controles nativos, usar encabezados y nombres visibles coherentes con cada ruta y mover el foco antes de retirar una acción activa de reintento.
