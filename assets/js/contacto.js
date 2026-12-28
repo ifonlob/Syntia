@@ -90,11 +90,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   };
 
   const mostrarError = (campo, mensajeError) => {
-    const identificador = campo.getAttribute("aria-describedby");
-
-    if (!identificador) return;
-
-    const elementoError = document.getElementById(identificador);
+    const elementoError = document.getElementById(`error-${campo.id}`);
 
     if (!elementoError) return;
 
@@ -131,6 +127,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   };
 
   const actualizarBotonEnvio = () => {
+    campoTelefono.required = casillaPrefiereLlamada.checked;
     botonEnviar.disabled = enviando || campos.some(obtenerErrorCampo);
   };
 
@@ -217,9 +214,13 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
       };
 
       enviando = true;
+      estadoContacto.textContent = "Guardando el mensaje…";
+      if (formulario.contains(document.activeElement)) {
+        estadoContacto.tabIndex = -1;
+        estadoContacto.focus();
+      }
       actualizarBotonEnvio();
       gruposFormulario.forEach((grupo) => (grupo.disabled = true));
-      estadoContacto.textContent = "Guardando el mensaje…";
 
       try {
         await crear("mensajes", nuevoMensaje);

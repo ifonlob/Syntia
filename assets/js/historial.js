@@ -20,7 +20,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   );
   icono.setAttribute("aria-hidden", "true");
 
-  const titulo = document.createElement("h2");
+  const titulo = document.createElement("h1");
   titulo.classList.add("seccion-introduccion__titulo");
   titulo.textContent = "Historial de registros";
 
@@ -117,7 +117,25 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
 
   const dialogo = document.querySelector("#dialogo-detalles");
   const botonCerrar = document.querySelector("#cerrar-dialogo-detalles");
+  const contenidoDialogo = dialogo.querySelector("#contenido-detalles");
   botonCerrar.addEventListener("click", () => dialogo.close(), { signal });
+  dialogo.addEventListener(
+    "keydown",
+    (evento) => {
+      if (evento.key !== "Tab") return;
+      if (evento.shiftKey && document.activeElement === botonCerrar) {
+        evento.preventDefault();
+        contenidoDialogo.focus();
+      } else if (
+        !evento.shiftKey &&
+        document.activeElement === contenidoDialogo
+      ) {
+        evento.preventDefault();
+        botonCerrar.focus();
+      }
+    },
+    { signal }
+  );
 
   let catalogos;
   let usuarioId;
@@ -294,8 +312,11 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
           "No se pudo cargar el historial. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
       }
       actualizarControles();
-      botonReintentar.onclick = () =>
-        programarActualizacion(0, paginaSolicitada, cambioPagina);
+      botonReintentar.onclick = () => {
+        titulo.tabIndex = -1;
+        titulo.focus();
+        return programarActualizacion(0, paginaSolicitada, cambioPagina);
+      };
       botonReintentar.hidden = false;
     }
   };

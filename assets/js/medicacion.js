@@ -234,7 +234,7 @@ export const montarMedicacion = async (
 
   const cabecera = crearElemento("header", "seccion-introduccion__cabecera");
   cabecera.append(
-    crearElemento("h2", "seccion-introduccion__titulo", "Medicación"),
+    crearElemento("h1", "seccion-introduccion__titulo", "Medicación"),
     crearElemento(
       "p",
       "seccion-introduccion__subtitulo",

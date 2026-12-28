@@ -96,11 +96,11 @@ const montarFormularioRegistro = async (
   ].filter((campo) => !campo.disabled);
 
   const mostrarError = (campo, mensajeError) => {
-    const identificador = campo.getAttribute("aria-describedby");
-
-    if (!identificador) return;
-
-    const elementoError = document.getElementById(identificador);
+    const identificador = campo
+      .getAttribute("aria-describedby")
+      ?.split(/\s+/)
+      .find((referencia) => referencia.startsWith("error-"));
+    const elementoError = document.getElementById(identificador ?? "");
 
     if (!elementoError) return;
 

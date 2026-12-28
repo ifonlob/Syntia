@@ -67,7 +67,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   const estado = formulario.querySelector('[role="status"]');
   const campos = [campoNombre, campoCategoria];
   const camposTocados = new Set();
-  const titulo = document.createElement("h2");
+  const titulo = document.createElement("h1");
   titulo.classList.add("seccion-introduccion__titulo");
   titulo.textContent = "Catálogo de síntomas";
   const listado = document.createElement("div");

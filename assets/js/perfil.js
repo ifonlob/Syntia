@@ -19,6 +19,20 @@ export const montarPerfil = async (
       return estado;
     })();
   const salirAlLogin = () => navegar("#/login");
+  const cabecera = document.createElement("header");
+  cabecera.className = "seccion-introduccion__cabecera";
+  const titulo = document.createElement("h1");
+  titulo.className = "seccion-introduccion__titulo";
+  titulo.textContent = "Mi perfil";
+  titulo.tabIndex = -1;
+  const subtitulo = document.createElement("p");
+  subtitulo.className = "seccion-introduccion__subtitulo";
+  subtitulo.textContent = "Consulta y gestiona los datos de tu cuenta";
+  cabecera.append(titulo, subtitulo);
+  contenedorPrincipal.replaceChildren(
+    cabecera,
+    ...(!estadoExterno ? [estadoSeccion] : [])
+  );
 
   let ultimoUsuarioId;
   let ultimaCarga = 0;
@@ -32,9 +46,9 @@ export const montarPerfil = async (
       !signal?.aborted &&
       carga === ultimaCarga &&
       obtenerSesion()?.id === usuarioId;
-    contenedorPrincipal.replaceChildren(
-      ...(estadoExterno ? [] : [estadoSeccion])
-    );
+    for (const hijo of [...contenedorPrincipal.children]) {
+      if (hijo !== cabecera && hijo !== estadoSeccion) hijo.remove();
+    }
 
     if (!usuarioId) {
       estadoSeccion.textContent =
@@ -60,6 +74,7 @@ export const montarPerfil = async (
       reintentar.addEventListener(
         "click",
         () => {
+          titulo.focus();
           ultimoUsuarioId = undefined;
           cargarPerfil();
         },

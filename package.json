@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "api": "json-server --watch db.json --middlewares ./borrado-registros.cjs",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
@@ -23,7 +23,9 @@
   },
   "homepage": "https://github.com/ifonlob/Syntia#readme",
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.14.0",

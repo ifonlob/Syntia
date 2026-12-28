@@ -6,3 +6,5 @@ package-lock.json
 .opencode/
 *.min.js
 *.min.css
+playwright-report/
+test-results/

@@ -84,3 +84,5 @@ pnpm-debug.log*
 *.tmp
 *.temp
 *.bak
+playwright-report/
+test-results/

@@ -178,31 +178,30 @@ const mostrarDetalleDiario = (tabla, fechas, modelo) => {
 export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
   if (!contenedor || signalExterna?.aborted) return;
   const signal = signalExterna ?? new AbortController().signal;
-  const panel = document.createElement("section");
+  const panel = document.createElement("div");
   panel.classList.add("evolucion");
-  panel.setAttribute("aria-labelledby", "evolucion-titulo");
   panel.innerHTML = `
     <header class="seccion-introduccion__cabecera">
       <span class="seccion-introduccion__icono seccion-introduccion__icono--calendario"
         aria-hidden="true"></span>
-      <h2 class="seccion-introduccion__titulo" id="evolucion-titulo">Evolución</h2>
+      <h1 class="seccion-introduccion__titulo">Evolución</h1>
       <p class="seccion-introduccion__subtitulo">Consulta tu bienestar semana a semana.</p>
     </header>
     <section class="evolucion__semana" aria-labelledby="evolucion-rango">
       <div class="evolucion__cabecera-semana">
         <div class="evolucion__periodo" aria-live="polite" aria-atomic="true">
-          <h3 class="evolucion__rango" id="evolucion-rango"></h3>
+          <h2 class="evolucion__rango" id="evolucion-rango"></h2>
           <p class="evolucion__referencia"></p>
         </div>
         <nav class="evolucion__controles" aria-label="Navegación semanal">
-          <button type="button" class="boton" aria-label="Semana anterior">Anterior</button>
-          <button type="button" class="boton" aria-label="Semana siguiente">Siguiente</button>
+          <button type="button" class="boton" aria-label="Anterior: semana anterior">Anterior</button>
+          <button type="button" class="boton" aria-label="Siguiente: semana siguiente">Siguiente</button>
         </nav>
       </div>
-      <ol class="evolucion__dias" aria-label="Días de la semana"></ol>
+      <ol class="evolucion__dias" role="list" aria-label="Días de la semana"></ol>
     </section>
     <section class="evolucion__resumen" aria-labelledby="evolucion-resumen-titulo">
-      <h3 class="evolucion__rango" id="evolucion-resumen-titulo">Resumen semanal</h3>
+      <h2 class="evolucion__rango" id="evolucion-resumen-titulo">Resumen semanal</h2>
       <div class="evolucion__cobertura" aria-live="polite">
         <p class="evolucion__recuento"></p>
         <p class="evolucion__aviso-duplicados" hidden><span></span></p>
@@ -214,10 +213,10 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
           .map(
             ({ clave, nombre, icono }) => `
           <li class="evolucion__tarjeta" data-indicador="${clave}">
-            <h4 class="evolucion__nombre-indicador">
+            <h3 class="evolucion__nombre-indicador">
               <span class="evolucion__icono-indicador" data-icono="${icono}" aria-hidden="true"></span>
               ${nombre}
-            </h4>
+            </h3>
             <p class="evolucion__media"></p>
             <p class="evolucion__contribuyentes"></p>
           </li>
@@ -227,7 +226,7 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
       </ul>
     </section>
     <section class="evolucion__grafica" aria-labelledby="evolucion-grafica-titulo">
-      <h3 class="evolucion__rango" id="evolucion-grafica-titulo">Gráfica semanal</h3>
+      <h2 class="evolucion__rango" id="evolucion-grafica-titulo">Gráfica semanal</h2>
       <p class="evolucion__ayuda-grafica" id="evolucion-escalas">
         Lee las puntuaciones en el eje izquierdo y las horas de sueño en el derecho.
       </p>
@@ -245,13 +244,12 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
     </section>
     <section class="evolucion__detalle" aria-labelledby="evolucion-tabla-titulo">
       <div class="evolucion__cabecera-semana">
-        <h3 class="evolucion__rango" id="evolucion-tabla-titulo">Detalle diario</h3>
+        <h2 class="evolucion__rango" id="evolucion-tabla-titulo">Detalle diario</h2>
       </div>
       <p class="evolucion__ayuda-tabla" id="evolucion-ayuda-tabla" hidden>
         Desplaza la tabla horizontalmente para ver todos los indicadores.
       </p>
-      <div class="evolucion__desplazamiento" role="region"
-        aria-labelledby="evolucion-tabla-titulo">
+      <div class="evolucion__desplazamiento">
         <table class="evolucion__tabla" aria-labelledby="evolucion-tabla-titulo evolucion-rango">
           <thead>
             <tr>
@@ -297,9 +295,16 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
     ayudaTabla.hidden = !necesitaDesplazamiento;
     if (necesitaDesplazamiento) {
       contenedorTabla.tabIndex = 0;
+      contenedorTabla.setAttribute("role", "region");
+      contenedorTabla.setAttribute(
+        "aria-label",
+        "Desplazamiento horizontal de la tabla"
+      );
       contenedorTabla.setAttribute("aria-describedby", ayudaTabla.id);
     } else {
       contenedorTabla.removeAttribute("tabindex");
+      contenedorTabla.removeAttribute("role");
+      contenedorTabla.removeAttribute("aria-label");
       contenedorTabla.removeAttribute("aria-describedby");
     }
   };
@@ -323,15 +328,19 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
         const nombre = document.createElement("span");
         const numero = document.createElement("span");
         tiempo.dateTime = claveFechaLocal(dia);
-        tiempo.setAttribute("aria-label", formatoFechaCompleta.format(dia));
+        const fechaCompleta = document.createElement("span");
+        fechaCompleta.className = "utilidad-oculta";
+        fechaCompleta.textContent = formatoFechaCompleta.format(dia);
         if (tiempo.dateTime === hoyLocal) {
           tiempo.setAttribute("aria-current", "date");
         }
         nombre.classList.add("evolucion__nombre-dia");
+        nombre.setAttribute("aria-hidden", "true");
         nombre.textContent = formatoDia.format(dia);
         numero.classList.add("evolucion__numero-dia");
+        numero.setAttribute("aria-hidden", "true");
         numero.textContent = String(dia.getDate());
-        tiempo.append(nombre, numero);
+        tiempo.append(fechaCompleta, nombre, numero);
         elemento.append(tiempo);
         return elemento;
       })
@@ -411,7 +420,14 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
 
   anterior.addEventListener("click", () => cambiarSemana(-1), { signal });
   siguiente.addEventListener("click", () => cambiarSemana(1), { signal });
-  reintentarDatos.addEventListener("click", cargarSemana, { signal });
+  reintentarDatos.addEventListener(
+    "click",
+    () => {
+      anterior.focus();
+      cargarSemana();
+    },
+    { signal }
+  );
   document.addEventListener(EVENTO_SESION, cargarSemana, { signal });
   cargarSemana();
   grafica.montar();
