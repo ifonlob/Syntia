@@ -699,3 +699,8 @@ La [auditoría del Hito 5](docs/accesibilidad-hito5.md) contiene el procedimient
 para repetir la línea base, los resultados y la matriz WCAG 2.2 A/AA. Las PR
 hacia `hito5` ejecutan los controles de accesibilidad en GitHub Actions. Este
 flujo es independiente del despliegue existente de GitHub Pages.
+
+Los errores HTTP y de red se clasifican en `assets/js/peticiones.js` y la capa
+de datos conserva los diarios de recuperación existentes. La matriz de códigos,
+el contrato comprobado de `json-server` y las limitaciones están en
+[errores H5-03](docs/errores-h5-03.md).

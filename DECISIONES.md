@@ -231,6 +231,14 @@
 - Consecuencias y limitaciones: La regla afecta solo al enlace Contacto de la barra lateral y a su foco. El anillo sigue el color del enlace en cada tema, sin cambiar el indicador global de la aplicación.
 - Ayuda de la IA: Inspeccionó los estilos computados en Chromium, calculó el contraste sobre los fondos compuestos y preparó las comprobaciones de teclado.
 
+## 2026-12-28 · #44 · Clasificación central de errores de petición
+
+- Elección: Centralizar `fetch`, la clasificación HTTP/de red y la validación JSON/forma en `peticiones.js`; `almacen.js` conserva las URL, las operaciones de dominio y los diarios de recuperación.
+- Motivo expresado por la estudiante: Disponer de mensajes coherentes y seguros en español, distinguir fallos reales de cancelaciones y evitar escrituras duplicadas tras una respuesta perdida, sin adelantar H5-04 a H5-07.
+- Alternativas consideradas: Mantener el mensaje técnico en cada consumidor o crear un componente global de errores. Se prefirió una clasificación común y mensajes contextuales en cada vista; el componente visual queda para H5-05.
+- Consecuencias y limitaciones: Un `POST` con fallo de red, 5xx o respuesta inválida se marca como resultado incierto y no reintentable a ciegas. La cancelación activa y los timeouts no se implementan en H5-03.
+- Ayuda de la IA: Auditó `solicitar` y sus consumidores, comprobó el contrato real de `json-server` y reprodujo cada defecto con Playwright antes de corregirlo.
+
 ## 2026-12-28 · #42 · Pruebas de accesibilidad con datos aislados
 
 - Elección: Ejecutar Playwright, Chromium y axe-core con escenarios ficticios por prueba y publicar los resultados de la CI de las PR a `hito5`.

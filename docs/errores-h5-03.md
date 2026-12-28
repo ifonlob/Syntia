@@ -1,0 +1,50 @@
+# Gestión centralizada de errores HTTP y de red — H5-03
+
+Issue: [#44](https://github.com/ifonlob/Syntia/issues/44). Base: `hito5@c86d9d23c2eadc88d03c5e960d00bffe5157ca5d`.
+
+## Arquitectura resultante
+
+- `assets/js/peticiones.js` centraliza las peticiones: clasifica la respuesta o el rechazo de `fetch`, valida el JSON recibido y produce `ErrorPeticion` con `codigo`, `status`, `metodo`, `coleccion`, `operacion`, `reintentable` y `resultadoIncierto`. No incluye la URL, los parámetros ni el cuerpo en el mensaje.
+- `assets/js/almacen.js` construye las URL y conserva las operaciones de dominio: lectura paginada, creación de entradas con su diario de limpieza, edición por diferencias con restauración y eliminación de cuenta que reconstruye el trabajo pendiente y vuelve a comprobar propiedad y sesión.
+- Las vistas conservan sus mensajes contextuales, el estado de los formularios, la recuperación del foco y los anuncios. Para lecturas usan el mensaje clasificado; para creaciones de un solo registro, un resultado incierto sustituye al «Inténtalo de nuevo» por una advertencia de comprobación.
+
+No hay reintentos automáticos. `reintentable` describe si repetir la misma operación es seguro: lecturas, `PATCH`/`PUT`/`DELETE` y esperas tras un 429 sí; un `POST` con resultado incierto no debe reenviarse a ciegas.
+
+## Matriz de errores
+
+Contraste realizado contra `json-server` 0.17.4 y `borrado-registros.cjs` sobre una copia temporal de `db.json`.
+
+| Caso                  | Contrato real observado                                                                                               | Clasificación y tratamiento                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| 400                   | JSON malformado e identificador mal codificado en el middleware de borrado.                                           | `solicitud-invalida`; no reintentable sin corregir la solicitud.                               |
+| 401                   | La API simulada no produce 401: no hay autenticación real.                                                            | `sesion-invalida`; mensaje genérico de sesión, sin redirección nueva en H5-03.                 |
+| 403                   | La API simulada no produce 403.                                                                                       | `sin-permiso`; no reintentable.                                                                |
+| 404                   | Colección, recurso o identificador inexistente; el middleware responde `{}`.                                          | `no-encontrado`; solo `obtenerSiExiste` y los borrados idempotentes lo convierten en ausencia. |
+| 409                   | `json-server` responde 500 ante un ID duplicado; el duplicado de fecha se detecta en la app antes del POST.           | `conflicto` para respuestas 409 futuras o de un proxy.                                         |
+| 422                   | La API no valida el esquema; la validación vive en el cliente.                                                        | `datos-invalidos`; no reintentable sin corregir datos.                                         |
+| 429                   | No lo produce la API local.                                                                                           | `demasiadas-solicitudes`; reintentable tras esperar.                                           |
+| 500                   | Error interno, incluido ID duplicado en `json-server`.                                                                | `error-servidor`; en un `POST` se marca resultado incierto.                                    |
+| 502/503               | Propios de un proxy o servidor no disponible.                                                                         | `servidor-no-disponible`; lecturas reintentables, `POST` incierto.                             |
+| Sin respuesta         | Rechazo de `fetch` por red o servidor caído.                                                                          | `red`; `POST` incierto y no reintentable a ciegas.                                             |
+| JSON o forma inválida | El cuerpo no es JSON, una colección no es un array, un registro no es objeto con `id` o falta `X-Total-Count` válido. | `respuesta-invalida`; no se presenta como éxito.                                               |
+| Cancelación           | `AbortError`. Hoy solo la ayuda de Contacto recibe señal; H5-04 añadirá cancelación activa y timeout.                 | `cancelada`; se conserva la marca de resultado incierto en un `POST` ya enviado.               |
+
+Los `DELETE` correctos no exigen un cuerpo JSON válido: la operación ya tuvo éxito en el servidor y un cuerpo inesperado no debe convertirla en un falso fallo.
+
+## Cobertura previa de H5-02 y carencias encontradas
+
+H5-02 ya probaba conservación de formularios, recuperación del foco y recuperación tras respuestas 503 en los recorridos principales. La auditoría inicial de H5-03 encontró estas carencias:
+
+- El error de red llegaba a las vistas como un `TypeError` sin clasificar.
+- El mensaje de un HTTP incluía la URL completa, con posibles correo y otros parámetros, y acababa en `console.error`.
+- Un JSON inválido o una forma inesperada escapaban como errores sin clasificar y podían presentarse como fallos genéricos.
+- `borrar` intentaba leer el cuerpo de una respuesta correcta y podía convertir un borrado aplicado en un falso fallo.
+- Inicio, Evolución y la gráfica no registraban el error técnico al mostrar su mensaje.
+- Varios mensajes atribuían cualquier fallo a que el servidor estaba caído.
+- Un `POST` con la respuesta perdida invitaba a reenviar, con riesgo de duplicar escrituras simples.
+
+## Evidencia
+
+- Nuevas pruebas en `tests/errores-http.spec.mjs`: matriz 400/401/403/404/409/422/429/500/502/503 sin exposición de parámetros; red, JSON inválido y forma inválida; escritura incierta; perfil 503 con reintento y foco; contacto incierto con conservación de campos.
+- Se conservan las 84 pruebas anteriores y los recorridos de edición, limpieza, restauración, borrado parcial y separación entre cuentas.
+- Contrato real comprobado con `curl` contra `json-server` en una copia temporal: 200 con `X-Total-Count`, 201 al crear, 400 con JSON malformado, 404 en colección/recurso ausente y en `PATCH`/`PUT`/`DELETE` inexistentes, y 500 ante ID duplicado.
