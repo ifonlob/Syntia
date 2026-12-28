@@ -230,3 +230,19 @@
 - Alternativas consideradas: `--text-on-navigation` da un énfasis innecesario al enlace; `--icon-navigation` está destinado a iconos y queda cerca del mínimo AA en claro. Para el anillo también se compararon el color de texto principal y `--border-navigation-accent`.
 - Consecuencias y limitaciones: La regla afecta solo al enlace Contacto de la barra lateral y a su foco. El anillo sigue el color del enlace en cada tema, sin cambiar el indicador global de la aplicación.
 - Ayuda de la IA: Inspeccionó los estilos computados en Chromium, calculó el contraste sobre los fondos compuestos y preparó las comprobaciones de teclado.
+
+## 2026-12-28 · #42 · Pruebas de accesibilidad con datos aislados
+
+- Elección: Ejecutar Playwright, Chromium y axe-core con escenarios ficticios por prueba y publicar los resultados de la CI de las PR a `hito5`.
+- Motivo expresado por la estudiante: Verificación reproducible desde un clon limpio, en ambos temas y con datos ficticios aislados, sin alterar el despliegue existente.
+- Alternativas consideradas: Usar el `db.json` de trabajo o limitar la auditoría a la inspección manual. Se prefirió interceptar la API para probar estados de error de forma determinista y conservar las comprobaciones manuales como complemento.
+- Consecuencias y limitaciones: Las pruebas cubren la interfaz y el contrato HTTP reproducido por los casos; una prueba con API interceptada no sustituye una integración completa con `json-server` ni una revisión con lector de pantalla.
+- Ayuda de la IA: Preparó la batería, las mediciones independientes de contraste y la matriz de evidencias.
+
+## 2026-12-28 · #42 · Semántica nativa y recuperación del foco
+
+- Elección: Mantener `<dialog>` y los controles nativos, usar encabezados y nombres visibles coherentes con cada ruta y mover el foco antes de retirar una acción activa de reintento.
+- Motivo expresado por la estudiante: Mantener la SPA y su diseño, priorizando HTML nativo y una navegación predecible mediante teclado y tecnologías de asistencia.
+- Alternativas consideradas: Añadir roles a controles personalizados o confiar solo en axe-core para detectar pérdidas de foco. Se eligió verificar las transiciones con eventos de teclado y comprobar el destino del foco.
+- Consecuencias y limitaciones: Se conserva Escape nativo y la restauración al botón de origen. El contenedor desplazable de la tabla tiene un nombre separado del título de la región y solo entra en la secuencia de Tab cuando se necesita.
+- Ayuda de la IA: Revisó el recorrido por teclado, reprodujo los fallos de lectura y añadió casos de regresión.

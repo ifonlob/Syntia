@@ -669,3 +669,33 @@ Después visita `http://localhost:5500`. No abras los HTML directamente mediante
 `file://`, porque la aplicación utiliza módulos JavaScript.
 
 Para detener cada servidor, pulsa `Ctrl+C` en su terminal.
+
+## 9. Hito 5 — Accesibilidad
+
+Las vistas tienen un título principal y la navegación de la SPA le entrega el
+foco al cambiar de ruta. En Historial, cada acción de detalle identifica su
+registro; el diálogo se puede recorrer con Tab y Mayús+Tab, y Escape devuelve
+el foco al botón que lo abrió. En Evolución, la tabla ofrece los mismos valores
+que la gráfica y su desplazamiento horizontal tiene un nombre propio cuando
+la tabla no cabe.
+
+Para ejecutar las comprobaciones desde un clon limpio, con Node.js 24:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run lint
+npm run format:check
+npm test
+```
+
+En Linux, `npx playwright install --with-deps chromium` instala también las
+bibliotecas de sistema necesarias. Playwright inicia un servidor local en
+`127.0.0.1:5531`. Los casos de prueba usan una API interceptada, aislada por
+prueba, con registros ficticios en memoria: no requieren iniciar `json-server`
+ni escriben en `db.json`.
+
+La [auditoría del Hito 5](docs/accesibilidad-hito5.md) contiene el procedimiento
+para repetir la línea base, los resultados y la matriz WCAG 2.2 A/AA. Las PR
+hacia `hito5` ejecutan los controles de accesibilidad en GitHub Actions. Este
+flujo es independiente del despliegue existente de GitHub Pages.
