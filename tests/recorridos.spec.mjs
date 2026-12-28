@@ -224,9 +224,10 @@ test("Entrada existente: sin cambios no escribe; fallo conserva y reintento guar
   await energia.fill("9");
   await guardar.press("Enter");
   const estado = page.locator(".formulario-entrada__estado");
-  await expect(estado).toHaveText(
+  await expect(estado).toContainText(
     "No se han podido guardar los cambios. La entrada se ha restaurado y se conserva el formulario."
   );
+  await expect(estado).toContainText("El servidor no está disponible");
   await expect(estado).toBeFocused();
   await expect(energia).toHaveValue("9");
   await expect(energia).toBeEnabled();
@@ -574,6 +575,71 @@ test("Restaurar un síntoma eliminado exige confirmar sus valores y no duplica e
   await expect(quitar).toHaveCount(0);
   expect(recreaciones).toBe(2);
   expect(db.aparicionesSintomas).toEqual([original]);
+});
+
+test("Nueva entrada: un 429 pide esperar tras limpiar el alta parcial", async ({
+  page,
+}) => {
+  const db = await preparar(page, { vacio: true });
+  db.definicionesSintomas.push({
+    id: "s1",
+    nombre: "Fatiga",
+    categoria: "general",
+  });
+  let idParcial;
+  await page.route(
+    "http://localhost:3000/aparicionesSintomas",
+    async (route) => {
+      if (route.request().method() === "POST" && !idParcial) {
+        idParcial = route.request().postDataJSON().entradaId;
+        expect(db.entradasDiarias).toMatchObject([{ id: idParcial }]);
+        return route.fulfill({ status: 429 });
+      }
+      await route.fallback();
+    }
+  );
+  await page.goto("/#/nuevo-registro");
+  const sueno = page.getByLabel("Horas de sueño");
+  const energia = page.getByLabel("Energía (1–10)");
+  const estres = page.getByLabel("Estrés (1–10)");
+  const nota = page.getByLabel(/Nota personal/);
+  const texto = "Nota ficticia que se conserva al esperar.";
+  await sueno.fill("8");
+  await energia.fill("7");
+  await estres.fill("3");
+  await nota.fill(texto);
+  await page.getByLabel("Añadir un síntoma (opcional)").selectOption("s1");
+  const intensidad = page.getByLabel("Intensidad de Fatiga (0–10)");
+  await intensidad.fill("6");
+
+  const guardar = page.getByRole("button", { name: "Guardar entrada" });
+  const estado = page.locator(".formulario-entrada__estado");
+  await guardar.press("Enter");
+  await expect(estado).toContainText(
+    "Se han enviado demasiadas solicitudes. Espera un momento y vuelve a intentarlo."
+  );
+  await expect(estado).toContainText("Se completó la limpieza");
+  await expect(estado).toHaveAttribute("aria-live", "polite");
+  await expect(estado).toBeFocused();
+  await expect(sueno).toHaveValue("8");
+  await expect(energia).toHaveValue("7");
+  await expect(estres).toHaveValue("3");
+  await expect(nota).toHaveValue(texto);
+  await expect(intensidad).toHaveValue("6");
+  await expect(guardar).toBeEnabled();
+  expect(db.entradasDiarias).toHaveLength(0);
+  expect(db.aparicionesSintomas).toHaveLength(0);
+
+  await guardar.press("Enter");
+  await expect(estado).toHaveText("Entrada guardada correctamente.");
+  await expect(estado).toBeFocused();
+  expect(db.entradasDiarias).toHaveLength(1);
+  expect(db.entradasDiarias[0]).toMatchObject({ notas: texto });
+  expect(db.entradasDiarias[0].id).not.toBe(idParcial);
+  expect(db.aparicionesSintomas).toHaveLength(1);
+  expect(db.aparicionesSintomas).toMatchObject([
+    { entradaId: db.entradasDiarias[0].id, intensidad: 6 },
+  ]);
 });
 
 test("Alta con limpieza pendiente: conserva el formulario y permite reintentar", async ({

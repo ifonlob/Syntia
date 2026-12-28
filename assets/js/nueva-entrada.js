@@ -6,6 +6,7 @@ import {
   obtenerTodos,
   restaurarIntentoEdicion,
 } from "./almacen.js";
+import { mensajeError } from "./peticiones.js";
 import {
   cargarMedicacion,
   cargarSintomas,
@@ -1361,6 +1362,9 @@ export const montarNuevaEntrada = async (
       if (error.propiedadPerdida || error.errorRestauracion?.propiedadPerdida) {
         limpiarVista();
       }
+      // Tras revertir la escritura, un aviso de resultado incierto ya no aplica.
+      const detalle = error.resultadoIncierto ? "" : mensajeError(error, "");
+      const aviso = detalle ? ` ${detalle}` : "";
       if (!esEdicion) {
         if (error.fechaOcupada) {
           volverABuscar = true;
@@ -1371,7 +1375,7 @@ export const montarNuevaEntrada = async (
           mostrarEstado(
             error.intentoPendiente
               ? "No se pudo terminar la limpieza. Puede haber datos parciales. No cierres esta vista y pulsa Reintentar limpieza."
-              : "No se ha podido guardar la entrada. Se completó la limpieza y se conserva el formulario.",
+              : `No se ha podido guardar la entrada. Se completó la limpieza y se conserva el formulario.${aviso}`,
             true
           );
         }
@@ -1382,7 +1386,7 @@ export const montarNuevaEntrada = async (
           ? "No se han podido guardar los cambios ni terminar la restauración. Puede haber cambios parciales. No cierres esta vista y pulsa Reintentar restauración."
           : error.propiedadNoConfirmada
             ? "No se pudo confirmar que la entrada siga siendo tuya. No se han guardado cambios."
-            : "No se han podido guardar los cambios. La entrada se ha restaurado y se conserva el formulario.",
+            : `No se han podido guardar los cambios. La entrada se ha restaurado y se conserva el formulario.${aviso}`,
         true
       );
     } finally {
