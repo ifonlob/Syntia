@@ -105,8 +105,10 @@ export const montarPerfil = async (
       if (!confirmacion) return;
 
       eliminando = true;
-      botonDeBorrado.disabled = true;
       estadoPerfil.textContent = "Eliminando la cuenta…";
+      estadoPerfil.tabIndex = -1;
+      estadoPerfil.focus();
+      botonDeBorrado.disabled = true;
 
       let activa = true;
       const intentoValido = () => activa && obtenerSesion()?.id === usuarioId;

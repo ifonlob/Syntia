@@ -1105,7 +1105,13 @@ export const montarNuevaEntrada = async (
   botonEditarResumen.addEventListener("click", iniciarEdicion);
 
   botonReintentarBusqueda.addEventListener("click", () => {
-    void buscarEntradaExistente();
+    tituloResumen.tabIndex = -1;
+    tituloResumen.focus();
+    void buscarEntradaExistente().then(() => {
+      if (!sesionValida()) return;
+      if (resumen.hidden) horasSueno.focus();
+      else tituloResumen.focus();
+    });
   });
 
   botonCancelarEdicion.addEventListener("click", () => {

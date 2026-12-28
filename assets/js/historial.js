@@ -104,6 +104,8 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   const botonReintentar = crearBotonPagina("Reintentar");
   botonReintentar.hidden = true;
   const indicadorPagina = document.createElement("span");
+  indicadorPagina.id = "indicador-pagina-historial";
+  indicadorPagina.tabIndex = -1;
   indicadorPagina.setAttribute("aria-live", "polite");
   paginacion.append(botonAnterior, indicadorPagina, botonSiguiente);
   contenedor.replaceChildren(
@@ -298,6 +300,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
       actualizarControles();
       estadoSeccion.textContent =
         total === 1 ? "1 registro" : `${total} registros`;
+      if (cambioPagina && !paginacion.hidden) indicadorPagina.focus();
     } catch (error) {
       if (!peticionVigente()) return;
 

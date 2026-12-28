@@ -104,6 +104,10 @@ export async function preparar(
       Object.assign(filas[indice], peticion.postDataJSON());
       return route.fulfill({ json: filas[indice] });
     }
+    if (peticion.method() === "PUT" && indice >= 0) {
+      filas[indice] = { ...peticion.postDataJSON(), id: filas[indice].id };
+      return route.fulfill({ json: filas[indice] });
+    }
     if (id) {
       return indice >= 0
         ? route.fulfill({ json: filas[indice] })
@@ -121,6 +125,25 @@ export async function preparar(
         return url.searchParams.getAll(clave).includes(String(fila[clave]));
       })
     );
+    const camposOrden = (url.searchParams.get("_sort") ?? "")
+      .split(",")
+      .filter(Boolean);
+    const ordenes = (url.searchParams.get("_order") ?? "")
+      .split(",")
+      .filter(Boolean);
+    coincidencias.sort((a, b) => {
+      for (const [indiceCampo, campo] of camposOrden.entries()) {
+        const comparacion = String(a[campo] ?? "").localeCompare(
+          String(b[campo] ?? ""),
+          "es",
+          { numeric: true }
+        );
+        if (comparacion !== 0) {
+          return ordenes[indiceCampo] === "desc" ? -comparacion : comparacion;
+        }
+      }
+      return 0;
+    });
     const limite =
       Number(url.searchParams.get("_limit")) || coincidencias.length;
     const desplazamiento =
