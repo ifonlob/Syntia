@@ -416,7 +416,7 @@ export const montarNuevaEntrada = async (
     botonHistorial.hidden = false;
     const borrador = editando ? " Se conserva el formulario." : "";
     mostrarEstado(
-      `No se pudo confirmar la restauración. El servidor aceptó una escritura que aún podría aplicarse.${borrador} Consulta la entrada en Historial antes de volver a editarla.`,
+      `No se pudo confirmar la restauración. Hay una escritura sin confirmar que aún podría aplicarse.${borrador} Consulta la entrada en Historial antes de volver a editarla.`,
       true
     );
   };
@@ -1316,7 +1316,7 @@ export const montarNuevaEntrada = async (
       } else {
         await restaurarIntentoEdicion(intento, vigencia);
       }
-      if (!esAlta && intento.escrituraAceptadaSinConfirmar) {
+      if (!esAlta && intento.escrituraSinConfirmar) {
         restauracionesNoConfirmadas.add(intento.usuarioId);
       }
       recuperaciones.delete(intento.usuarioId);

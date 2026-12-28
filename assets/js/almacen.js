@@ -202,6 +202,10 @@ export const limpiarIntentoEntrada = async (intento, sesionValida) => {
           throw new Error("No se pudo confirmar la propiedad del registro.");
         }
         await borrarSiExiste(coleccion, id);
+      } else if (id === intento.idDependienteIncierto) {
+        // Es el último POST del alta. Si llega antes del DELETE de la entrada,
+        // la API rechazará ese borrado y podremos comprobar este mismo ID.
+        break;
       }
       // Si se perdió la respuesta de un DELETE, el reintento comprobará el 404.
       ids.shift();
@@ -301,6 +305,13 @@ export const crearEntradaConSintomas = async ({
       error.resultadoIncierto &&
       error.metodo === "POST" &&
       error.coleccion === "entradasDiarias";
+    if (error.resultadoIncierto && error.metodo === "POST") {
+      if (error.coleccion === "aparicionesSintomas") {
+        intento.idDependienteIncierto = intento.aparicionesIds.at(-1);
+      } else if (error.coleccion === "tomasMedicacion") {
+        intento.idDependienteIncierto = intento.tomasIds.at(-1);
+      }
+    }
     try {
       await limpiarIntentoEntrada(intento, sesionValida);
       if (error.status === 409 && error.coleccion === "entradasDiarias") {
@@ -532,7 +543,7 @@ export const eliminarCuenta = async (usuarioId, sesionValida) => {
   }
 };
 
-// Solo se retira del diario una operación cuya restauración ha concluido.
+// Conserva las operaciones fallidas y recuerda si una compensación no es definitiva.
 export const restaurarIntentoEdicion = async (intento, sesionValida) => {
   const { entradaId, usuarioId, operaciones } = intento;
   const comprobarSesion = () => {
@@ -542,9 +553,10 @@ export const restaurarIntentoEdicion = async (intento, sesionValida) => {
     await comprobarPropiedadEntrada(entradaId, usuarioId, sesionValida);
     comprobarSesion();
     try {
-      await operaciones.at(-1)(comprobarSesion);
+      const confirmada = await operaciones.at(-1)(comprobarSesion);
+      if (confirmada === false) intento.escrituraSinConfirmar = true;
     } catch (error) {
-      if (error.status === 202) intento.escrituraAceptadaSinConfirmar = true;
+      if (error.status === 202) intento.escrituraSinConfirmar = true;
       throw error;
     }
     operaciones.pop();
@@ -642,13 +654,23 @@ const aplicarDiferencias = async ({
       }
     } else {
       const dato = crearRegistro(registro);
+      let altaIncierta = false;
       await ejecutar(
-        () => crear(coleccion, dato),
+        async () => {
+          try {
+            return await crear(coleccion, dato);
+          } catch (error) {
+            altaIncierta = error.resultadoIncierto;
+            throw error;
+          }
+        },
         async () => {
           try {
             await borrar(coleccion, dato.id);
           } catch (error) {
             if (error.status !== 404) throw error;
+            // La entrada sigue existiendo: el alta puede llegar después del 404.
+            if (altaIncierta) return false;
           }
         }
       );
@@ -769,10 +791,10 @@ export const guardarEdicionEntrada = async ({
     return actualizada;
   } catch (error) {
     // Un 202 puede aplicarse después de una compensación ya confirmada.
-    if (error.status === 202) intento.escrituraAceptadaSinConfirmar = true;
+    if (error.status === 202) intento.escrituraSinConfirmar = true;
     try {
       await restaurarIntentoEdicion(intento, sesionValida);
-      error.restauracionNoConfirmada = intento.escrituraAceptadaSinConfirmar;
+      error.restauracionNoConfirmada = intento.escrituraSinConfirmar;
     } catch (errorRestauracion) {
       error.intentoPendiente = intento;
       error.errorRestauracion = errorRestauracion;

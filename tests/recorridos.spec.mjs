@@ -1141,6 +1141,164 @@ for (const { gana, cambios } of [
   });
 }
 
+for (const [coleccion, llegaAntes, esEdicion] of [
+  ["aparicionesSintomas", false],
+  ["tomasMedicacion", false],
+  ["aparicionesSintomas", true],
+  ["tomasMedicacion", true],
+  ["aparicionesSintomas", false, true],
+]) {
+  const titulo = esEdicion
+    ? `Edición: un POST tardío de ${coleccion} no confirma la restauración`
+    : `Nueva entrada: un POST tardío de ${coleccion} no deja una fila huérfana si llega ${llegaAntes ? "antes del borrado" : "después de la limpieza"}`;
+  test(titulo, async ({ page }) => {
+    const db = await preparar(page, { vacio: !esEdicion });
+    db.definicionesSintomas.push({ id: "s2", nombre: "Mareo ficticio" });
+    db.medicamentos.push({
+      id: "m2",
+      nombre: "Puntual ficticio",
+      dosisPrescritaTexto: "1 unidad",
+    });
+    const { servidor, url } = await servirRegistrosFicticios(db);
+    const urlDependientes = new URL(`/${coleccion}`, url);
+    let diferido;
+    let entrega;
+    let envios = 0;
+    const entregarDependiente = async () => {
+      const respuesta = await escribirEntrada(urlDependientes, diferido);
+      entrega = respuesta.status;
+      await respuesta.json();
+    };
+    try {
+      await page.route("http://localhost:3000/**", async (route) => {
+        const peticion = route.request();
+        const destino = new URL(peticion.url());
+        const metodo = peticion.method();
+        if (
+          metodo === "POST" &&
+          destino.pathname === urlDependientes.pathname
+        ) {
+          envios++;
+          diferido = peticion.postDataJSON();
+          return route.abort("failed");
+        }
+        if (
+          llegaAntes &&
+          !entrega &&
+          metodo === "DELETE" &&
+          destino.pathname === `/entradasDiarias/${diferido?.entradaId}`
+        ) {
+          await entregarDependiente();
+        }
+        const respuesta = await fetch(
+          new URL(destino.pathname + destino.search, url),
+          {
+            method: metodo,
+            headers:
+              metodo === "POST" ? { "Content-Type": "application/json" } : {},
+            body: metodo === "POST" ? peticion.postData() : undefined,
+          }
+        );
+        await route.fulfill({
+          status: respuesta.status,
+          headers: Object.fromEntries(respuesta.headers),
+          body: await respuesta.text(),
+        });
+      });
+
+      await page.goto("/#/nuevo-registro");
+      if (esEdicion) {
+        await page
+          .getByRole("button", { name: "Editar entrada" })
+          .press("Enter");
+      }
+      await page.getByLabel("Horas de sueño").fill("8");
+      await page.getByLabel("Energía (1–10)").fill("7");
+      await page.getByLabel("Estrés (1–10)").fill("3");
+      const nota = page.getByLabel(/Nota personal/);
+      await nota.fill("Alta parcial ficticia.");
+      if (coleccion === "aparicionesSintomas") {
+        await page
+          .getByLabel("Añadir un síntoma (opcional)")
+          .selectOption("s2");
+        await page.getByLabel("Intensidad de Mareo ficticio (0–10)").fill("6");
+      } else {
+        await page
+          .getByLabel("Añadir un medicamento puntual (opcional)")
+          .selectOption("m2");
+        await page
+          .getByRole("checkbox", {
+            name: "Confirmo la toma 1 de Puntual ficticio",
+          })
+          .check();
+        await page.getByLabel("Hora de Puntual ficticio, toma 1").fill("10:00");
+      }
+
+      const guardar = page.getByRole("button", {
+        name: esEdicion ? "Guardar cambios" : "Guardar entrada",
+      });
+      const estado = page.locator(".formulario-entrada__estado");
+      await guardar.press("Enter");
+      await expect(estado).toHaveText(
+        /No se ha podido guardar|No se pudo terminar|No se han podido guardar|No se pudo confirmar/
+      );
+      if (esEdicion) {
+        const aviso = await estado.textContent();
+        const comprobar = async () =>
+          fetch(new URL(`/${coleccion}/${diferido.id}`, url));
+        expect((await comprobar()).status).toBe(404);
+        await entregarDependiente();
+        expect(entrega).toBe(201);
+        expect(await (await comprobar()).json()).toEqual(diferido);
+        expect(aviso).not.toContain("se ha restaurado");
+        await expect(estado).toContainText(
+          "No se pudo confirmar la restauración."
+        );
+        await expect(estado).toBeFocused();
+        await expect(nota).toHaveValue("Alta parcial ficticia.");
+        await expect(guardar).toBeDisabled();
+        expect(envios).toBe(1);
+        return;
+      }
+      if (llegaAntes) {
+        expect(entrega).toBe(201);
+        const alerta = await estado.textContent();
+        const padre = await (await fetch(url)).json();
+        const hijos = await (await fetch(urlDependientes)).json();
+        expect({ padre, hijos, alerta }).toMatchObject({
+          padre: [{ id: diferido.entradaId }],
+          hijos: [diferido],
+          alerta: expect.stringContaining("No se pudo terminar la limpieza"),
+        });
+        await expect(guardar).toBeDisabled();
+        await page
+          .getByRole("button", { name: "Reintentar limpieza" })
+          .press("Enter");
+      } else {
+        expect(await (await fetch(url)).json()).toEqual([]);
+        await entregarDependiente();
+        expect({
+          estado: entrega,
+          filas: await (await fetch(urlDependientes)).json(),
+        }).toEqual({ estado: 409, filas: [] });
+      }
+      await expect(estado).toContainText(
+        /Se completó la limpieza|Limpieza completada/
+      );
+      await expect(estado).toBeFocused();
+      await expect(estado).toHaveAttribute("aria-live", "polite");
+      await expect(nota).toHaveValue("Alta parcial ficticia.");
+      await expect(guardar).toBeEnabled();
+      expect(await (await fetch(url)).json()).toEqual([]);
+      expect(await (await fetch(urlDependientes)).json()).toEqual([]);
+      expect(envios).toBe(1);
+    } finally {
+      servidor.close();
+      servidor.closeAllConnections();
+    }
+  });
+}
+
 test("Nueva entrada: un 429 pide esperar tras limpiar el alta parcial", async ({
   page,
 }) => {
