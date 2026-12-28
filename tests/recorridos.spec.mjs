@@ -244,6 +244,59 @@ test("Entrada existente: sin cambios no escribe; fallo conserva y reintento guar
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
+test("Edición parcial: el PATCH de restauración debe confirmar los valores originales", async ({
+  page,
+}) => {
+  const db = await preparar(page);
+  const entrada = db.entradasDiarias[0];
+  entrada.actualizadoEn = "2026-01-01T10:00:00.000Z";
+  const original = { ...entrada };
+  let confirmarRestauracion = false;
+  await page.route(
+    "http://localhost:3000/entradasDiarias/entrada-0",
+    async (route) => {
+      const peticion = route.request();
+      if (peticion.method() !== "PATCH") return route.fallback();
+      const cambios = peticion.postDataJSON();
+      if (cambios.nivelEnergia === 9) {
+        Object.assign(entrada, cambios);
+        return route.abort("failed");
+      }
+      if (!confirmarRestauracion) {
+        return route.fulfill({ status: 200, json: entrada });
+      }
+      await route.fallback();
+    }
+  );
+
+  await page.goto("/#/nuevo-registro");
+  await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+  const energia = page.getByLabel("Energía (1–10)");
+  await energia.fill("9");
+  const guardar = page.getByRole("button", { name: "Guardar cambios" });
+  const estado = page.locator(".formulario-entrada__estado");
+  const reintentar = page.getByRole("button", {
+    name: "Reintentar restauración",
+  });
+  await guardar.press("Enter");
+  await expect(estado).toHaveText(/ni terminar la restauración/);
+  await expect(reintentar).toBeEnabled();
+  await expect(guardar).toBeDisabled();
+  expect(entrada.nivelEnergia).toBe(9);
+  expect(entrada.actualizadoEn).not.toBe(original.actualizadoEn);
+
+  confirmarRestauracion = true;
+  await reintentar.press("Enter");
+  await expect(estado).toHaveText(
+    "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
+  );
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeHidden();
+  await expect(guardar).toBeEnabled();
+  await expect(energia).toHaveValue("9");
+  expect(db.entradasDiarias[0]).toEqual(original);
+});
+
 test("Edición parcial: el PUT solo completa la restauración al confirmar los datos originales", async ({
   page,
 }) => {

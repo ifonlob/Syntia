@@ -37,6 +37,10 @@ El `PUT` de restauración se usa cuando debe volver a desaparecer un campo añad
 
 Con `json-server` 0.17.4 real y un registro ficticio en memoria, tanto la respuesta del `PUT` como el `GET` posterior coincidieron con el reemplazo: el valor original quedó restaurado y `actualizadoEn` volvió a estar ausente.
 
+Si los campos ya existían, la restauración por `PATCH` exige que la respuesta confirme los valores restaurados. Los demás campos del registro pueden aparecer en el JSON sin invalidarlo. La regresión reproduce un `200` con el ID correcto y valores aún editados: el diario conserva la operación, y un reintento válido restaura los valores originales, incluido `actualizadoEn`, sin perder el formulario.
+
+La respuesta del `PATCH` y el `GET` posterior coinciden también con los valores restaurados en `json-server` real, manteniendo los campos ajenos a la edición en un registro ficticio en memoria.
+
 ## Cobertura previa de H5-02 y carencias encontradas
 
 H5-02 ya probaba conservación de formularios, recuperación del foco y recuperación tras respuestas 503 en los recorridos principales. La auditoría inicial de H5-03 encontró estas carencias:

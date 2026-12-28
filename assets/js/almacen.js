@@ -526,37 +526,39 @@ const restaurarCampos = async (
       .filter((campo) => Object.hasOwn(original, campo))
       .map((campo) => [campo, original[campo]])
   );
-  if (Object.keys(anteriores).length === campos.length) {
-    await actualizar(coleccion, original.id, anteriores);
-    return;
+  const reemplazoCompleto = Object.keys(anteriores).length !== campos.length;
+  const metodo = reemplazoCompleto ? "PUT" : "PATCH";
+  let esperado = anteriores;
+  if (reemplazoCompleto) {
+    // PATCH no puede devolver un campo al estado «ausente».
+    const actual = await obtenerPorId(coleccion, original.id);
+    for (const campo of campos) {
+      delete actual[campo];
+    }
+    esperado = { ...actual, ...anteriores };
   }
-  // PATCH no puede devolver un campo al estado «ausente».
-  const actual = await obtenerPorId(coleccion, original.id);
   comprobarSesion();
-  for (const campo of campos) {
-    delete actual[campo];
-  }
-  const reemplazo = { ...actual, ...anteriores };
-  const respuesta = await solicitar(coleccion, "PUT", {
+  const respuesta = await solicitar(coleccion, metodo, {
     id: original.id,
-    dato: reemplazo,
+    dato: esperado,
   });
   const restaurado = await leerJson(
     respuesta,
-    { metodo: "PUT", coleccion, idEsperado: original.id },
+    { metodo, coleccion, idEsperado: original.id },
     "object-id"
   );
-  const coincide =
-    Object.keys(restaurado).length === Object.keys(reemplazo).length &&
-    Object.entries(reemplazo).every(
-      ([campo, valor]) =>
-        JSON.stringify(restaurado[campo]) === JSON.stringify(valor)
-    );
-  if (!coincide) {
+  const coincidenCampos = Object.entries(esperado).every(
+    ([campo, valor]) =>
+      JSON.stringify(restaurado[campo]) === JSON.stringify(valor)
+  );
+  const sobranCampos =
+    reemplazoCompleto &&
+    Object.keys(restaurado).length !== Object.keys(esperado).length;
+  if (!coincidenCampos || sobranCampos) {
     throw new ErrorPeticion("La respuesta no confirma la restauración.", {
       codigo: "respuesta-invalida",
       status: respuesta.status,
-      metodo: "PUT",
+      metodo,
       coleccion,
       reintentable: true,
     });
