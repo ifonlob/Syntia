@@ -24,6 +24,9 @@ import {
   validarTomaDuplicada,
 } from "./validacion.js";
 
+const avisoEsperaRecuperacion = (error) =>
+  error?.status === 429 ? ` ${mensajeError(error, "")}` : "";
+
 export const montarNuevaEntrada = async (
   contenedor,
   { signal, navegar } = {}
@@ -1208,10 +1211,9 @@ export const montarNuevaEntrada = async (
       console.error("No se pudo restaurar la entrada:", error);
       if (vigencia()) {
         if (error.propiedadPerdida) limpiarVista();
+        const operacion = esAlta ? "limpieza" : "restauración";
         mostrarEstado(
-          esAlta
-            ? "La limpieza sigue pendiente. Puede haber cambios parciales. No cierres esta vista y vuelve a reintentar la limpieza."
-            : "La restauración sigue pendiente. Puede haber cambios parciales. No cierres esta vista y vuelve a pulsar Reintentar restauración.",
+          `La ${operacion} sigue pendiente. Puede haber cambios parciales.${avisoEsperaRecuperacion(error)} No cierres esta vista y vuelve a pulsar Reintentar ${operacion}.`,
           true
         );
       }
@@ -1374,7 +1376,7 @@ export const montarNuevaEntrada = async (
         } else {
           mostrarEstado(
             error.intentoPendiente
-              ? "No se pudo terminar la limpieza. Puede haber datos parciales. No cierres esta vista y pulsa Reintentar limpieza."
+              ? `No se pudo terminar la limpieza. Puede haber datos parciales.${avisoEsperaRecuperacion(error.errorLimpieza)} No cierres esta vista y pulsa Reintentar limpieza.`
               : `No se ha podido guardar la entrada. Se completó la limpieza y se conserva el formulario.${aviso}`,
             true
           );
@@ -1383,7 +1385,7 @@ export const montarNuevaEntrada = async (
       }
       mostrarEstado(
         error.intentoPendiente
-          ? "No se han podido guardar los cambios ni terminar la restauración. Puede haber cambios parciales. No cierres esta vista y pulsa Reintentar restauración."
+          ? `No se han podido guardar los cambios ni terminar la restauración. Puede haber cambios parciales.${avisoEsperaRecuperacion(error.errorRestauracion)} No cierres esta vista y pulsa Reintentar restauración.`
           : error.propiedadNoConfirmada
             ? "No se pudo confirmar que la entrada siga siendo tuya. No se han guardado cambios."
             : `No se han podido guardar los cambios. La entrada se ha restaurado y se conserva el formulario.${aviso}`,

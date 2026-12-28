@@ -386,6 +386,7 @@ test("Edición parcial: el PATCH de restauración debe confirmar los valores ori
   entrada.actualizadoEn = "2026-01-01T10:00:00.000Z";
   const original = { ...entrada };
   let confirmarRestauracion = false;
+  let limitarRestauracion = false;
   await page.route(
     "http://localhost:3000/entradasDiarias/entrada-0",
     async (route) => {
@@ -396,6 +397,7 @@ test("Edición parcial: el PATCH de restauración debe confirmar los valores ori
         Object.assign(entrada, cambios);
         return route.abort("failed");
       }
+      if (limitarRestauracion) return route.fulfill({ status: 429 });
       if (!confirmarRestauracion) {
         return route.fulfill({ status: 200, json: entrada });
       }
@@ -419,6 +421,17 @@ test("Edición parcial: el PATCH de restauración debe confirmar los valores ori
   expect(entrada.nivelEnergia).toBe(9);
   expect(entrada.actualizadoEn).not.toBe(original.actualizadoEn);
 
+  limitarRestauracion = true;
+  await reintentar.press("Enter");
+  await expect(estado).toContainText("La restauración sigue pendiente.");
+  await expect(estado).toContainText("Espera un momento");
+  await expect(estado).toContainText("Reintentar restauración");
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeEnabled();
+  await expect(guardar).toBeDisabled();
+  expect(entrada.nivelEnergia).toBe(9);
+
+  limitarRestauracion = false;
   confirmarRestauracion = true;
   await reintentar.press("Enter");
   await expect(estado).toHaveText(
@@ -646,23 +659,19 @@ test("Alta con limpieza pendiente: conserva el formulario y permite reintentar",
   page,
 }) => {
   let fallarAparicion = true;
-  let fallarPrimeraLimpieza = true;
+  let limitarLimpieza = true;
   const db = await preparar(page, {
     vacio: true,
-    falla: (url, peticion) => {
-      if (
-        peticion.method() === "POST" &&
-        url.pathname === "/aparicionesSintomas" &&
-        fallarAparicion
-      ) {
-        return true;
-      }
-      return (
-        fallarPrimeraLimpieza &&
-        peticion.method() === "DELETE" &&
-        url.pathname.startsWith("/entradasDiarias/")
-      );
-    },
+    falla: (url, peticion) =>
+      peticion.method() === "POST" &&
+      url.pathname === "/aparicionesSintomas" &&
+      fallarAparicion,
+  });
+  await page.route("http://localhost:3000/entradasDiarias/*", (route) => {
+    if (limitarLimpieza && route.request().method() === "DELETE") {
+      return route.fulfill({ status: 429 });
+    }
+    return route.fallback();
   });
   db.definicionesSintomas.push({
     id: "s1",
@@ -677,18 +686,30 @@ test("Alta con limpieza pendiente: conserva el formulario y permite reintentar",
   await page.getByLabel("Añadir un síntoma (opcional)").selectOption("s1");
   await page.getByLabel("Intensidad de Fatiga (0–10)").fill("6");
 
-  await page.getByRole("button", { name: "Guardar entrada" }).press("Enter");
+  const guardar = page.getByRole("button", { name: "Guardar entrada" });
+  await guardar.press("Enter");
   const reintentar = page.getByRole("button", { name: "Reintentar limpieza" });
+  const estado = page.locator(".formulario-entrada__estado");
   await expect(reintentar).toBeVisible();
   await expect(
     page.locator('[aria-live="polite"]').filter({
       hasText: "No se pudo terminar la limpieza",
     })
   ).toBeVisible();
+  await expect(estado).toContainText("Espera un momento");
   expect(db.entradasDiarias).toHaveLength(1);
   expect(db.aparicionesSintomas).toHaveLength(0);
 
-  fallarPrimeraLimpieza = false;
+  await reintentar.press("Enter");
+  await expect(estado).toContainText("La limpieza sigue pendiente.");
+  await expect(estado).toContainText("Espera un momento");
+  await expect(estado).toContainText("Reintentar limpieza");
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeEnabled();
+  await expect(guardar).toBeDisabled();
+  expect(db.entradasDiarias).toHaveLength(1);
+
+  limitarLimpieza = false;
   await reintentar.press("Enter");
   await expect(
     page.locator('[aria-live="polite"]').filter({
