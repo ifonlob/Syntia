@@ -29,11 +29,12 @@ La primera ejecución debe fallar: sirve para observar el problema en el código
 ### Antes y después
 
 - En 42 combinaciones de ruta, tema y estado, la línea base registró 48 incidencias `label-content-name-mismatch`, 30 `page-has-heading-one` y 4 `landmark-unique`. Las cifras cuentan nodos por ejecución, no defectos únicos. También marcó para revisión siete fechas de Evolución con `aria-label` y pares de contraste con fondos degradados.
-- En el resultado pasaron 60 pruebas, incluidas las 42 combinaciones de ruta, tema y estado. No quedaron infracciones de axe en esas combinaciones ni en el diálogo abierto. Las comprobaciones de consola no detectaron errores de la aplicación en el recorrido normal.
+- En el resultado pasaron 61 pruebas, incluidas las 42 combinaciones de ruta, tema y estado. No quedaron infracciones de axe en esas combinaciones ni en el diálogo abierto. Las comprobaciones de consola no detectaron errores de la aplicación en el recorrido normal.
 - Las marcas y los enlaces mantienen su texto visible en el nombre accesible. Las fechas de Evolución usan texto completo disponible al árbol de accesibilidad y la región de desplazamiento tiene un nombre distinto de «Detalle diario».
 - El anillo de la barra claro pasaba de 2,50:1 frente al fondo base a 9,57:1 con el token de navegación; el arreglo H5-01 del propio enlace conserva 8,26:1 sobre el panel claro y 9,27:1 en oscuro, tanto en el texto como en el anillo. El borde de campo claro cambia de `--border-subtle` a `--border-default`: el nuevo `#50827e` alcanza 3,72:1 frente a `#e3f0ee`. El campo enfocado usa `--focus-ring`; Playwright mide por separado texto, borde y foco.
 - La gráfica semanal ofrece formas diferenciadas y la tabla del mismo modelo como alternativa. El mínimo de las cuatro series contra la superficie fue 6,64:1 en claro y 6,78:1 en oscuro; para el texto de los ejes, 6,09:1 y 9,69:1. Los pares sobre degradados necesitan revisión fuera de axe; que axe no informe una infracción no demuestra que todos los píxeles de todos los estados cumplan.
-- Las anchuras de 640 y 320 px aproximan el reflow de una ventana de 1280 px al 200 % y al 400 %. No sustituyen una prueba de zoom nativo; la ampliación descrita en la matriz queda limitada a esa simulación. A 320 px la navegación se distribuye en líneas, y Contacto permanece disponible.
+- Además de las pruebas por anchura, se aplicó zoom nativo mediante `chrome.tabs.setZoom` en Chromium sobre una ventana de 1280 px. Las 13 rutas a 200 % y 400 % (26 comprobaciones) reportaron respectivamente 640 y 320 px CSS y ningún desplazamiento horizontal de página. A 320 px la navegación se distribuye en líneas, y Contacto permanece disponible.
+- Las casillas de Registro, Contacto y confirmación de tomas pasaron a 24 × 24 px. La prueba de 375 px comprueba cada objetivo visible y, en casillas como las de la leyenda, cuenta su etiqueta asociada como área pulsable.
 
 ## Matriz WCAG 2.2 A/AA
 
@@ -51,7 +52,7 @@ La primera ejecución debe fallar: sirve para observar el problema en el código
 | 1.4.1 Uso del color                                 | Conforme     | Fecha y estado en texto, indicador activo con forma/borde y gráfica con formas y tabla.                                                           |
 | 1.4.2 Control de audio                              | No aplicable | No hay reproducción de audio.                                                                                                                     |
 | 1.4.3 Contraste mínimo                              | Pendiente    | Axe y las muestras independientes superan el mínimo en los casos probados; falta una revisión exhaustiva de degradados y estados.                 |
-| 1.4.4 Cambio del tamaño del texto                   | Pendiente    | Reflow y espaciado probados; falta repetir el zoom nativo en una sesión de escritorio.                                                            |
+| 1.4.4 Cambio del tamaño del texto                   | Conforme     | Se verificó el reflow con zoom nativo del navegador al 200 % en las 13 rutas.                                                                     |
 | 1.4.5 Imágenes de texto                             | Conforme     | El contenido se representa como texto nativo; la gráfica tiene alternativa.                                                                       |
 | 1.4.10 Reflow                                       | Conforme     | No hay desbordamiento de página en las anchuras probadas; la tabla de dos dimensiones tiene desplazamiento propio.                                |
 | 1.4.11 Contraste no textual                         | Pendiente    | Bordes, anillo y series muestreados; falta medir todos los estados y superficies de controles.                                                    |
@@ -70,13 +71,13 @@ La primera ejecución debe fallar: sirve para observar el problema en el código
 | 2.4.5 Múltiples vías                                | Pendiente    | La navegación y los accesos contextuales se revisaron, sin inventariar vías alternativas de todas las vistas.                                     |
 | 2.4.6 Encabezados y etiquetas                       | Conforme     | Se comprueba la jerarquía y el propósito de los encabezados principales y controles muestreados.                                                  |
 | 2.4.7 Foco visible                                  | Conforme     | Anillo probado en claro, oscuro y colores forzados.                                                                                               |
-| 2.4.11 Foco no oculto                               | Pendiente    | Se verificó el enlace lateral y las transiciones principales; queda un recorrido completo con zoom nativo.                                        |
+| 2.4.11 Foco no oculto                               | Pendiente    | Se verificó el enlace lateral y las transiciones principales; la prueba con zoom nativo midió reflow, no la visibilidad de todos los focos.       |
 | 2.5.1 Gestos del puntero                            | No aplicable | No se requieren gestos multipunto.                                                                                                                |
 | 2.5.2 Cancelación del puntero                       | Conforme     | Las acciones revisadas usan activación nativa, no `pointerdown`.                                                                                  |
 | 2.5.3 Etiqueta en el nombre                         | Conforme     | Se eliminan discrepancias de marcas y acciones; axe y nombres por rol verifican los casos.                                                        |
 | 2.5.4 Activación con movimiento                     | No aplicable | No se usa el movimiento del dispositivo como entrada.                                                                                             |
 | 2.5.7 Movimientos de arrastre                       | No aplicable | No hay acciones que exijan arrastrar un elemento para operar la app.                                                                              |
-| 2.5.8 Tamaño mínimo de objetivos                    | Pendiente    | Controles principales de 44 px y cierre de 44 × 44; falta inventariar cada excepción de tamaño y espaciado.                                       |
+| 2.5.8 Tamaño mínimo de objetivos                    | Conforme     | Controles visibles en las 13 rutas a 375 px: 24 × 24 px o etiqueta asociada pulsable; cierre de 44 × 44.                                          |
 | 3.1.1 Idioma de la página                           | Conforme     | Documento con `lang=\"es\"`.                                                                                                                      |
 | 3.1.2 Idioma de las partes                          | No aplicable | No se encontraron pasajes redactados en otro idioma; nombres propios y datos de usuario no se modifican.                                          |
 | 3.2.1 Al recibir el foco                            | Conforme     | En las interacciones probadas, enfocar no cambia la ruta.                                                                                         |
@@ -96,9 +97,11 @@ La primera ejecución debe fallar: sirve para observar el problema en el código
 ## Límites operativos
 
 Se abrió Contacto en Firefox 162 con Orca 50 en un escritorio virtual aislado.
-El registro de Orca quedó vacío y Firefox reportó un fallo al obtener el
-escritorio por AT-SPI. No se dan los anuncios por verificados: las
-comprobaciones de nombres y roles en Chromium no sustituyen esa prueba.
+Tras arrancar el registro de AT-SPI explícitamente, Orca registró el anuncio
+«Finished loading Contacto · Syntia». El diálogo de bienvenida del navegador
+interfirió con el recorrido de campos. Los anuncios interiores no se dan por
+verificados: las comprobaciones de nombres y roles en Chromium no sustituyen
+esa prueba.
 
 La trazabilidad externa en Langfuse queda pendiente: no se encontró una
 integración disponible para Syntia. Issue, hashes, resultados de PR y

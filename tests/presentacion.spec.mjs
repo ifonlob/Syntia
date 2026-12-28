@@ -168,3 +168,37 @@ test("Colores forzados y movimiento reducido mantienen navegación y foco", asyn
   await expect(historico).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
+
+test("Los controles visibles alcanzan 24 × 24 px a 375 px", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await preparar(page);
+  for (const ruta of rutas) {
+    if (["login", "registro"].includes(ruta)) {
+      await page.evaluate(() => sessionStorage.removeItem("usuarioActivo"));
+    }
+    await page.goto(`/#/${ruta}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.locator("#estado-ruta")).toBeEmpty();
+    const objetivosPequenos = await page.evaluate(() => {
+      const tieneArea = (nodo) => {
+        const { width, height } = nodo.getBoundingClientRect();
+        return width >= 24 && height >= 24;
+      };
+      return [
+        ...document.querySelectorAll(
+          "a[href], button, input, select, textarea"
+        ),
+      ]
+        .filter((nodo) => nodo.getClientRects().length && !nodo.disabled)
+        .filter((nodo) => {
+          if (tieneArea(nodo)) return false;
+          if (!["checkbox", "radio"].includes(nodo.type)) return true;
+          return !Array.from(nodo.labels).some(tieneArea);
+        })
+        .map((nodo) => nodo.id || nodo.textContent.trim() || nodo.outerHTML);
+    });
+    expect.soft(objetivosPequenos, ruta).toEqual([]);
+  }
+});
