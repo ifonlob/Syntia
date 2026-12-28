@@ -1,6 +1,154 @@
 import { expect, test } from "@playwright/test";
 import { preparar } from "./datos.mjs";
 
+const avisoEspera = /demasiadas solicitudes\. Espera un momento/;
+
+async function rechazarPrimerPost(page, coleccion) {
+  let envios = 0;
+  await page.route(`http://localhost:3000/${coleccion}`, async (route) => {
+    if (route.request().method() === "POST") {
+      envios++;
+      if (envios === 1) return route.fulfill({ status: 429 });
+    }
+    await route.fallback();
+  });
+  return () => envios;
+}
+
+test("Registro: un 429 pide esperar y conserva el alta para el reintento", async ({
+  page,
+}) => {
+  const db = await preparar(page, { sesion: false });
+  const envios = await rechazarPrimerPost(page, "usuarios");
+  await page.goto("/#/registro");
+  const nombre = page.getByLabel("Nombre de usuario");
+  const correo = page.getByLabel("Correo electrónico");
+  const clave = page.getByLabel("Contraseña", { exact: true });
+  const repetir = page.getByLabel("Repetir contraseña");
+  const nacimiento = page.getByLabel("Fecha de nacimiento");
+  const condiciones = page.getByRole("checkbox", {
+    name: /He leído y acepto/,
+  });
+  await nombre.fill("registro-espera");
+  await correo.fill("registro-espera@example.test");
+  await clave.fill("Ejemplo-42");
+  await repetir.fill("Ejemplo-42");
+  await nacimiento.fill("1990-01-01");
+  await condiciones.check();
+  const guardar = page.getByRole("button", { name: "Crear mi cuenta" });
+  const estado = page.locator("#estado-registro");
+  await guardar.press("Enter");
+
+  await expect(estado).toHaveText(avisoEspera);
+  await expect(estado).toHaveAttribute("aria-live", "polite");
+  await expect(estado).toBeFocused();
+  await expect(nombre).toHaveValue("registro-espera");
+  await expect(correo).toHaveValue("registro-espera@example.test");
+  await expect(clave).toHaveValue("Ejemplo-42");
+  await expect(repetir).toHaveValue("Ejemplo-42");
+  await expect(nacimiento).toHaveValue("1990-01-01");
+  await expect(condiciones).toBeChecked();
+  await expect(guardar).toBeEnabled();
+  expect(envios()).toBe(1);
+  expect(db.usuarios).toHaveLength(1);
+
+  await guardar.press("Enter");
+  await expect(estado).toHaveText(/cuenta se ha creado correctamente/);
+  expect(envios()).toBe(2);
+  expect(db.usuarios).toHaveLength(2);
+  expect(db.usuarios.at(-1)).toMatchObject({
+    nombreUsuario: "registro-espera",
+    email: "registro-espera@example.test",
+  });
+});
+
+test("Medicamento puntual: un 429 pide esperar y conserva el formulario", async ({
+  page,
+}) => {
+  const db = await preparar(page);
+  const envios = await rechazarPrimerPost(page, "medicamentos");
+  await page.goto("/#/medicacion");
+  const grupo = page.getByRole("group", { name: "Nuevo medicamento" });
+  const nombre = grupo.getByLabel("Nombre del medicamento", { exact: true });
+  const dosis = grupo.getByLabel("Dosis");
+  await nombre.fill("Medicamento ficticio");
+  await dosis.fill("1 unidad");
+  const guardar = page.getByRole("button", { name: "Guardar medicamento" });
+  await guardar.press("Enter");
+
+  const estado = page.locator('[aria-live="polite"]').filter({
+    hasText: avisoEspera,
+  });
+  await expect(estado).toBeFocused();
+  await expect(nombre).toHaveValue("Medicamento ficticio");
+  await expect(dosis).toHaveValue("1 unidad");
+  await expect(guardar).toBeEnabled();
+  expect(envios()).toBe(1);
+  expect(db.medicamentos).toHaveLength(1);
+
+  await guardar.press("Enter");
+  await expect(
+    page.getByText("Medicamento guardado correctamente.", { exact: true })
+  ).toBeVisible();
+  expect(envios()).toBe(2);
+  expect(db.medicamentos).toHaveLength(2);
+  expect(db.medicamentos.at(-1)).toMatchObject({
+    nombre: "Medicamento ficticio",
+    dosisPrescritaTexto: "1 unidad",
+  });
+});
+
+test("Tratamiento: un 429 pide esperar y reconoce el medicamento ya creado", async ({
+  page,
+}) => {
+  const db = await preparar(page);
+  const envios = await rechazarPrimerPost(page, "tratamientos");
+  await page.goto("/#/medicacion");
+  const medicamento = page.getByLabel("Medicamento", { exact: true });
+  await medicamento.selectOption("__nuevo__");
+  await page
+    .getByLabel("Nombre del medicamento nuevo")
+    .fill("Medicamento ficticio del tratamiento");
+  const dosis = page
+    .getByRole("group", { name: "Nuevo tratamiento" })
+    .getByLabel("Dosis", { exact: true });
+  await dosis.fill("2 unidades");
+  const tomas = page.getByLabel("Veces al día");
+  await tomas.fill("1");
+  const hora = page.getByLabel("Hora de la toma 1");
+  await hora.fill("09:00");
+  const guardar = page.getByRole("button", { name: "Guardar tratamiento" });
+  await guardar.press("Enter");
+
+  const estado = page.locator('[aria-live="polite"]').filter({
+    hasText: avisoEspera,
+  });
+  await expect(estado).toBeFocused();
+  await expect(estado).toContainText("El medicamento se ha creado");
+  expect(db.medicamentos).toHaveLength(2);
+  const nuevo = db.medicamentos.at(-1);
+  await expect(medicamento).toHaveValue(nuevo.id);
+  await expect(dosis).toHaveValue("2 unidades");
+  await expect(tomas).toHaveValue("1");
+  await expect(hora).toHaveValue("09:00");
+  await expect(guardar).toBeEnabled();
+  expect(envios()).toBe(1);
+  expect(db.tratamientos).toHaveLength(1);
+
+  await guardar.press("Enter");
+  await expect(
+    page.getByText("Tratamiento guardado correctamente.", { exact: true })
+  ).toBeVisible();
+  expect(envios()).toBe(2);
+  expect(db.medicamentos).toHaveLength(2);
+  expect(db.tratamientos).toHaveLength(2);
+  expect(db.tratamientos.at(-1)).toMatchObject({
+    medicamentoId: nuevo.id,
+    vecesAlDia: 1,
+    horas: ["09:00"],
+  });
+});
+
 async function perderRespuestaTrasAplicar(page, db, coleccion) {
   let perdido = false;
   await page.route(`http://localhost:3000/${coleccion}**`, async (route) => {

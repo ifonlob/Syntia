@@ -54,9 +54,7 @@ test("Perfil: edición precargada, fallo con reintento y alta sin contraseña", 
   const guardar = page.getByRole("button", { name: "Actualizar Perfil" });
   await guardar.press("Enter");
   const estado = page.locator("#estado-registro");
-  await expect(estado).toHaveText(
-    "No se han podido guardar los cambios. Inténtalo de nuevo."
-  );
+  await expect(estado).toHaveText(/El servidor no está disponible/);
   await expect(estado).toBeFocused();
   await expect(page.getByLabel("Nombre de usuario")).toHaveValue(
     "prueba-editada"

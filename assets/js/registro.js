@@ -11,7 +11,7 @@ import {
 
 import { crearComprobandoId, obtenerPorId, actualizar } from "./almacen.js";
 import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
-import { MENSAJE_COMPROBAR_ENVIO } from "./peticiones.js";
+import { MENSAJE_COMPROBAR_ENVIO, mensajeError } from "./peticiones.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
 
 const montarFormularioRegistro = async (
@@ -279,9 +279,12 @@ const montarFormularioRegistro = async (
         console.error("No se pudo guardar el perfil:", error);
         estadoRegistro.textContent = verificarAlta
           ? MENSAJE_COMPROBAR_ENVIO
-          : modoEdicion
-            ? "No se han podido guardar los cambios. Inténtalo de nuevo."
-            : "No se ha podido crear la cuenta. Inténtalo de nuevo.";
+          : mensajeError(
+              error,
+              modoEdicion
+                ? "No se han podido guardar los cambios. Inténtalo de nuevo."
+                : "No se ha podido crear la cuenta. Inténtalo de nuevo."
+            );
         bloquearFormulario(false);
         actualizarBotonEnvio();
         return;

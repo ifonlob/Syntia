@@ -1,7 +1,7 @@
 "use strict";
 
 import { obtenerTodos, crearComprobandoId } from "./almacen.js";
-import { MENSAJE_COMPROBAR_ENVIO } from "./peticiones.js";
+import { MENSAJE_COMPROBAR_ENVIO, mensajeError } from "./peticiones.js";
 import { enfocarEstadoDeFormulario, hacerAnunciable } from "./ui.js";
 import {
   validarNombreMedicamento,
@@ -222,7 +222,10 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
       console.error("No se pudo guardar el medicamento:", error);
       estado.textContent = verificarMedicamento
         ? MENSAJE_COMPROBAR_ENVIO
-        : "No se ha podido guardar el medicamento. Inténtalo de nuevo.";
+        : mensajeError(
+            error,
+            "No se ha podido guardar el medicamento. Inténtalo de nuevo."
+          );
     } finally {
       grupo.disabled = verificarMedicamento;
       enviando = false;
@@ -770,12 +773,17 @@ export const montarMedicacion = async (
         if (!verificarTratamiento) tratamientoPendiente = null;
         if (!verificarMedicamentoNuevo) medicamentoNuevoPendiente = null;
         console.error("No se pudo guardar el tratamiento:", error);
+        const avisoParcial = medicamentoCreado
+          ? "El medicamento se ha creado. "
+          : "";
         estadoFormulario.textContent =
           verificarTratamiento || verificarMedicamentoNuevo
             ? MENSAJE_COMPROBAR_ENVIO
-            : medicamentoCreado
-              ? "El medicamento se ha creado, pero no se ha podido guardar el tratamiento. Inténtalo de nuevo."
-              : "No se ha podido guardar el tratamiento. Inténtalo de nuevo.";
+            : avisoParcial +
+              mensajeError(
+                error,
+                "No se ha podido guardar el tratamiento. Inténtalo de nuevo."
+              );
       } finally {
         grupo.disabled = verificarMedicamentoNuevo || verificarTratamiento;
         enviando = false;
