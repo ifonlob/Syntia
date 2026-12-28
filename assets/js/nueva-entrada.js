@@ -238,6 +238,7 @@ export const montarNuevaEntrada = async (
   let fechaAplicada = null;
   const tocados = new Set();
   const recuperaciones = new Map();
+  const restauracionesNoConfirmadas = new Set();
   let usuarioId;
   let versionSesion = 0;
   let catalogos;
@@ -246,7 +247,6 @@ export const montarNuevaEntrada = async (
   let medicamentos = [];
   let enviando = false;
   let guardado = false;
-  let restauracionNoConfirmada = false;
   let editando = false;
   let entradaExistente = null;
   let originalesEdicion = null;
@@ -263,6 +263,8 @@ export const montarNuevaEntrada = async (
       !signal?.aborted && version === versionSesion && sesionValida();
   };
   const recuperacionPendiente = () => recuperaciones.get(usuarioId);
+  const restauracionNoConfirmada = () =>
+    restauracionesNoConfirmadas.has(usuarioId);
   const altaDisponible = () =>
     estadoBusqueda === "sin-entrada" && fecha.value === fechaAplicada;
   const formularioDisponible = () =>
@@ -270,7 +272,7 @@ export const montarNuevaEntrada = async (
     (editando || altaDisponible()) &&
     !enviando &&
     !guardado &&
-    !restauracionNoConfirmada &&
+    !restauracionNoConfirmada() &&
     !buscando &&
     !recuperacionPendiente();
 
@@ -327,7 +329,7 @@ export const montarNuevaEntrada = async (
       !valida ||
       enviando ||
       guardado ||
-      restauracionNoConfirmada ||
+      restauracionNoConfirmada() ||
       Boolean(pendiente);
     [...grupo.children].forEach((elemento) => {
       if (
@@ -344,7 +346,7 @@ export const montarNuevaEntrada = async (
     botonGuardar.disabled =
       !formularioDisponible() || obtenerCampos().some(obtenerError);
     botonCancelarEdicion.hidden =
-      !editando || guardado || restauracionNoConfirmada;
+      !editando || guardado || restauracionNoConfirmada();
     botonCancelarEdicion.disabled = enviando || Boolean(pendiente) || !editando;
     botonRestaurar.hidden = !pendiente;
     botonRestaurar.disabled = enviando || !pendiente;
@@ -379,10 +381,10 @@ export const montarNuevaEntrada = async (
   };
 
   const mostrarRestauracionNoConfirmada = () => {
-    restauracionNoConfirmada = true;
     botonHistorial.hidden = false;
+    const borrador = editando ? " Se conserva el formulario." : "";
     mostrarEstado(
-      "No se pudo confirmar la restauración. El servidor aceptó una escritura que aún podría aplicarse. Se conserva el formulario. Consulta la entrada en Historial antes de volver a editarla.",
+      `No se pudo confirmar la restauración. El servidor aceptó una escritura que aún podría aplicarse.${borrador} Consulta la entrada en Historial antes de volver a editarla.`,
       true
     );
   };
@@ -474,6 +476,7 @@ export const montarNuevaEntrada = async (
       editando ||
       guardado ||
       enviando ||
+      restauracionNoConfirmada() ||
       recuperacionPendiente()
     ) {
       return false;
@@ -1010,7 +1013,7 @@ export const montarNuevaEntrada = async (
       !guardado &&
       hayCambiosEdicion() &&
       !window.confirm(
-        restauracionNoConfirmada
+        restauracionNoConfirmada()
           ? "Si sales, se descartará el borrador. Consulta en Historial qué cambios se aplicaron."
           : "Tienes cambios sin guardar. Si sales, se descartarán y la entrada original permanecerá intacta."
       )
@@ -1184,6 +1187,8 @@ export const montarNuevaEntrada = async (
           : "Hay una restauración pendiente de esta cuenta. Pulsa Reintentar restauración.",
         true
       );
+    } else if (restauracionNoConfirmada()) {
+      mostrarRestauracionNoConfirmada();
     } else {
       return buscarEntradaExistente();
     }
@@ -1194,7 +1199,6 @@ export const montarNuevaEntrada = async (
     buscando = false;
     estadoBusqueda = "pendiente";
     guardado = false;
-    restauracionNoConfirmada = false;
     editando = false;
     entradaExistente = null;
     originalesEdicion = null;
@@ -1257,6 +1261,9 @@ export const montarNuevaEntrada = async (
     try {
       if (esAlta) await limpiarIntentoEntrada(intento, vigencia);
       else await restaurarIntentoEdicion(intento, vigencia);
+      if (!esAlta && intento.escrituraAceptadaSinConfirmar) {
+        restauracionesNoConfirmadas.add(intento.usuarioId);
+      }
       recuperaciones.delete(intento.usuarioId);
     } catch (error) {
       console.error("No se pudo restaurar la entrada:", error);
@@ -1274,13 +1281,8 @@ export const montarNuevaEntrada = async (
     }
     if (!vigencia()) {
       void reanudarVista();
-    } else if (
-      !recuperacionPendiente() &&
-      !esAlta &&
-      intento.escrituraAceptadaSinConfirmar
-    ) {
+    } else if (!recuperacionPendiente() && restauracionNoConfirmada()) {
       mostrarRestauracionNoConfirmada();
-      actualizarSesion();
     } else if (!recuperacionPendiente()) {
       if (estadoBusqueda === "pendiente") await buscarEntradaExistente();
       if (vigencia() && ["ok", "sin-entrada"].includes(estadoBusqueda)) {
@@ -1417,6 +1419,9 @@ export const montarNuevaEntrada = async (
           intento: error.intentoPendiente,
           tipo: esEdicion ? "edicion" : "alta",
         });
+      }
+      if (error.restauracionNoConfirmada) {
+        restauracionesNoConfirmadas.add(propietario);
       }
       if (!vigencia()) return;
       if (error.propiedadPerdida || error.errorRestauracion?.propiedadPerdida) {

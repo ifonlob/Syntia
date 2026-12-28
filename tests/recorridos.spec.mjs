@@ -680,8 +680,12 @@ async function servirRegistrosFicticios(db) {
   };
 }
 
-for (const requiereReintento of [false, true]) {
-  test(`Edición: un PATCH 202 aplicado después de compensar no confirma la restauración${requiereReintento ? " tras reintentar" : ""}`, async ({
+for (const [titulo, requiereReintento, cambiaCuenta] of [
+  ["", false, false],
+  [" tras reintentar", true, false],
+  [" al volver a la cuenta original", false, true],
+]) {
+  test(`Edición: un PATCH 202 aplicado después de compensar no confirma la restauración${titulo}`, async ({
     page,
   }) => {
     const confirmaciones = prepararConfirmaciones(page);
@@ -699,6 +703,16 @@ for (const requiereReintento of [false, true]) {
     const leer = async () => (await fetch(urlEntrada)).json();
     let diferido;
     let compensaciones = 0;
+    const compensacionEnCurso = Promise.withResolvers();
+    const continuarCompensacion = Promise.withResolvers();
+    const elegirCuenta = (id) =>
+      page.evaluate((id) => {
+        sessionStorage.setItem(
+          "usuarioActivo",
+          JSON.stringify({ id, nombreUsuario: id })
+        );
+        document.dispatchEvent(new Event("cambio-sesion"));
+      }, id);
     try {
       await page.route(
         `http://localhost:3000/entradasDiarias/${original.id}`,
@@ -715,6 +729,10 @@ for (const requiereReintento of [false, true]) {
           compensaciones++;
           if (requiereReintento && compensaciones === 1) {
             return route.fulfill({ status: 429 });
+          }
+          if (cambiaCuenta) {
+            compensacionEnCurso.resolve();
+            await continuarCompensacion.promise;
           }
           const respuesta = await escribir(cambios);
           await route.fulfill({
@@ -733,7 +751,21 @@ for (const requiereReintento of [false, true]) {
       });
       await energia.fill("9");
       await guardar.press("Enter");
-      if (requiereReintento) {
+      if (cambiaCuenta) {
+        await compensacionEnCurso.promise;
+        await elegirCuenta("otra-cuenta-ficticia");
+        const nuevaBusqueda = page.waitForRequest((peticion) => {
+          const consulta = new URL(peticion.url());
+          return (
+            consulta.pathname === "/entradasDiarias" &&
+            consulta.searchParams.get("usuarioId") === "otra-cuenta-ficticia"
+          );
+        });
+        continuarCompensacion.resolve();
+        await nuevaBusqueda;
+        await expect(energia).toBeEnabled();
+        await elegirCuenta(original.usuarioId);
+      } else if (requiereReintento) {
         await expect(reintentar).toBeEnabled();
         await reintentar.press("Enter");
         await expect(reintentar).toBeHidden();
@@ -762,6 +794,14 @@ for (const requiereReintento of [false, true]) {
         "No se pudo confirmar la restauración."
       );
       await expect(estado).toHaveAttribute("aria-live", "polite");
+      if (cambiaCuenta) {
+        await expect(estado).not.toContainText("Se conserva el formulario");
+        await expect(energia).toHaveValue("");
+        await expect(
+          page.getByRole("button", { name: "Editar entrada" })
+        ).toBeHidden();
+        return;
+      }
       await expect(estado).toBeFocused();
       await expect(guardar).toBeDisabled();
       await expect(energia).toHaveValue("9");
@@ -774,6 +814,7 @@ for (const requiereReintento of [false, true]) {
       await historial.press("Enter");
       await expect(page).toHaveURL(/#\/historial$/);
     } finally {
+      continuarCompensacion.resolve();
       servidor.close();
       servidor.closeAllConnections();
     }
