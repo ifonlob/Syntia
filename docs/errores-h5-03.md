@@ -33,6 +33,10 @@ En un `DELETE` se acepta el `200 application/json` con `{}` que devuelven `json-
 
 Las respuestas HTTP fallidas se clasifican al recibir las cabeceras y su cuerpo se descarta sin esperarlo. La regresión de Perfil usa un servidor HTTP local que deja abierto un `503`: antes no aparecía el aviso; ahora se anuncia el fallo, se habilita el reintento y el perfil vuelve a cargar con el foco en el encabezado. La prueba no depende de un timeout de la aplicación.
 
+El `PUT` de restauración se usa cuando debe volver a desaparecer un campo añadido por la edición. El diario conserva esa operación hasta recibir un JSON con el identificador y los datos del reemplazo, incluidos los campos que deben quedar ausentes. `tests/recorridos.spec.mjs` aplica una edición parcial y reproduce un `200` HTML y un `200` JSON que devuelve los datos sin restaurar. La recuperación sigue pendiente en ambos casos; un reintento válido restaura la entrada y el síntoma y conserva los valores del formulario.
+
+Con `json-server` 0.17.4 real y un registro ficticio en memoria, tanto la respuesta del `PUT` como el `GET` posterior coincidieron con el reemplazo: el valor original quedó restaurado y `actualizadoEn` volvió a estar ausente.
+
 ## Cobertura previa de H5-02 y carencias encontradas
 
 H5-02 ya probaba conservación de formularios, recuperación del foco y recuperación tras respuestas 503 en los recorridos principales. La auditoría inicial de H5-03 encontró estas carencias:

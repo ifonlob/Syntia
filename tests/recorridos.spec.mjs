@@ -244,6 +244,79 @@ test("Entrada existente: sin cambios no escribe; fallo conserva y reintento guar
   await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
+test("Edición parcial: el PUT solo completa la restauración al confirmar los datos originales", async ({
+  page,
+}) => {
+  const db = await preparar(page);
+  const original = { ...db.entradasDiarias[0] };
+  const aparicionOriginal = { ...db.aparicionesSintomas[0] };
+  let respuestaRestauracion = "html";
+  await page.route(
+    "http://localhost:3000/entradasDiarias/entrada-0",
+    async (route) => {
+      const peticion = route.request();
+      if (peticion.method() === "PATCH") {
+        Object.assign(db.entradasDiarias[0], peticion.postDataJSON());
+        return route.abort("failed");
+      }
+      if (peticion.method() === "PUT") {
+        if (respuestaRestauracion === "html") {
+          return route.fulfill({
+            status: 200,
+            contentType: "text/html",
+            body: "<!doctype html><title>Página del proxy</title>",
+          });
+        }
+        if (respuestaRestauracion === "incoherente") {
+          return route.fulfill({ json: db.entradasDiarias[0] });
+        }
+      }
+      await route.fallback();
+    }
+  );
+
+  await page.goto("/#/nuevo-registro");
+  await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+  const energia = page.getByLabel("Energía (1–10)");
+  const intensidad = page.getByLabel("Intensidad de Fatiga (0–10)");
+  await energia.fill("9");
+  await intensidad.fill("6");
+  const guardar = page.getByRole("button", { name: "Guardar cambios" });
+  const estado = page.locator(".formulario-entrada__estado");
+  const reintentar = page.getByRole("button", {
+    name: "Reintentar restauración",
+  });
+  await guardar.press("Enter");
+
+  await expect(estado).toHaveText(/ni terminar la restauración/);
+  await expect(reintentar).toBeEnabled();
+  await expect(guardar).toBeDisabled();
+  expect(db.entradasDiarias[0].nivelEnergia).toBe(9);
+  expect(db.entradasDiarias[0]).toHaveProperty("actualizadoEn");
+  expect(db.aparicionesSintomas[0].intensidad).toBe(6);
+
+  respuestaRestauracion = "incoherente";
+  await reintentar.press("Enter");
+  await expect(estado).toHaveText(/La restauración sigue pendiente/);
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeEnabled();
+  expect(db.entradasDiarias[0].nivelEnergia).toBe(9);
+  expect(db.aparicionesSintomas[0].intensidad).toBe(6);
+
+  respuestaRestauracion = "valida";
+  await reintentar.press("Enter");
+  await expect(estado).toHaveText(
+    "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
+  );
+  await expect(estado).toBeFocused();
+  await expect(reintentar).toBeHidden();
+  await expect(guardar).toBeEnabled();
+  await expect(energia).toHaveValue("9");
+  await expect(intensidad).toHaveValue("6");
+  expect(db.entradasDiarias[0]).toEqual(original);
+  expect(db.aparicionesSintomas).toEqual([aparicionOriginal]);
+});
+
 test("Alta con limpieza pendiente: conserva el formulario y permite reintentar", async ({
   page,
 }) => {

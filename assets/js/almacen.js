@@ -536,10 +536,31 @@ const restaurarCampos = async (
   for (const campo of campos) {
     delete actual[campo];
   }
-  await solicitar(coleccion, "PUT", {
+  const reemplazo = { ...actual, ...anteriores };
+  const respuesta = await solicitar(coleccion, "PUT", {
     id: original.id,
-    dato: { ...actual, ...anteriores },
+    dato: reemplazo,
   });
+  const restaurado = await leerJson(
+    respuesta,
+    { metodo: "PUT", coleccion, idEsperado: original.id },
+    "object-id"
+  );
+  const coincide =
+    Object.keys(restaurado).length === Object.keys(reemplazo).length &&
+    Object.entries(reemplazo).every(
+      ([campo, valor]) =>
+        JSON.stringify(restaurado[campo]) === JSON.stringify(valor)
+    );
+  if (!coincide) {
+    throw new ErrorPeticion("La respuesta no confirma la restauración.", {
+      codigo: "respuesta-invalida",
+      status: respuesta.status,
+      metodo: "PUT",
+      coleccion,
+      reintentable: true,
+    });
+  }
 };
 
 const aplicarDiferencias = async ({
