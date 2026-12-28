@@ -680,6 +680,106 @@ async function servirRegistrosFicticios(db) {
   };
 }
 
+for (const requiereReintento of [false, true]) {
+  test(`Edición: un PATCH 202 aplicado después de compensar no confirma la restauración${requiereReintento ? " tras reintentar" : ""}`, async ({
+    page,
+  }) => {
+    const confirmaciones = prepararConfirmaciones(page);
+    const db = await preparar(page);
+    db.entradasDiarias[0].actualizadoEn = "2026-01-01T10:00:00.000Z";
+    const original = { ...db.entradasDiarias[0] };
+    const { servidor, url } = await servirRegistrosFicticios(db);
+    const urlEntrada = `${url}/${original.id}`;
+    const escribir = (cambios) =>
+      fetch(urlEntrada, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cambios),
+      });
+    const leer = async () => (await fetch(urlEntrada)).json();
+    let diferido;
+    let compensaciones = 0;
+    try {
+      await page.route(
+        `http://localhost:3000/entradasDiarias/${original.id}`,
+        async (route) => {
+          if (route.request().method() !== "PATCH") return route.fallback();
+          const cambios = route.request().postDataJSON();
+          if (!diferido) {
+            diferido = cambios;
+            return route.fulfill({
+              status: 202,
+              json: { ...original, ...cambios },
+            });
+          }
+          compensaciones++;
+          if (requiereReintento && compensaciones === 1) {
+            return route.fulfill({ status: 429 });
+          }
+          const respuesta = await escribir(cambios);
+          await route.fulfill({
+            status: respuesta.status,
+            json: await respuesta.json(),
+          });
+        }
+      );
+      await page.goto("/#/nuevo-registro");
+      await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+      const energia = page.getByLabel("Energía (1–10)");
+      const guardar = page.getByRole("button", { name: "Guardar cambios" });
+      const estado = page.locator(".formulario-entrada__estado");
+      const reintentar = page.getByRole("button", {
+        name: "Reintentar restauración",
+      });
+      await energia.fill("9");
+      await guardar.press("Enter");
+      if (requiereReintento) {
+        await expect(reintentar).toBeEnabled();
+        await reintentar.press("Enter");
+        await expect(reintentar).toBeHidden();
+      } else {
+        await expect(estado).toHaveText(
+          /No se han podido guardar|No se pudo confirmar/
+        );
+      }
+      expect(compensaciones).toBe(requiereReintento ? 2 : 1);
+      expect(await leer()).toEqual(original);
+      expect(diferido.nivelEnergia).toBe(9);
+      const avisoTrasCompensar = await estado.textContent();
+
+      const aplicada = await escribir(diferido);
+      expect(aplicada.status).toBe(200);
+      await aplicada.json();
+      expect(await leer()).toEqual({ ...original, ...diferido });
+
+      await expect(estado).not.toContainText(
+        /se ha restaurado|guardados correctamente/i
+      );
+      await expect(estado).toContainText(
+        "No se pudo confirmar la restauración."
+      );
+      expect(avisoTrasCompensar).toContain(
+        "No se pudo confirmar la restauración."
+      );
+      await expect(estado).toHaveAttribute("aria-live", "polite");
+      await expect(estado).toBeFocused();
+      await expect(guardar).toBeDisabled();
+      await expect(energia).toHaveValue("9");
+      const historial = page.getByRole("button", { name: "Ver Historial" });
+      confirmaciones.responder(false);
+      await historial.press("Enter");
+      await expect(page).toHaveURL(/#\/nuevo-registro$/);
+      await expect(energia).toHaveValue("9");
+      confirmaciones.responder(true);
+      await historial.press("Enter");
+      await expect(page).toHaveURL(/#\/historial$/);
+    } finally {
+      servidor.close();
+      servidor.closeAllConnections();
+    }
+  });
+}
+
 const escribirEntrada = (url, dato) =>
   fetch(url, {
     method: "POST",

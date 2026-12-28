@@ -246,6 +246,7 @@ export const montarNuevaEntrada = async (
   let medicamentos = [];
   let enviando = false;
   let guardado = false;
+  let restauracionNoConfirmada = false;
   let editando = false;
   let entradaExistente = null;
   let originalesEdicion = null;
@@ -269,6 +270,7 @@ export const montarNuevaEntrada = async (
     (editando || altaDisponible()) &&
     !enviando &&
     !guardado &&
+    !restauracionNoConfirmada &&
     !buscando &&
     !recuperacionPendiente();
 
@@ -321,7 +323,12 @@ export const montarNuevaEntrada = async (
     avisoSesion.hidden = valida;
     if (valida && !formulario.isConnected) contenedor.append(formulario);
     if (!valida) formulario.remove();
-    grupo.disabled = !valida || enviando || guardado || Boolean(pendiente);
+    grupo.disabled =
+      !valida ||
+      enviando ||
+      guardado ||
+      restauracionNoConfirmada ||
+      Boolean(pendiente);
     [...grupo.children].forEach((elemento) => {
       if (
         elemento.tagName === "LEGEND" ||
@@ -336,7 +343,8 @@ export const montarNuevaEntrada = async (
       !valida || enviando || guardado || Boolean(pendiente) || editando;
     botonGuardar.disabled =
       !formularioDisponible() || obtenerCampos().some(obtenerError);
-    botonCancelarEdicion.hidden = !editando || guardado;
+    botonCancelarEdicion.hidden =
+      !editando || guardado || restauracionNoConfirmada;
     botonCancelarEdicion.disabled = enviando || Boolean(pendiente) || !editando;
     botonRestaurar.hidden = !pendiente;
     botonRestaurar.disabled = enviando || !pendiente;
@@ -368,6 +376,15 @@ export const montarNuevaEntrada = async (
   const mostrarEstado = (mensaje, error = false) => {
     estado.textContent = mensaje;
     estado.dataset.error = String(error);
+  };
+
+  const mostrarRestauracionNoConfirmada = () => {
+    restauracionNoConfirmada = true;
+    botonHistorial.hidden = false;
+    mostrarEstado(
+      "No se pudo confirmar la restauración. El servidor aceptó una escritura que aún podría aplicarse. Se conserva el formulario. Consulta la entrada en Historial antes de volver a editarla.",
+      true
+    );
   };
 
   const actualizarErroresTomas = () => {
@@ -993,7 +1010,9 @@ export const montarNuevaEntrada = async (
       !guardado &&
       hayCambiosEdicion() &&
       !window.confirm(
-        "Tienes cambios sin guardar. Si sales, se descartarán y la entrada original permanecerá intacta."
+        restauracionNoConfirmada
+          ? "Si sales, se descartará el borrador. Consulta en Historial qué cambios se aplicaron."
+          : "Tienes cambios sin guardar. Si sales, se descartarán y la entrada original permanecerá intacta."
       )
     ) {
       return false;
@@ -1175,6 +1194,7 @@ export const montarNuevaEntrada = async (
     buscando = false;
     estadoBusqueda = "pendiente";
     guardado = false;
+    restauracionNoConfirmada = false;
     editando = false;
     entradaExistente = null;
     originalesEdicion = null;
@@ -1254,6 +1274,13 @@ export const montarNuevaEntrada = async (
     }
     if (!vigencia()) {
       void reanudarVista();
+    } else if (
+      !recuperacionPendiente() &&
+      !esAlta &&
+      intento.escrituraAceptadaSinConfirmar
+    ) {
+      mostrarRestauracionNoConfirmada();
+      actualizarSesion();
     } else if (!recuperacionPendiente()) {
       if (estadoBusqueda === "pendiente") await buscarEntradaExistente();
       if (vigencia() && ["ok", "sin-entrada"].includes(estadoBusqueda)) {
@@ -1413,6 +1440,10 @@ export const montarNuevaEntrada = async (
             true
           );
         }
+        return;
+      }
+      if (error.restauracionNoConfirmada) {
+        mostrarRestauracionNoConfirmada();
         return;
       }
       mostrarEstado(

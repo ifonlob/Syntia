@@ -535,7 +535,12 @@ export const restaurarIntentoEdicion = async (intento, sesionValida) => {
   while (operaciones.length) {
     await comprobarPropiedadEntrada(entradaId, usuarioId, sesionValida);
     comprobarSesion();
-    await operaciones.at(-1)(comprobarSesion);
+    try {
+      await operaciones.at(-1)(comprobarSesion);
+    } catch (error) {
+      if (error.status === 202) intento.escrituraAceptadaSinConfirmar = true;
+      throw error;
+    }
     operaciones.pop();
   }
 };
@@ -757,8 +762,11 @@ export const guardarEdicionEntrada = async ({
     comprobarSesion();
     return actualizada;
   } catch (error) {
+    // Un 202 puede aplicarse después de una compensación ya confirmada.
+    if (error.status === 202) intento.escrituraAceptadaSinConfirmar = true;
     try {
       await restaurarIntentoEdicion(intento, sesionValida);
+      error.restauracionNoConfirmada = intento.escrituraAceptadaSinConfirmar;
     } catch (errorRestauracion) {
       error.intentoPendiente = intento;
       error.errorRestauracion = errorRestauracion;
