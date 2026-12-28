@@ -29,7 +29,7 @@ Contraste realizado contra `json-server` 0.17.4 y `borrado-registros.cjs` sobre 
 | JSON o forma inválida | El cuerpo no es JSON, una colección no es un array, un registro no es objeto con `id` o falta `X-Total-Count` válido. | `respuesta-invalida`; no se presenta como éxito.                                               |
 | Cancelación           | `AbortError` en `fetch` o al leer el cuerpo. Hoy solo la ayuda de Contacto recibe señal.                              | `cancelada` en ambas fases; un `POST` abortado conserva el resultado incierto.                 |
 
-Los `DELETE` correctos no exigen un cuerpo JSON válido: la operación ya tuvo éxito en el servidor y un cuerpo inesperado no debe convertirla en un falso fallo.
+En un `DELETE` se acepta el `200 application/json` con `{}` que devuelven `json-server` y el middleware de borrado, o un `204` sin cuerpo. Otro `2xx` o un cuerpo fuera de ese contrato se clasifica como `respuesta-invalida`: la aplicación no anuncia la eliminación.
 
 ## Cobertura previa de H5-02 y carencias encontradas
 
@@ -38,7 +38,7 @@ H5-02 ya probaba conservación de formularios, recuperación del foco y recupera
 - El error de red llegaba a las vistas como un `TypeError` sin clasificar.
 - El mensaje de un HTTP incluía la URL completa, con posibles correo y otros parámetros, y acababa en `console.error`.
 - Un JSON inválido o una forma inesperada escapaban como errores sin clasificar y podían presentarse como fallos genéricos.
-- `borrar` intentaba leer el cuerpo de una respuesta correcta y podía convertir un borrado aplicado en un falso fallo.
+- `borrar` llegó a dar por válido cualquier `2xx`. La prueba con un `200 text/html` reprodujo el anuncio de éxito y la desaparición de la tarjeta mientras el mensaje seguía en la API ficticia. La validación conserva el mensaje y el foco ante ese fallo, y confirma tanto `200` con `{}` como `204`.
 - Inicio, Evolución y la gráfica no registraban el error técnico al mostrar su mensaje.
 - Varios mensajes atribuían cualquier fallo a que el servidor estaba caído.
 - Un `POST` con la respuesta perdida invitaba a reenviar, con riesgo de duplicar escrituras simples. Revisión adversarial independiente posterior: además, el aviso desaparecía al teclear, la validación de forma aceptaba arrays con elementos nulos e IDs no escalares o distintos del solicitado, y la causa del error de análisis podía exponer un extracto del cuerpo en consola. Todo ello quedó corregido y cubierto por pruebas.
@@ -49,6 +49,7 @@ H5-02 ya probaba conservación de formularios, recuperación del foco y recupera
 - `tests/reintentos-post.spec.mjs` pierde respuestas **después** de aplicar el POST en Contacto, Registro, medicamento puntual, tratamiento y síntoma. El recorrido de tratamiento pierde consecutivamente las respuestas del medicamento nuevo y del tratamiento. Contacto comprueba también que el formulario conserva los datos y que una respuesta con el mismo ID pero distinto contenido no produce éxito.
 - Reproducción focalizada: `npx playwright test tests/errores-http.spec.mjs tests/reintentos-post.spec.mjs --reporter=list`. El doble devuelve 500 al repetir un identificador de POST, como `json-server` 0.17.4.
 - La regresión de cancelación usa un servidor HTTP local que deja abierto un cuerpo JSON parcial. Tras recibir las cabeceras e iniciar `Response.json()`, la prueba aborta la lectura. Antes, GET y POST obtenían `respuesta-invalida`; ahora ambos obtienen `cancelada`, y solo el POST conserva el resultado incierto.
+- Se probó el borrado en `json-server` 0.17.4 con datos ficticios en memoria: tanto la ruta nativa de mensajes como la ruta de usuarios del middleware devolvieron `200 application/json` con `{}`, seguido de `404` al consultar el registro borrado. El `204` sin cuerpo se prueba por separado en Playwright.
 - La segunda revisión independiente aisló tres bordes: un `201` con ID correcto y contenido incorrecto, un `422` al reenviar después de un `404`, y un cambio de catálogo que impedía comprobar un síntoma. Ahora se valida también el contenido del `POST` de confirmación, se desbloquea el formulario ante un rechazo definitivo y se comprueba el identificador de Síntomas antes de volver a consultar el catálogo.
 - Una sonda con `json-server` real, sobre cinco colecciones ficticias en memoria, comprobó `POST 201` sin consumir su cuerpo, `GET` posterior con los mismos datos, `POST` duplicado `500` y una única fila por colección. La pérdida de la respuesta en navegador se simula por separado en Playwright.
 - Se conservan las 84 pruebas anteriores y los recorridos de edición, limpieza, restauración, borrado parcial y separación entre cuentas.

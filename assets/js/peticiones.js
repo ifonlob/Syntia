@@ -207,6 +207,23 @@ export const leerJson = async (respuesta, contexto, forma) => {
   return dato;
 };
 
+export const validarRespuestaBorrado = async (respuesta, coleccion) => {
+  if (respuesta.status === 204) return;
+
+  const contexto = { metodo: "DELETE", coleccion };
+  const tipo = respuesta.headers.get("Content-Type")?.split(";")[0];
+  if (
+    respuesta.status !== 200 ||
+    tipo?.trim().toLowerCase() !== "application/json"
+  ) {
+    throw errorRespuestaInvalida(respuesta, contexto);
+  }
+  const dato = await leerJson(respuesta, contexto, "object");
+  if (Object.keys(dato).length !== 0) {
+    throw errorRespuestaInvalida(respuesta, contexto);
+  }
+};
+
 export const obtenerTexto = async (url, { signal } = {}) => {
   const respuesta = await solicitarRespuesta(
     url,

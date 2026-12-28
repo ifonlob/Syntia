@@ -1,4 +1,9 @@
-import { ErrorPeticion, leerJson, solicitarRespuesta } from "./peticiones.js";
+import {
+  ErrorPeticion,
+  leerJson,
+  solicitarRespuesta,
+  validarRespuestaBorrado,
+} from "./peticiones.js";
 
 const URL_API = "http://localhost:3000";
 
@@ -81,7 +86,8 @@ export const actualizar = async (coleccion, id, dato) => {
 };
 
 export const borrar = async (coleccion, id) => {
-  await solicitar(coleccion, "DELETE", { id });
+  const respuesta = await solicitar(coleccion, "DELETE", { id });
+  await validarRespuestaBorrado(respuesta, coleccion);
   return true;
 };
 

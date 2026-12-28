@@ -16,6 +16,47 @@ const mensajesPorEstado = {
   503: [/servidor no está disponible/i, "servidor-no-disponible", true, false],
 };
 
+for (const confirmacion of [200, 204]) {
+  test(`Mensajes: rechaza el HTML de un proxy y admite el borrado ${confirmacion}`, async ({
+    page,
+  }) => {
+    const db = await preparar(page);
+    let proxy = true;
+    await page.route("http://localhost:3000/mensajes/msg", async (route) => {
+      if (route.request().method() !== "DELETE") return route.fallback();
+      if (proxy) {
+        return route.fulfill({
+          status: 200,
+          contentType: "text/html",
+          body: "<!doctype html><title>Página del proxy</title>",
+        });
+      }
+      if (confirmacion === 204) {
+        db.mensajes.splice(0, 1);
+        return route.fulfill({ status: 204 });
+      }
+      await route.fallback();
+    });
+    page.on("dialog", async (dialogo) => dialogo.accept());
+    await page.goto("/#/mensajes");
+
+    const borrar = page.getByRole("button", { name: /^Borrar mensaje:/ });
+    const estado = page.locator("#estado-seccion");
+    await borrar.press("Enter");
+    await expect(estado).toHaveText(/No se ha podido borrar el mensaje/);
+    await expect(borrar).toBeEnabled();
+    await expect(borrar).toBeFocused();
+    expect(db.mensajes.map(({ id }) => id)).toEqual(["msg"]);
+
+    proxy = false;
+    await borrar.press("Enter");
+    await expect(estado).toHaveText("Mensaje borrado.");
+    await expect(borrar).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    expect(db.mensajes).toHaveLength(0);
+  });
+}
+
 test("Abortar la lectura del cuerpo JSON conserva la clasificación de cancelación", async ({
   page,
 }) => {
