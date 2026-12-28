@@ -1,6 +1,10 @@
 import { crearComprobandoId, obtenerTodos } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
-import { MENSAJE_COMPROBAR_ENVIO } from "./peticiones.js";
+import {
+  ErrorPeticion,
+  MENSAJE_COMPROBAR_ENVIO,
+  mensajeError,
+} from "./peticiones.js";
 import { cargarListadoDeSintomas, enfocarEstadoDeFormulario } from "./ui.js";
 import {
   normalizarNombreSintoma,
@@ -95,7 +99,8 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   };
 
   const actualizarBoton = () => {
-    boton.disabled = guardando || campos.some(obtenerError);
+    boton.disabled =
+      guardando || (!verificarSintoma && campos.some(obtenerError));
   };
 
   const actualizarCatalogo = () => {
@@ -150,7 +155,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
         camposTocados.add(campo);
         mostrarError(campo, obtenerError(campo));
       });
-      let campoInvalido = campos.find(obtenerError);
+      let campoInvalido = verificarSintoma ? null : campos.find(obtenerError);
       if (campoInvalido) {
         campoInvalido.focus();
         return;
@@ -164,15 +169,17 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
       actualizarBoton();
 
       try {
-        // El catálogo puede haber cambiado desde que se abrió esta pantalla.
-        sintomas = await obtenerTodos("definicionesSintomas");
-        if (signal?.aborted) return;
-        actualizarCatalogo();
-        campoInvalido = campos.find(obtenerError);
-        if (campoInvalido) {
-          mostrarError(campoInvalido, obtenerError(campoInvalido));
-          estado.textContent = "";
-          return;
+        if (!verificarSintoma) {
+          // El catálogo puede haber cambiado desde que se abrió esta pantalla.
+          sintomas = await obtenerTodos("definicionesSintomas");
+          if (signal?.aborted) return;
+          actualizarCatalogo();
+          campoInvalido = campos.find(obtenerError);
+          if (campoInvalido) {
+            mostrarError(campoInvalido, obtenerError(campoInvalido));
+            estado.textContent = "";
+            return;
+          }
         }
 
         sintomaPendiente ??= {
@@ -187,7 +194,17 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
         const nuevo = await crearComprobandoId(
           "definicionesSintomas",
           sintomaPendiente,
-          verificarSintoma
+          verificarSintoma,
+          async () => {
+            sintomas = await obtenerTodos("definicionesSintomas");
+            const motivo = validarNombreSintoma(
+              sintomaPendiente.nombre,
+              sintomas
+            );
+            if (motivo) {
+              throw new ErrorPeticion(motivo, { codigo: "conflicto" });
+            }
+          }
         );
         if (signal?.aborted) return;
         sintomaPendiente = null;
@@ -204,13 +221,16 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
         estado.textContent = "Síntoma guardado correctamente.";
       } catch (error) {
         if (signal?.aborted) return;
-        if (error.resultadoIncierto) verificarSintoma = true;
+        verificarSintoma = Boolean(error.resultadoIncierto);
         if (!verificarSintoma) sintomaPendiente = null;
         console.error("No se pudo guardar el síntoma:", error);
         estado.dataset.error = "true";
         estado.textContent = verificarSintoma
           ? MENSAJE_COMPROBAR_ENVIO
-          : "No se ha podido guardar el síntoma. Inténtalo de nuevo.";
+          : mensajeError(
+              error,
+              "No se ha podido guardar el síntoma. Inténtalo de nuevo."
+            );
       } finally {
         grupo.disabled = verificarSintoma;
         guardando = false;

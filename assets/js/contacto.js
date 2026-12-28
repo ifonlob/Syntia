@@ -229,7 +229,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
         if (signal?.aborted) return;
       } catch (error) {
         if (signal?.aborted) return;
-        if (error.resultadoIncierto) verificarPendiente = true;
+        verificarPendiente = Boolean(error.resultadoIncierto);
         if (!verificarPendiente) mensajePendiente = null;
         console.error("No se pudo guardar el mensaje:", error);
 

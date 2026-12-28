@@ -274,7 +274,7 @@ const montarFormularioRegistro = async (
         if (signal?.aborted) return;
         if (modoEdicion && !comprobarSesionEdicion()) return;
 
-        if (error.resultadoIncierto) verificarAlta = true;
+        verificarAlta = !modoEdicion && Boolean(error.resultadoIncierto);
         if (!verificarAlta) altaPendiente = null;
         console.error("No se pudo guardar el perfil:", error);
         estadoRegistro.textContent = verificarAlta

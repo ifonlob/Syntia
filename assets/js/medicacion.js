@@ -217,7 +217,7 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
       estado.textContent = "Medicamento guardado correctamente.";
     } catch (error) {
       if (signal?.aborted) return;
-      if (error.resultadoIncierto) verificarMedicamento = true;
+      verificarMedicamento = Boolean(error.resultadoIncierto);
       if (!verificarMedicamento) medicamentoPendiente = null;
       console.error("No se pudo guardar el medicamento:", error);
       estado.textContent = verificarMedicamento
@@ -762,10 +762,11 @@ export const montarMedicacion = async (
         estadoFormulario.textContent = "Tratamiento guardado correctamente.";
       } catch (error) {
         if (signal?.aborted) return;
-        if (error.resultadoIncierto) {
-          if (tratamientoPendiente) verificarTratamiento = true;
-          else verificarMedicamentoNuevo = true;
-        }
+        verificarTratamiento =
+          Boolean(tratamientoPendiente) && Boolean(error.resultadoIncierto);
+        verificarMedicamentoNuevo =
+          Boolean(medicamentoNuevoPendiente) &&
+          Boolean(error.resultadoIncierto);
         if (!verificarTratamiento) tratamientoPendiente = null;
         if (!verificarMedicamentoNuevo) medicamentoNuevoPendiente = null;
         console.error("No se pudo guardar el tratamiento:", error);

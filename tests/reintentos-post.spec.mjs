@@ -96,6 +96,47 @@ test("Registro: si la respuesta se pierde tras crear, reintentar no duplica la c
   ).toHaveLength(1);
 });
 
+test("Contacto: una confirmación incoherente no borra el formulario y un rechazo definitivo permite corregirlo", async ({
+  page,
+}) => {
+  const db = await preparar(page, { sesion: false });
+  let respuesta = "incoherente";
+  await page.route("http://localhost:3000/mensajes", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    if (respuesta === "incoherente") {
+      return route.fulfill({
+        status: 201,
+        json: { ...route.request().postDataJSON(), mensaje: "Otro contenido" },
+      });
+    }
+    if (respuesta === "rechazo") return route.fulfill({ status: 422 });
+    await route.fallback();
+  });
+  await page.goto("/#/contacto");
+  await page.getByLabel("Nombre", { exact: true }).fill("Persona ficticia");
+  await page.getByLabel("Correo electrónico").fill("consulta@example.test");
+  await page.getByLabel("Motivo").selectOption("otra-consulta");
+  const mensaje = page.getByRole("textbox", { name: "Mensaje" });
+  const enviar = page.getByRole("button", { name: "Enviar mensaje" });
+  const estado = page.locator("#estado-contacto");
+  await mensaje.fill("Contenido ficticio que se conserva.");
+  await enviar.press("Enter");
+  await expect(estado).toHaveText(/no se pudo confirmar/i);
+  respuesta = "rechazo";
+  await enviar.press("Enter");
+  await expect(mensaje).toBeEnabled();
+  await expect(mensaje).toHaveValue("Contenido ficticio que se conserva.");
+  await expect(estado).toBeFocused();
+  expect(db.mensajes).toHaveLength(1);
+  respuesta = "normal";
+  await mensaje.fill("Contenido ficticio revisado y guardado.");
+  await enviar.press("Enter");
+  await expect(estado).toHaveText("Tu mensaje se ha guardado correctamente.");
+  expect(db.mensajes.at(-1).mensaje).toBe(
+    "Contenido ficticio revisado y guardado."
+  );
+});
+
 test("Medicamento puntual: si la respuesta se pierde tras guardar, reintentar no duplica", async ({
   page,
 }) => {
@@ -186,11 +227,16 @@ test("Síntoma: si la respuesta se pierde tras guardar, reintentar no duplica ni
   ).toBeVisible();
   expect(db.definicionesSintomas).toHaveLength(2);
 
+  db.definicionesSintomas.push({
+    id: "sintoma-registrado-en-otra-pestana",
+    nombre: "tensión única",
+    categoria: "general",
+  });
   await guardar.press("Enter");
   await expect(
     page
       .locator('[aria-live="polite"]')
       .filter({ hasText: "Síntoma guardado correctamente." })
   ).toBeVisible();
-  expect(db.definicionesSintomas).toHaveLength(2);
+  expect(db.definicionesSintomas).toHaveLength(3);
 });

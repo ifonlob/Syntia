@@ -281,30 +281,34 @@ const obtenerSiExiste = async (coleccion, id) => {
 export const crearComprobandoId = async (
   coleccion,
   dato,
-  comprobarPrevio = false
+  comprobarPrevio = false,
+  antesDeReenviar
 ) => {
+  let guardado;
   if (comprobarPrevio) {
-    const existente = await obtenerSiExiste(coleccion, dato.id);
-    if (existente) {
-      const coincide = Object.entries(dato).every(
-        ([campo, valor]) =>
-          JSON.stringify(existente[campo]) === JSON.stringify(valor)
-      );
-      if (!coincide) {
-        throw new ErrorPeticion(
-          "El registro no coincide con el envío original.",
-          {
-            codigo: "conflicto",
-            metodo: "POST",
-            coleccion,
-            resultadoIncierto: true,
-          }
-        );
-      }
-      return existente;
+    try {
+      guardado = await obtenerSiExiste(coleccion, dato.id);
+    } catch (error) {
+      // Si falla la comprobación, sigue sin saberse si el primer POST se aplicó.
+      error.resultadoIncierto = true;
+      throw error;
     }
+    if (!guardado && antesDeReenviar) await antesDeReenviar();
   }
-  return crear(coleccion, dato);
+  guardado ??= await crear(coleccion, dato);
+  const coincide = Object.entries(dato).every(
+    ([campo, valor]) =>
+      JSON.stringify(guardado[campo]) === JSON.stringify(valor)
+  );
+  if (!coincide) {
+    throw new ErrorPeticion("El registro no coincide con el envío original.", {
+      codigo: "respuesta-invalida",
+      metodo: "POST",
+      coleccion,
+      resultadoIncierto: true,
+    });
+  }
+  return guardado;
 };
 
 const comprobarPropiedadEntrada = async (
