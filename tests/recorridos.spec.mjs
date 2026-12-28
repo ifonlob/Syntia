@@ -1,4 +1,7 @@
+import { once } from "node:events";
 import { expect, test } from "@playwright/test";
+import jsonServer from "json-server";
+import middlewareRegistros from "../borrado-registros.cjs";
 import { preparar } from "./datos.mjs";
 
 function prepararConfirmaciones(page) {
@@ -664,6 +667,180 @@ test("Restaurar un síntoma eliminado exige confirmar sus valores y no duplica e
   expect(db.aparicionesSintomas).toEqual([original]);
 });
 
+async function servirRegistrosFicticios(db) {
+  const api = jsonServer.create();
+  const router = jsonServer.router(db);
+  api.db = router.db;
+  api.use(jsonServer.bodyParser, middlewareRegistros, router);
+  const servidor = api.listen(0, "127.0.0.1");
+  await once(servidor, "listening");
+  return {
+    servidor,
+    url: `http://127.0.0.1:${servidor.address().port}/entradasDiarias`,
+  };
+}
+
+const escribirEntrada = (url, dato) =>
+  fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(dato),
+  });
+
+test("La API acepta un solo POST concurrente por cuenta y fecha", async () => {
+  const { servidor, url } = await servirRegistrosFicticios({
+    entradasDiarias: [],
+  });
+  try {
+    const base = { usuarioId: "cuenta-ficticia", fecha: "2026-01-03" };
+    const respuestas = await Promise.all(
+      ["primera", "segunda"].map((id) => escribirEntrada(url, { ...base, id }))
+    );
+    expect(respuestas.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const alta = respuestas.find(({ status }) => status === 201);
+    const entrada = await alta.json();
+    expect(alta.headers.get("Location")).toBe(`${url}/${entrada.id}`);
+    const otraCuenta = await escribirEntrada(url, {
+      ...base,
+      id: "tercera",
+      usuarioId: "otra-cuenta-ficticia",
+    });
+    const otraFecha = await escribirEntrada(url, {
+      ...base,
+      id: "cuarta",
+      fecha: "2026-01-04",
+    });
+    expect([otraCuenta.status, otraFecha.status]).toEqual([201, 201]);
+    const filas = await (await fetch(url)).json();
+    expect(filas).toHaveLength(3);
+    expect(
+      filas.filter(
+        ({ usuarioId, fecha }) =>
+          usuarioId === base.usuarioId && fecha === base.fecha
+      )
+    ).toHaveLength(1);
+  } finally {
+    servidor.close();
+    servidor.closeAllConnections();
+  }
+});
+
+for (const gana of ["reintento", "primer envío"]) {
+  test(`Nueva entrada: el POST tardío no duplica el día si se aplica primero el ${gana}`, async ({
+    page,
+  }) => {
+    const db = await preparar(page, { vacio: true });
+    db.definicionesSintomas.push({ id: "s1", nombre: "Fatiga" });
+    db.medicamentos.push({
+      id: "m2",
+      nombre: "Puntual ficticio",
+      dosisPrescritaTexto: "1 unidad",
+    });
+    const { servidor, url } = await servirRegistrosFicticios(db);
+    let diferido;
+    let respuestaTardia;
+    try {
+      await page.route(
+        "http://localhost:3000/entradasDiarias",
+        async (route) => {
+          if (route.request().method() !== "POST") return route.fallback();
+          const dato = route.request().postDataJSON();
+          if (!diferido) {
+            diferido = dato;
+            return route.abort("failed");
+          }
+          if (gana === "primer envío")
+            respuestaTardia = await escribirEntrada(url, diferido);
+          const reintento = await escribirEntrada(url, dato);
+          respuestaTardia ??= await escribirEntrada(url, diferido);
+          await respuestaTardia.text();
+          await route.fulfill({
+            status: reintento.status,
+            json: await reintento.json(),
+          });
+        }
+      );
+
+      await page.goto("/#/nuevo-registro");
+      await page.getByLabel("Horas de sueño").fill("8");
+      await page.getByLabel("Energía (1–10)").fill("7");
+      await page.getByLabel("Estrés (1–10)").fill("3");
+      const nota = page.getByLabel(/Nota personal/);
+      await nota.fill("Primer borrador ficticio.");
+      await page.getByLabel("Añadir un síntoma (opcional)").selectOption("s1");
+      const intensidad = page.getByLabel("Intensidad de Fatiga (0–10)");
+      await intensidad.fill("6");
+      await page
+        .getByLabel("Añadir un medicamento puntual (opcional)")
+        .selectOption("m2");
+      await page
+        .getByRole("checkbox", {
+          name: "Confirmo la toma 1 de Puntual ficticio",
+        })
+        .check();
+      const hora = page.getByLabel("Hora de Puntual ficticio, toma 1");
+      await hora.fill("10:00");
+      const guardar = page.getByRole("button", { name: "Guardar entrada" });
+      const estado = page.locator(".formulario-entrada__estado");
+      await guardar.press("Enter");
+      await expect(estado).toHaveText(/Se completó la limpieza/);
+      await expect(nota).toHaveValue("Primer borrador ficticio.");
+      expect(await (await fetch(url)).json()).toEqual([]);
+
+      await nota.fill("Versión ficticia del reintento.");
+      await guardar.press("Enter");
+      if (gana === "reintento") {
+        await expect(estado).toHaveText("Entrada guardada correctamente.");
+        await expect(estado).toBeFocused();
+        expect(respuestaTardia.status).toBe(409);
+      } else {
+        const resumen = page.getByRole("heading", {
+          name: "Entrada existente",
+        });
+        await expect(resumen).toBeFocused();
+        await expect(estado).not.toHaveText("Entrada guardada correctamente.");
+        expect(respuestaTardia.status).toBe(201);
+      }
+      const entradas = await (await fetch(url)).json();
+      expect(entradas).toHaveLength(1);
+      expect(entradas[0]).toMatchObject({
+        usuarioId: diferido.usuarioId,
+        fecha: diferido.fecha,
+        notas:
+          gana === "reintento"
+            ? "Versión ficticia del reintento."
+            : "Primer borrador ficticio.",
+      });
+      if (gana === "primer envío") {
+        expect(db.aparicionesSintomas).toHaveLength(0);
+        expect(db.tomasMedicacion).toHaveLength(0);
+        await page
+          .getByRole("button", { name: "Editar entrada" })
+          .press("Enter");
+        await expect(nota).toHaveValue("Versión ficticia del reintento.");
+        await expect(intensidad).toHaveValue("6");
+        await expect(hora).toHaveValue("10:00");
+        await page
+          .getByRole("button", { name: "Guardar cambios" })
+          .press("Enter");
+        await expect(estado).toHaveText("Cambios guardados correctamente.");
+      }
+      expect(db.entradasDiarias).toMatchObject([
+        { id: entradas[0].id, notas: "Versión ficticia del reintento." },
+      ]);
+      expect(db.aparicionesSintomas).toMatchObject([
+        { entradaId: entradas[0].id, intensidad: 6 },
+      ]);
+      expect(db.tomasMedicacion).toMatchObject([
+        { entradaId: entradas[0].id, hora: "10:00" },
+      ]);
+    } finally {
+      servidor.close();
+      servidor.closeAllConnections();
+    }
+  });
+}
+
 test("Nueva entrada: un 429 pide esperar tras limpiar el alta parcial", async ({
   page,
 }) => {
@@ -853,11 +1030,14 @@ test("Medición: rechazar el cambio de fecha conserva la medicación pendiente; 
 test("Duplicado detectado al guardar: no crea otra entrada y ofrece editar la existente", async ({
   page,
 }) => {
+  const confirmaciones = prepararConfirmaciones(page);
   const db = await preparar(page, { vacio: true });
   await page.goto("/#/nuevo-registro");
   await page.getByLabel("Horas de sueño").fill("8");
   await page.getByLabel("Energía (1–10)").fill("7");
   await page.getByLabel("Estrés (1–10)").fill("3");
+  const nota = page.getByLabel(/Nota personal/);
+  await nota.fill("Borrador sin guardar.");
   db.entradasDiarias.push({
     id: "entrada-concurrente",
     usuarioId: "auditoria",
@@ -867,15 +1047,29 @@ test("Duplicado detectado al guardar: no crea otra entrada y ofrece editar la ex
     nivelEstres: 4,
     notas: "Entrada concurrente ficticia",
   });
+  db.aparicionesSintomas.push({
+    id: "sintoma-concurrente",
+    entradaId: "entrada-concurrente",
+    definicionSintomaId: "historico",
+    nombreRegistrado: "Síntoma histórico ficticio",
+    intensidad: 4,
+  });
 
   await page.getByRole("button", { name: "Guardar entrada" }).press("Enter");
   await expect(
     page.getByRole("heading", { name: "Entrada existente" })
   ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: "Editar entrada" })
-  ).toBeEnabled();
+  const editar = page.getByRole("button", { name: "Editar entrada" });
+  await expect(editar).toBeEnabled();
+  confirmaciones.responder(false);
+  await editar.press("Enter");
+  await expect(editar).toBeFocused();
+  await expect(nota).toHaveValue("Borrador sin guardar.");
+  confirmaciones.responder(true);
+  await editar.press("Enter");
+  await expect(nota).toHaveValue("Entrada concurrente ficticia");
   expect(db.entradasDiarias).toHaveLength(1);
+  expect(db.aparicionesSintomas).toHaveLength(1);
 });
 
 test("Navegación y ayuda: menú, accesos contextuales y Contacto repetido", async ({

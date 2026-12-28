@@ -32,6 +32,13 @@ const codigosHttp = {
 
 const esEscritura = (metodo) => metodo !== "GET";
 
+const estadosEscritura = {
+  POST: [201],
+  PATCH: [200],
+  PUT: [200],
+  DELETE: [200, 204],
+};
+
 const esReintentable = (metodo, codigo, status) => {
   if (codigo === "red") return metodo !== "POST";
   if (codigo === "respuesta-invalida") return metodo !== "POST";
@@ -160,9 +167,21 @@ export const solicitarRespuesta = async (
 ) => {
   let respuesta;
   try {
-    respuesta = await fetch(url, opciones);
+    respuesta = await fetch(
+      url,
+      esEscritura(metodo) ? { ...opciones, redirect: "manual" } : opciones
+    );
   } catch (error) {
     throw clasificarErrorPeticion(error, { metodo, coleccion });
+  }
+  if (
+    respuesta.type === "opaqueredirect" ||
+    (respuesta.ok &&
+      estadosEscritura[metodo] &&
+      !estadosEscritura[metodo].includes(respuesta.status))
+  ) {
+    void respuesta.body?.cancel().catch(() => {});
+    throw errorRespuestaInvalida(respuesta, { metodo, coleccion });
   }
   if (!respuesta.ok) {
     // El estado ya es definitivo; el descarte del cuerpo no debe retrasarlo.

@@ -16,6 +16,97 @@ const mensajesPorEstado = {
   503: [/servidor no está disponible/i, "servidor-no-disponible", true, false],
 };
 
+test("Un 202 no confirma las escrituras aunque devuelva los datos enviados", async ({
+  page,
+}) => {
+  await preparar(page);
+  await page.route("http://localhost:3000/mensajes**", (route) =>
+    route.fulfill({ status: 202, json: route.request().postDataJSON() })
+  );
+  await page.goto("/#/inicio");
+  const errores = await page.evaluate(async () => {
+    const { solicitarRespuesta, leerJson } =
+      await import("/assets/js/peticiones.js");
+    const resultados = [];
+    for (const metodo of ["POST", "PATCH", "PUT"]) {
+      const contexto = { metodo, coleccion: "mensajes" };
+      try {
+        const respuesta = await solicitarRespuesta(
+          "http://localhost:3000/mensajes/msg",
+          { method: metodo, body: JSON.stringify({ id: "msg" }) },
+          contexto
+        );
+        await leerJson(respuesta, contexto, "object-id");
+        resultados.push(null);
+      } catch (error) {
+        resultados.push({
+          metodo: error.metodo,
+          status: error.status,
+          codigo: error.codigo,
+          resultadoIncierto: error.resultadoIncierto,
+        });
+      }
+    }
+    return resultados;
+  });
+  expect(errores).toEqual(
+    ["POST", "PATCH", "PUT"].map((metodo) => ({
+      metodo,
+      status: 202,
+      codigo: "respuesta-invalida",
+      resultadoIncierto: metodo === "POST",
+    }))
+  );
+});
+
+test("Un DELETE redirigido no toma un GET 204 por confirmación", async ({
+  page,
+}) => {
+  await preparar(page);
+  await page.goto("/#/inicio");
+  const peticiones = [];
+  const servidor = createServer((peticion, respuesta) => {
+    respuesta.setHeader("Access-Control-Allow-Origin", "*");
+    respuesta.setHeader("Access-Control-Allow-Methods", "DELETE");
+    if (peticion.method === "OPTIONS") {
+      respuesta.writeHead(204).end();
+      return;
+    }
+    peticiones.push(`${peticion.method} ${peticion.url}`);
+    if (peticion.url === "/mensajes/msg") {
+      respuesta.writeHead(303, { Location: "/confirmacion" }).end();
+    } else {
+      respuesta.writeHead(204).end();
+    }
+  });
+  servidor.listen(0, "127.0.0.1");
+  await once(servidor, "listening");
+  try {
+    const url = `http://127.0.0.1:${servidor.address().port}/mensajes/msg`;
+    const error = await page.evaluate(async (url) => {
+      const { solicitarRespuesta, validarRespuestaBorrado } =
+        await import("/assets/js/peticiones.js");
+      try {
+        const respuesta = await solicitarRespuesta(
+          url,
+          { method: "DELETE" },
+          { metodo: "DELETE", coleccion: "mensajes" }
+        );
+        await validarRespuestaBorrado(respuesta, "mensajes");
+        return null;
+      } catch (error) {
+        return error.codigo;
+      }
+    }, url);
+    expect({ error, peticiones }).toEqual({
+      error: "respuesta-invalida",
+      peticiones: ["DELETE /mensajes/msg"],
+    });
+  } finally {
+    servidor.close();
+  }
+});
+
 test("Mensajes: un DELETE 429 pide esperar y conserva la tarjeta hasta el reintento", async ({
   page,
 }) => {

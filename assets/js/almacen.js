@@ -298,6 +298,9 @@ export const crearEntradaConSintomas = async ({
   } catch (error) {
     try {
       await limpiarIntentoEntrada(intento, sesionValida);
+      if (error.status === 409 && error.coleccion === "entradasDiarias") {
+        error.fechaOcupada = true;
+      }
     } catch (errorLimpieza) {
       error.intentoPendiente = intento;
       error.errorLimpieza = errorLimpieza;

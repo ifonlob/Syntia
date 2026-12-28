@@ -250,6 +250,7 @@ export const montarNuevaEntrada = async (
   let entradaExistente = null;
   let originalesEdicion = null;
   let estadoOriginalFormulario = null;
+  let fechaBorradorEnConflicto = null;
   let secuenciaBusqueda = 0;
   let buscando = false;
   let estadoBusqueda = "pendiente";
@@ -387,7 +388,9 @@ export const montarNuevaEntrada = async (
     const { entrada, apariciones, tomas } = entradaExistente;
     tituloResumen.textContent = "Entrada existente";
     avisoResumen.textContent =
-      "Ya existe una entrada para este día. Puedes editarla o elegir otra fecha.";
+      fechaBorradorEnConflicto === entrada.fecha
+        ? "Ya existe una entrada para este día. Tu borrador se conserva. Revisa la entrada antes de editarla o elige otra fecha."
+        : "Ya existe una entrada para este día. Puedes editarla o elegir otra fecha.";
     datosResumen.replaceChildren(
       ...[
         `Fecha: ${entrada.fecha}`,
@@ -1020,6 +1023,18 @@ export const montarNuevaEntrada = async (
     }
 
     const { entrada, apariciones, tomas } = entradaExistente;
+    const hayBorrador = fechaBorradorEnConflicto === entrada.fecha;
+    const recuperarBorrador =
+      hayBorrador && apariciones.length === 0 && tomas.length === 0;
+    if (
+      hayBorrador &&
+      !recuperarBorrador &&
+      !window.confirm(
+        "Esta entrada ya tiene síntomas o tomas. Abrir la edición cargará los datos registrados y descartará el borrador. ¿Quieres continuar?"
+      )
+    ) {
+      return;
+    }
     const tomasEditables = tomas.filter(
       (toma) =>
         toma.estado === "tomada" &&
@@ -1037,15 +1052,16 @@ export const montarNuevaEntrada = async (
       tomasProtegidas: tomas.filter((toma) => !tomasEditables.includes(toma)),
     };
     editando = true;
+    fechaBorradorEnConflicto = null;
     tocados.clear();
-    horasSueno.value = entrada.horasSueno;
-    nivelEnergia.value = entrada.nivelEnergia;
-    nivelEstres.value = entrada.nivelEstres;
-    notas.value = entrada.notas ?? "";
-
-    [...seleccionados.values()].forEach(({ campo }) => tocados.delete(campo));
-    seleccionados.clear();
-    listaSintomas.replaceChildren();
+    if (!recuperarBorrador) {
+      horasSueno.value = entrada.horasSueno;
+      nivelEnergia.value = entrada.nivelEnergia;
+      nivelEstres.value = entrada.nivelEstres;
+      notas.value = entrada.notas ?? "";
+      seleccionados.clear();
+      listaSintomas.replaceChildren();
+    }
 
     const protegidos = [];
     for (const aparicion of apariciones) {
@@ -1080,7 +1096,7 @@ export const montarNuevaEntrada = async (
       : "";
 
     fechaAplicada = entrada.fecha;
-    cargarTratamientos(originalesEdicion.tomas);
+    if (!recuperarBorrador) cargarTratamientos(originalesEdicion.tomas);
     const listaHistorica = medicacionHistorica.querySelector("ul");
     medicacionHistorica.hidden = !originalesEdicion.tomasProtegidas.length;
     if (!medicacionHistorica.hidden) {
@@ -1095,13 +1111,26 @@ export const montarNuevaEntrada = async (
       );
     }
     actualizarErroresTomas();
-    estadoOriginalFormulario = obtenerEstadoFormulario();
+    estadoOriginalFormulario = recuperarBorrador
+      ? {
+          horasSueno: entrada.horasSueno,
+          nivelEnergia: entrada.nivelEnergia,
+          nivelEstres: entrada.nivelEstres,
+          notas: (entrada.notas ?? "").trim(),
+          sintomas: [],
+          tomas: [],
+        }
+      : obtenerEstadoFormulario();
     resumen.hidden = true;
     botonGuardar.textContent = "Guardar cambios";
     botonHistorial.hidden = true;
     avisoSintomas.textContent =
       "Editando los síntomas de la entrada existente.";
-    mostrarEstado("Modo edición: la fecha está bloqueada.");
+    mostrarEstado(
+      recuperarBorrador
+        ? "Borrador recuperado. Revisa los datos antes de guardar los cambios."
+        : "Modo edición: la fecha está bloqueada."
+    );
     actualizarSesion();
     horasSueno.focus();
   };
@@ -1149,6 +1178,7 @@ export const montarNuevaEntrada = async (
     entradaExistente = null;
     originalesEdicion = null;
     estadoOriginalFormulario = null;
+    fechaBorradorEnConflicto = null;
     formulario.reset();
     fecha.value = obtenerFechaHoy();
     fecha.max = fecha.value;
@@ -1369,6 +1399,7 @@ export const montarNuevaEntrada = async (
       const aviso = detalle ? ` ${detalle}` : "";
       if (!esEdicion) {
         if (error.fechaOcupada) {
+          fechaBorradorEnConflicto = fechaIntento;
           volverABuscar = true;
         } else if (error.fechaNoComprobada) {
           estadoBusqueda = "error";
@@ -1394,8 +1425,14 @@ export const montarNuevaEntrada = async (
     } finally {
       enviando = false;
       if (!vigencia()) void reanudarVista();
-      else if (volverABuscar) void buscarEntradaExistente();
-      else actualizarSesion();
+      else if (volverABuscar) {
+        void buscarEntradaExistente().then(() => {
+          if (vigencia() && fecha.value === fechaIntento && !resumen.hidden) {
+            tituloResumen.tabIndex = -1;
+            tituloResumen.focus();
+          }
+        });
+      } else actualizarSesion();
     }
   });
 
