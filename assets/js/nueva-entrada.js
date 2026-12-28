@@ -10,6 +10,7 @@ import {
   cargarMedicacion,
   cargarSintomas,
   enfocarEstadoDeFormulario,
+  hacerAnunciable,
 } from "./ui.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import {
@@ -88,7 +89,7 @@ export const montarNuevaEntrada = async (
           Selecciona un síntoma e indica su intensidad de 0 a 10.
           Puedes quitarlo antes de guardar.
         </p>
-        <p class="entrada-sintomas__estado" role="status"></p>
+        <p class="entrada-sintomas__estado" aria-live="polite" aria-atomic="true"></p>
         <ul class="entrada-sintomas__lista"></ul>
         <p class="entrada-sintomas__historicos" hidden></p>
       </section>
@@ -96,7 +97,7 @@ export const montarNuevaEntrada = async (
         <h2>Tomas de tratamientos</h2>
         <p>Revisa las horas y confirma solo las tomas realizadas.
           Sin confirmar significa únicamente «sin tomas registradas».</p>
-        <p class="entrada-medicacion__estado" role="status"></p>
+        <p class="entrada-medicacion__estado" aria-live="polite" aria-atomic="true"></p>
         <ul class="entrada-medicacion__lista"></ul>
       </section>
       <section class="entrada-medicacion-puntual campo-entrada campo-entrada--ancho">
@@ -107,7 +108,7 @@ export const montarNuevaEntrada = async (
           Los medicamentos con tratamiento vigente en la fecha aparecen
           en la sección anterior. Aquí solo se guardan las tomas confirmadas.
         </p>
-        <p class="entrada-medicacion-puntual__estado" role="status"></p>
+        <p class="entrada-medicacion-puntual__estado" aria-live="polite" aria-atomic="true"></p>
         <ul class="entrada-medicacion-puntual__lista entrada-medicacion__lista"></ul>
       </section>
       <section class="entrada-medicacion-historica campo-entrada campo-entrada--ancho"
@@ -120,7 +121,7 @@ export const montarNuevaEntrada = async (
     <button class="boton boton--principal formulario-entrada__enviar" type="submit">
       Guardar entrada
     </button>
-    <p class="formulario-entrada__estado" role="status"></p>
+    <p class="formulario-entrada__estado" aria-live="polite" aria-atomic="true"></p>
   `;
   const grupo = formulario.querySelector("fieldset");
   const camposBase = [...formulario.querySelectorAll("input")];
@@ -193,7 +194,7 @@ export const montarNuevaEntrada = async (
   tituloResumen.textContent = "Entrada existente";
   const avisoResumen = document.createElement("p");
   avisoResumen.classList.add("entrada-resumen__aviso");
-  avisoResumen.setAttribute("role", "status");
+  hacerAnunciable(avisoResumen);
   const datosResumen = document.createElement("ul");
   datosResumen.classList.add("entrada-resumen__datos");
   const tituloSintomasResumen = document.createElement("h3");

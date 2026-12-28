@@ -56,7 +56,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
     <button class="boton boton--principal formulario-sintomas__enviar" type="submit">
       Guardar síntoma
     </button>
-    <p class="formulario-sintomas__estado" role="status"></p>
+    <p class="formulario-sintomas__estado" aria-live="polite" aria-atomic="true"></p>
   `;
 
   const grupo = formulario.querySelector("fieldset");
@@ -64,7 +64,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   const campoCategoria = formulario.querySelector("#sintoma-categoria");
   const campoDescripcion = formulario.querySelector("#sintoma-descripcion");
   const boton = formulario.querySelector("button");
-  const estado = formulario.querySelector('[role="status"]');
+  const estado = formulario.querySelector(".formulario-sintomas__estado");
   const campos = [campoNombre, campoCategoria];
   const camposTocados = new Set();
   const titulo = document.createElement("h1");

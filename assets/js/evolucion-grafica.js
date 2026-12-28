@@ -40,7 +40,11 @@ const cargarChart = (signal) => {
   });
 };
 
-const configurarGrafica = (formatoValor, formatoFechaCompleta) => ({
+const configurarGrafica = (
+  formatoValor,
+  formatoFechaCompleta,
+  mostrarLectura
+) => ({
   type: "line",
   data: {
     labels: [],
@@ -69,9 +73,8 @@ const configurarGrafica = (formatoValor, formatoFechaCompleta) => ({
     plugins: {
       legend: { display: false },
       tooltip: {
-        usePointStyle: true,
-        padding: 10,
-        displayColors: true,
+        enabled: false,
+        external: ({ tooltip }) => mostrarLectura(tooltip),
         callbacks: {
           title: ([{ chart, dataIndex }]) =>
             formatoFechaCompleta.format(chart.data.fechas[dataIndex]),
@@ -141,16 +144,6 @@ const aplicarTema = (grafica, panel) => {
     eje.title.font = fuente;
   }
   grafica.options.scales.horas.title.color = token("--evolucion-serie-sueno");
-
-  Object.assign(grafica.options.plugins.tooltip, {
-    backgroundColor: superficie,
-    titleColor: texto,
-    bodyColor: texto,
-    borderColor: token("--border-default"),
-    borderWidth: 1,
-    titleFont: fuente,
-    bodyFont: fuente,
-  });
 };
 
 export const prepararGraficaEvolucion = (
@@ -158,7 +151,8 @@ export const prepararGraficaEvolucion = (
   { signal, formatoValor, formatoFechaCompleta }
 ) => {
   const lienzo = panel.querySelector("canvas");
-  const trazado = panel.querySelector(".evolucion__trazado");
+  const visualizacion = panel.querySelector(".evolucion__visualizacion");
+  const lectura = panel.querySelector(".evolucion__lectura-puntero");
   const estado = panel.querySelector(".evolucion__estado-grafica");
   const reintentar = panel.querySelector(".evolucion__reintentar");
   const leyenda = panel.querySelector(".evolucion__leyenda");
@@ -184,6 +178,20 @@ export const prepararGraficaEvolucion = (
   let datos;
   let mensajeCarga = "Cargando la gráfica…";
   let mensajeExterno = null;
+  let lecturaDescartada = false;
+
+  const ocultarLectura = () => {
+    lectura.hidden = true;
+    lectura.textContent = "";
+  };
+  const mostrarLectura = (tooltip) => {
+    if (lecturaDescartada || visualizacion.hidden || !tooltip.opacity) return;
+    lectura.textContent = [
+      ...tooltip.title,
+      ...tooltip.body.flatMap(({ lines }) => lines),
+    ].join(" · ");
+    lectura.hidden = false;
+  };
 
   const actualizarVisibilidad = () => {
     const seleccionadas = controles.map(({ checked }) => checked);
@@ -207,7 +215,8 @@ export const prepararGraficaEvolucion = (
     }
 
     estado.textContent = mensaje;
-    trazado.hidden = Boolean(mensaje);
+    visualizacion.hidden = Boolean(mensaje);
+    if (mensaje) ocultarLectura();
     if (grafica) {
       seleccionadas.forEach((visible, indice) =>
         grafica.setDatasetVisibility(indice, visible)
@@ -217,6 +226,7 @@ export const prepararGraficaEvolucion = (
   };
 
   const actualizarDatos = () => {
+    ocultarLectura();
     if (!datos) {
       actualizarVisibilidad();
       return;
@@ -255,7 +265,7 @@ export const prepararGraficaEvolucion = (
       actualizarVisibilidad();
       grafica = new Chart(
         lienzo,
-        configurarGrafica(formatoValor, formatoFechaCompleta)
+        configurarGrafica(formatoValor, formatoFechaCompleta, mostrarLectura)
       );
       actualizarAspecto();
       actualizarDatos();
@@ -268,7 +278,32 @@ export const prepararGraficaEvolucion = (
     }
   };
 
-  leyenda.addEventListener("change", actualizarVisibilidad, { signal });
+  leyenda.addEventListener(
+    "change",
+    () => {
+      ocultarLectura();
+      actualizarVisibilidad();
+    },
+    { signal }
+  );
+  visualizacion.addEventListener(
+    "pointerleave",
+    () => {
+      lecturaDescartada = false;
+      ocultarLectura();
+    },
+    { signal }
+  );
+  document.addEventListener(
+    "keydown",
+    (evento) => {
+      if (evento.key !== "Escape" || lectura.hidden || evento.defaultPrevented)
+        return;
+      lecturaDescartada = true;
+      ocultarLectura();
+    },
+    { signal }
+  );
   reintentar.addEventListener("click", montar, { signal });
   temaSistema.addEventListener("change", actualizarAspecto, { signal });
   movimientoReducido.addEventListener("change", actualizarAspecto, { signal });

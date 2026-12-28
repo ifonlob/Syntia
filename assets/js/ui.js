@@ -1,5 +1,10 @@
 "use strict";
 
+export const hacerAnunciable = (elemento) => {
+  elemento.setAttribute("aria-live", "polite");
+  elemento.setAttribute("aria-atomic", "true");
+};
+
 export const enfocarEstadoDeFormulario = (formulario, estado) => {
   if (!formulario.contains(document.activeElement)) return;
   estado.tabIndex = -1;
@@ -422,7 +427,7 @@ export const mostrarDatosPerfil = (usuario) => {
   const estadoPerfil = document.createElement("p");
 
   estadoPerfil.classList.add("tarjeta-perfil__estado");
-  estadoPerfil.setAttribute("role", "status");
+  hacerAnunciable(estadoPerfil);
 
   tarjeta.append(tituloTarjeta);
   tarjeta.append(listaDatos);

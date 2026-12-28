@@ -39,6 +39,44 @@ test("Historial: abrir, recorrer y cerrar el diálogo con teclado", async ({
   await expect(primera).toBeFocused();
 });
 
+test("Lectura emergente de Evolución: deja pasar el puntero, persiste y se cierra con Escape", async ({
+  page,
+}) => {
+  await preparar(page);
+  await page.goto("/#/evolucion");
+  const lienzo = page.locator(".evolucion__trazado canvas");
+  const lectura = page.locator(".evolucion__lectura-puntero");
+  await expect(lienzo).toBeVisible();
+  await expect
+    .poll(() =>
+      lienzo.evaluate((nodo) =>
+        window.Chart?.getChart(nodo)?.data.datasets[2].data.includes(7)
+      )
+    )
+    .toBe(true);
+  const punto = await lienzo.evaluate((nodo) => {
+    const grafica = window.Chart.getChart(nodo);
+    const indice = grafica.data.datasets[2].data.indexOf(7);
+    const { x, y } = grafica.getDatasetMeta(2).data[indice];
+    return { x, y };
+  });
+  await lienzo.hover({ position: punto });
+  await expect(lectura).toContainText("Energía: 7 / 10");
+  const texto = await lectura.textContent();
+  await lectura.hover();
+  await expect(lectura).toHaveText(texto);
+  await lienzo.hover({ position: punto });
+  await page.keyboard.press("Escape");
+  await expect(lectura).toBeHidden();
+  await lienzo.hover({ position: { x: punto.x + 1, y: punto.y } });
+  await expect(lectura).toBeHidden();
+  await page.getByRole("heading", { name: "Gráfica semanal" }).hover();
+  await lienzo.hover({ position: punto });
+  await expect(lectura).toHaveText(texto);
+  await page.getByRole("heading", { name: "Gráfica semanal" }).hover();
+  await expect(lectura).toBeHidden();
+});
+
 test("Historial: un registro ausente no abre un diálogo obsoleto", async ({
   page,
 }) => {
@@ -79,7 +117,7 @@ for (const [ruta, api, mensaje, destino] of [
     await preparar(page, { falla: (url) => fallo && url.pathname === api });
     await page.goto(`/#/${ruta}`);
     await expect(
-      page.getByRole("status").filter({ hasText: mensaje })
+      page.locator('[aria-live="polite"]').filter({ hasText: mensaje })
     ).toBeVisible();
     const reintentar = page.getByRole("button", { name: "Reintentar" });
     await expect(reintentar).toBeVisible();
@@ -239,7 +277,7 @@ test("Medicación: validación con etiqueta y foco en la confirmación", async (
     .getByRole("button", { name: "Guardar medicamento" })
     .press("Enter");
   const estado = page
-    .getByRole("status")
+    .locator('[aria-live="polite"]')
     .filter({ hasText: "Medicamento guardado correctamente." });
   await expect(estado).toBeFocused();
   expect(datos.medicamentos.at(-1).nombre).toBe("Medicamento ficticio");
@@ -259,7 +297,7 @@ test("Síntomas: duplicado asociado al campo y alta confirmada", async ({
   await page.getByRole("button", { name: "Guardar síntoma" }).press("Enter");
   await expect(
     page
-      .getByRole("status")
+      .locator('[aria-live="polite"]')
       .filter({ hasText: "Síntoma guardado correctamente." })
   ).toBeFocused();
   expect(datos.definicionesSintomas.at(-1).nombre).toBe("tensión de prueba");
@@ -280,7 +318,7 @@ test("Nueva entrada: validación, guardado y foco en su estado", async ({
   await page.getByRole("button", { name: "Guardar entrada" }).press("Enter");
   await expect(
     page
-      .getByRole("status")
+      .locator('[aria-live="polite"]')
       .filter({ hasText: "Entrada guardada correctamente." })
   ).toBeFocused();
   expect(datos.entradasDiarias).toHaveLength(1);

@@ -206,7 +206,7 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
         <p class="evolucion__recuento"></p>
         <p class="evolucion__aviso-duplicados" hidden><span></span></p>
       </div>
-      <p class="evolucion__estado-datos" role="status"></p>
+      <p class="evolucion__estado-datos" aria-live="polite" aria-atomic="true"></p>
       <button class="boton evolucion__reintentar-datos" type="button" hidden>Volver a cargar los datos</button>
       <ul class="evolucion__tarjetas" role="list">
         ${tarjetasResumen
@@ -233,13 +233,16 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
       <fieldset class="evolucion__leyenda">
         <legend>Indicadores visibles</legend>
       </fieldset>
-      <div class="evolucion__trazado" hidden>
-        <canvas role="img" aria-labelledby="evolucion-grafica-titulo evolucion-rango"
-          aria-describedby="evolucion-escalas">
-          Consulta los valores en la tabla de detalle diario.
-        </canvas>
+      <div class="evolucion__visualizacion" hidden>
+        <div class="evolucion__trazado">
+          <canvas role="img" aria-labelledby="evolucion-grafica-titulo evolucion-rango"
+            aria-describedby="evolucion-escalas">
+            Consulta los valores en la tabla de detalle diario.
+          </canvas>
+        </div>
+        <p class="evolucion__lectura-puntero" hidden></p>
       </div>
-      <p class="evolucion__estado-grafica" role="status"></p>
+      <p class="evolucion__estado-grafica" aria-live="polite" aria-atomic="true"></p>
       <button class="boton evolucion__reintentar" type="button" hidden>Volver a cargar la gráfica</button>
     </section>
     <section class="evolucion__detalle" aria-labelledby="evolucion-tabla-titulo">

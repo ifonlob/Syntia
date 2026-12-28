@@ -1,7 +1,7 @@
 "use strict";
 
 import { obtenerTodos, crear } from "./almacen.js";
-import { enfocarEstadoDeFormulario } from "./ui.js";
+import { enfocarEstadoDeFormulario, hacerAnunciable } from "./ui.js";
 import {
   validarNombreMedicamento,
   validarDosisMedicamento,
@@ -138,7 +138,7 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
   );
   botonGuardar.type = "submit";
   const estado = crearElemento("p", "formulario-medicacion__estado");
-  estado.setAttribute("role", "status");
+  hacerAnunciable(estado);
   formulario.append(grupo, botonGuardar, estado);
 
   const campos = [campoNombre.control, campoDosis.control];
@@ -337,7 +337,7 @@ export const montarMedicacion = async (
     "formulario-medicacion__estado",
     ""
   );
-  estadoFormulario.setAttribute("role", "status");
+  hacerAnunciable(estadoFormulario);
 
   grupo.append(
     campoMedicamento.contenedor,

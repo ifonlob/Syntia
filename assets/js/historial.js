@@ -2,13 +2,13 @@
 
 import { obtenerPagina, obtenerTodos } from "./almacen.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
-import { cargarHistorial } from "./ui.js";
+import { cargarHistorial, hacerAnunciable } from "./ui.js";
 
 export const montarHistorial = async (contenedor, { signal } = {}) => {
   if (!contenedor || signal?.aborted) return;
   const estadoSeccion = document.createElement("p");
   estadoSeccion.id = "estado-seccion";
-  estadoSeccion.setAttribute("role", "status");
+  hacerAnunciable(estadoSeccion);
 
   const cabecera = document.createElement("header");
   cabecera.classList.add("seccion-introduccion__cabecera");

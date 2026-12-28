@@ -24,7 +24,10 @@ const rgb = (color) => {
       .match(/../g)
       .map((parte) => Number.parseInt(parte, 16));
   }
-  return color.match(/[\d.]+/g).map(Number);
+  const canales = color.match(/[\d.]+/g).map(Number);
+  return color.startsWith("color(srgb ")
+    ? canales.map((valor, i) => (i < 3 ? valor * 255 : valor))
+    : canales;
 };
 const lineal = (canal) => {
   const c = canal / 255;
@@ -40,6 +43,160 @@ const contraste = (frente, fondo) => {
   );
   return (claro + 0.05) / (oscuro + 0.05);
 };
+
+// Aplica los colores de fondo de fuera hacia dentro, incluyendo las paradas
+// de los degradados reales. Se prueba el peor par aunque el texto no se solape
+// con esa parada a la anchura del caso.
+const medirSuperficies = async (nodo, propiedad) => {
+  const { frente, capas } = await nodo.evaluate((elemento, propiedad) => {
+    const capas = [];
+    for (let actual = elemento; actual; actual = actual.parentElement) {
+      const { backgroundColor, backgroundImage } = getComputedStyle(actual);
+      capas.unshift([
+        [backgroundColor],
+        backgroundImage.match(/rgba?\([^)]+\)/g) ?? [],
+      ]);
+    }
+    return { frente: getComputedStyle(elemento)[propiedad], capas };
+  }, propiedad);
+  const mezclar = (arriba, abajo) => {
+    const [r, g, b, alfa = 1] = rgb(arriba);
+    return `rgb(${rgb(abajo)
+      .map((canal, i) => canal * (1 - alfa) + [r, g, b][i] * alfa)
+      .join(", ")})`;
+  };
+  let fondos = ["rgb(255, 255, 255)"];
+  for (const grupos of capas) {
+    for (const paradas of grupos) {
+      if (paradas.length) {
+        fondos = [
+          ...new Set(
+            paradas.flatMap((color) =>
+              fondos.map((fondo) => mezclar(color, fondo))
+            )
+          ),
+        ];
+      }
+    }
+  }
+  return {
+    frente,
+    fondos,
+    ratio: Math.min(...fondos.map((fondo) => contraste(frente, fondo))),
+  };
+};
+
+for (const tema of ["light", "dark"]) {
+  test(`Degradados y estados interactivos (${tema})`, async ({
+    page,
+  }, info) => {
+    await preparar(page, { tema });
+    const medidas = [];
+    const verificar = async (
+      selector,
+      propiedad = "color",
+      minimo = 4.5,
+      estado = "reposo"
+    ) => {
+      const nodo = page.locator(selector).first();
+      await expect(nodo).toBeVisible();
+      const medida = await medirSuperficies(nodo, propiedad);
+      medidas.push({ selector, propiedad, estado, minimo, ...medida });
+      expect
+        .soft(medida.ratio, `${selector} ${estado} ${propiedad}`)
+        .toBeGreaterThanOrEqual(minimo);
+    };
+    for (const [ruta, muestras] of [
+      [
+        "inicio",
+        [
+          ".tarjeta-entrada__fecha",
+          ".tarjeta-entrada__encabezado > .texto-ceja",
+          ".tarjeta-entrada__encabezado > h2",
+          ".tarjeta-entrada__pie",
+          ".metricas-ultimo__termino",
+          ".metricas-ultimo__valor",
+          ".tarjeta-apoyo > .texto-ceja",
+          ".tarjeta-apoyo__titulo",
+          ".tarjeta-apoyo__texto",
+          ".tarjeta-apoyo__firma",
+        ],
+      ],
+      [
+        "perfil",
+        [".tarjeta-perfil__titulo", ".tarjeta-perfil__boton--eliminar"],
+      ],
+      [
+        "contacto",
+        [
+          "#fecha-actual",
+          ".sesion-cabecera__cerrar",
+          ".contacto__marca-nombre",
+          ".contacto__marca-descriptor",
+          ".contacto__enlaces .enlace-texto",
+          "#titulo-contacto",
+          "#titulo-contacto > span",
+          ".contacto__descripcion",
+          ".contacto__pie > p",
+          ".contacto__pie > span",
+        ],
+      ],
+    ]) {
+      await page.goto(`/#/${ruta}`);
+      for (const selector of muestras) await verificar(selector);
+    }
+    const selectorCampo = "#correo-contacto";
+    const campo = page.locator(selectorCampo);
+    await verificar(selectorCampo, "borderTopColor", 3);
+    await campo.hover();
+    await verificar(selectorCampo, "borderTopColor", 3, "hover");
+    await campo.focus();
+    await verificar(selectorCampo, "outlineColor", 3, "focus-visible");
+    await campo.fill("correo-incorrecto");
+    await campo.press("Tab");
+    await expect(campo).toHaveAttribute("aria-invalid", "true");
+    await verificar(selectorCampo, "borderTopColor", 3, "inválido");
+    await verificar("#error-correo-contacto", "color", 4.5, "inválido");
+
+    await page.goto("/#/inicio");
+    const selectorAccion = ".bienvenida__accion";
+    await verificar(selectorAccion);
+    await page.locator(selectorAccion).hover();
+    await verificar(selectorAccion, "color", 4.5, "hover");
+    await page.mouse.down();
+    await verificar(selectorAccion, "color", 4.5, "active");
+    await page.mouse.move(0, 0);
+    await page.mouse.up();
+    await verificar(
+      ".navegacion__enlace--actual .navegacion__icono",
+      "color",
+      3
+    );
+
+    await page.evaluate(() => sessionStorage.removeItem("usuarioActivo"));
+    for (const [ruta, prefijo] of [
+      ["login", "login"],
+      ["registro", "registro"],
+    ]) {
+      await page.goto(`/#/${ruta}`);
+      for (const sufijo of [
+        "marca-nombre",
+        "marca-descriptor",
+        "titulo",
+        "titulo > span:not(.utilidad-oculta)",
+        "descripcion",
+        "pie > p",
+        "pie > span",
+      ]) {
+        await verificar(`.${prefijo}__${sufijo}`);
+      }
+    }
+    await info.attach("contraste-degradados-estados", {
+      contentType: "application/json",
+      body: JSON.stringify(medidas),
+    });
+  });
+}
 
 for (const tema of ["light", "dark"]) {
   test(`Contraste independiente de texto, bordes, gráfica y foco (${tema})`, async ({

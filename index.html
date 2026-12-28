@@ -258,7 +258,7 @@
             <section class="tarjeta-entrada__encabezado" aria-label="Fecha del último registro">
               <p class="texto-ceja">TU PUNTO DE PARTIDA</p>
               <h2 class="titulo-tarjeta">Tu último registro</h2>
-              <p class="tarjeta-entrada__fecha" role="status"></p>
+              <p class="tarjeta-entrada__fecha" aria-live="polite" aria-atomic="true"></p>
             </section>
             <a
               class="enlace-texto tarjeta-entrada__enlace"
@@ -520,7 +520,7 @@
         </p>
         <span class="pie-pagina__marca">HECHO PARA ACOMPAÑARTE · 2026</span>
       </footer>
-      <p id="estado-ruta" class="utilidad-oculta" role="status"></p>
+      <p id="estado-ruta" class="utilidad-oculta" aria-live="polite" aria-atomic="true"></p>
       <section id="vista-router" class="contenido-seccion" hidden></section>
     </main>
     <dialog
@@ -713,7 +713,12 @@
             >
               Iniciar sesión <span aria-hidden="true">↗</span>
             </button>
-            <p class="formulario-login__estado" id="estado-login" role="status"></p>
+            <p
+              class="formulario-login__estado"
+              id="estado-login"
+              aria-live="polite"
+              aria-atomic="true"
+            ></p>
           </form>
         </article>
       </section>
@@ -920,7 +925,12 @@
             >
               Crear mi cuenta <span aria-hidden="true">↗</span>
             </button>
-            <p class="formulario-registro__estado" id="estado-registro" role="status"></p>
+            <p
+              class="formulario-registro__estado"
+              id="estado-registro"
+              aria-live="polite"
+              aria-atomic="true"
+            ></p>
           </form>
         </article>
       </section>
@@ -1123,13 +1133,7 @@
                 <p class="campo-contacto__ayuda" id="ayuda-mensaje-contacto">
                   Escribe entre 20 y 1000 caracteres.
                 </p>
-                <output
-                  class="campo-contacto__contador"
-                  id="contador-mensaje"
-                  for="mensaje-contacto"
-                  aria-live="off"
-                  >0 / 1000 caracteres</output
-                >
+                <p class="campo-contacto__contador" id="contador-mensaje">0 / 1000 caracteres</p>
                 <p class="campo-contacto__error" id="error-mensaje-contacto" aria-live="polite"></p>
               </section>
             </fieldset>
@@ -1142,7 +1146,12 @@
             >
               Enviar mensaje <span aria-hidden="true">↗</span>
             </button>
-            <p class="formulario-contacto__estado" id="estado-contacto" role="status"></p>
+            <p
+              class="formulario-contacto__estado"
+              id="estado-contacto"
+              aria-live="polite"
+              aria-atomic="true"
+            ></p>
           </form>
 
           <p class="contacto__mensajes">
@@ -1153,7 +1162,7 @@
           </p>
           <section aria-labelledby="titulo-ayuda">
             <h2 id="titulo-ayuda">Ayuda sobre tus consultas</h2>
-            <p id="texto-ayuda" role="status"></p>
+            <p id="texto-ayuda"></p>
           </section>
         </article>
       </section>

@@ -381,7 +381,8 @@
 }
 
 @layer elements {
-  :focus-visible {
+  :focus-visible,
+  input:is([type="date"], [type="time"]):focus-within {
     outline: var(--focus-width, 0.2rem) solid var(--focus-ring);
     outline-offset: 0.2rem;
   }
@@ -1682,10 +1683,19 @@
     background: var(--surface-card);
   }
 
-  .evolucion__trazado[hidden],
+  .evolucion__visualizacion[hidden],
+  .evolucion__lectura-puntero[hidden],
   .evolucion__reintentar[hidden],
   .evolucion__reintentar-datos[hidden] {
     display: none;
+  }
+
+  .evolucion__lectura-puntero {
+    padding: var(--space-3);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-sm);
+    background: var(--surface-card);
+    color: var(--text-primary);
   }
 
   .evolucion__estado-grafica:not(:empty) {

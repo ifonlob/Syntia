@@ -1,7 +1,7 @@
 "use strict";
 
 import { obtenerTodos, borrar } from "./almacen.js";
-import { cargarMensajes } from "./ui.js";
+import { cargarMensajes, hacerAnunciable } from "./ui.js";
 import { obtenerSesion } from "./sesion.js";
 
 const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
@@ -73,6 +73,6 @@ export const montarMensajes = async (contenedor, { signal } = {}) => {
   if (!contenedor) return;
   const estadoSeccion = document.createElement("p");
   estadoSeccion.id = "estado-seccion";
-  estadoSeccion.setAttribute("role", "status");
+  hacerAnunciable(estadoSeccion);
   await montarMensajesEn(contenedor, { signal, estadoSeccion });
 };

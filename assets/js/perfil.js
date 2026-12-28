@@ -2,7 +2,7 @@
 
 import { obtenerPorId, eliminarCuenta } from "./almacen.js";
 import { cerrarSesion, EVENTO_SESION, obtenerSesion } from "./sesion.js";
-import { mostrarDatosPerfil } from "./ui.js";
+import { hacerAnunciable, mostrarDatosPerfil } from "./ui.js";
 
 export const montarPerfil = async (
   contenedorPrincipal,
@@ -15,7 +15,7 @@ export const montarPerfil = async (
     (() => {
       const estado = document.createElement("p");
       estado.id = "estado-seccion";
-      estado.setAttribute("role", "status");
+      hacerAnunciable(estado);
       return estado;
     })();
   const salirAlLogin = () => navegar("#/login");
