@@ -222,3 +222,11 @@
 - Alternativas consideradas: Mostrar la colección completa expone consultas ajenas. Deducir la propiedad por email no acredita la sesión del envío.
 - Consecuencias y limitaciones: Sin migración. Los mensajes anónimos o sin propietario no se muestran en listas privadas. La sesión simulada no protege la API.
 - Ayuda de la IA: Identificó las lecturas globales, aplicó el filtro y comprobó el cambio entre cuentas ficticias.
+
+## 2026-12-28 · #40 · Contraste del enlace Contacto y su indicador de foco
+
+- Elección: Usar `--text-on-navigation-muted` para el texto de Contacto y `currentColor` para el color de su anillo de foco, conservando el grosor y la separación existentes.
+- Motivo expresado por la estudiante: El token representa navegación secundaria, conserva la jerarquía visual y supera 7:1 en ambos temas sin añadir colores ni duplicar tokens. El indicador de foco forma parte del mismo incremento.
+- Alternativas consideradas: `--text-on-navigation` da un énfasis innecesario al enlace; `--icon-navigation` está destinado a iconos y queda cerca del mínimo AA en claro. Para el anillo también se compararon el color de texto principal y `--border-navigation-accent`.
+- Consecuencias y limitaciones: La regla afecta solo al enlace Contacto de la barra lateral y a su foco. El anillo sigue el color del enlace en cada tema, sin cambiar el indicador global de la aplicación.
+- Ayuda de la IA: Inspeccionó los estilos computados en Chromium, calculó el contraste sobre los fondos compuestos y preparó las comprobaciones de teclado.

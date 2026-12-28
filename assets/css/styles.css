@@ -752,6 +752,15 @@
       text-decoration-color var(--duration-fast),
       transform var(--duration-fast);
   }
+
+  .barra-lateral__contacto {
+    color: var(--text-on-navigation-muted);
+  }
+
+  .barra-lateral__contacto:focus-visible {
+    outline-color: currentColor;
+  }
+
   .tarjeta-entrada__enlace {
     flex: 0 0 auto;
   }
