@@ -176,13 +176,17 @@ export const solicitarRespuesta = async (
 };
 
 export const leerJson = async (respuesta, contexto, forma) => {
+  let texto;
+  try {
+    texto = await respuesta.text();
+  } catch (error) {
+    throw clasificarErrorPeticion(error, contexto);
+  }
+
   let dato;
   try {
-    dato = await respuesta.json();
-  } catch (error) {
-    if (error?.name === "AbortError") {
-      throw clasificarErrorPeticion(error, contexto);
-    }
+    dato = JSON.parse(texto);
+  } catch {
     throw errorRespuestaInvalida(respuesta, contexto);
   }
   const esObjeto = (valor) =>
