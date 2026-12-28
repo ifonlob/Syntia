@@ -8,7 +8,7 @@ Issue: [#44](https://github.com/ifonlob/Syntia/issues/44). Base: `hito5@c86d9d23
 - `assets/js/almacen.js` construye las URL y conserva las operaciones de dominio: lectura paginada, creación de entradas con su diario de limpieza, edición por diferencias con restauración y eliminación de cuenta que reconstruye el trabajo pendiente y vuelve a comprobar propiedad y sesión.
 - Las vistas conservan sus mensajes contextuales, el estado de los formularios, la recuperación del foco y los anuncios. Para lecturas usan el mensaje clasificado; para creaciones de un solo registro, un resultado incierto sustituye al «Inténtalo de nuevo» por una advertencia de comprobación.
 
-No hay reintentos automáticos. `reintentable` describe si repetir la misma operación es seguro: lecturas, `PATCH`/`PUT`/`DELETE` y esperas tras un 429 sí; un `POST` con resultado incierto no debe reenviarse a ciegas.
+No hay reintentos automáticos. Un `POST` con resultado incierto no debe reenviarse a ciegas. Contacto, Registro, medicamento, tratamiento y síntoma conservan en memoria el ID y los datos originales. Durante la incertidumbre los campos permanecen bloqueados y el botón permite comprobar el envío: se consulta el ID, se confirma solo si los datos coinciden y se repite el POST con el mismo ID si la API devuelve 404. Si la comprobación vuelve a fallar, se conservan el intento y el aviso. La recuperación no persiste al recargar o abandonar la vista; no se guardan borradores ni datos de salud en el navegador.
 
 ## Matriz de errores
 
@@ -41,10 +41,12 @@ H5-02 ya probaba conservación de formularios, recuperación del foco y recupera
 - `borrar` intentaba leer el cuerpo de una respuesta correcta y podía convertir un borrado aplicado en un falso fallo.
 - Inicio, Evolución y la gráfica no registraban el error técnico al mostrar su mensaje.
 - Varios mensajes atribuían cualquier fallo a que el servidor estaba caído.
-- Un `POST` con la respuesta perdida invitaba a reenviar, con riesgo de duplicar escrituras simples.
+- Un `POST` con la respuesta perdida invitaba a reenviar, con riesgo de duplicar escrituras simples. Revisión adversarial independiente posterior: además, el aviso desaparecía al teclear, la validación de forma aceptaba arrays con elementos nulos e IDs no escalares o distintos del solicitado, y la causa del error de análisis podía exponer un extracto del cuerpo en consola. Todo ello quedó corregido y cubierto por pruebas.
 
 ## Evidencia
 
 - Nuevas pruebas en `tests/errores-http.spec.mjs`: matriz 400/401/403/404/409/422/429/500/502/503 sin exposición de parámetros; red, JSON inválido y forma inválida; escritura incierta; perfil 503 con reintento y foco; contacto incierto con conservación de campos.
+- `tests/reintentos-post.spec.mjs` pierde respuestas **después** de aplicar el POST en Contacto, Registro, medicamento puntual, tratamiento y síntoma. El recorrido de tratamiento pierde consecutivamente las respuestas del medicamento nuevo y del tratamiento. Contacto comprueba también que el formulario conserva los datos y que una respuesta con el mismo ID pero distinto contenido no produce éxito.
+- Reproducción focalizada: `npx playwright test tests/errores-http.spec.mjs tests/reintentos-post.spec.mjs --reporter=list`. El doble devuelve 500 al repetir un identificador de POST, como `json-server` 0.17.4.
 - Se conservan las 84 pruebas anteriores y los recorridos de edición, limpieza, restauración, borrado parcial y separación entre cuentas.
 - Contrato real comprobado con `curl` contra `json-server` en una copia temporal: 200 con `X-Total-Count`, 201 al crear, 400 con JSON malformado, 404 en colección/recurso ausente y en `PATCH`/`PUT`/`DELETE` inexistentes, y 500 ante ID duplicado.

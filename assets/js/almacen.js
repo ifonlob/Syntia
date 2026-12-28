@@ -53,19 +53,31 @@ export const obtenerPagina = async (coleccion, parametros) => {
 
 export const obtenerPorId = async (coleccion, id) => {
   const respuesta = await solicitar(coleccion, "GET", { id });
-  return leerJson(respuesta, { metodo: "GET", coleccion }, "object-id");
+  return leerJson(
+    respuesta,
+    { metodo: "GET", coleccion, idEsperado: id },
+    "object-id"
+  );
 };
 
 export const crear = async (coleccion, dato) => {
   const respuesta = await solicitar(coleccion, "POST", { dato });
-  return leerJson(respuesta, { metodo: "POST", coleccion }, "object-id");
+  return leerJson(
+    respuesta,
+    { metodo: "POST", coleccion, idEsperado: dato?.id },
+    "object-id"
+  );
 };
 
 export const actualizar = async (coleccion, id, dato) => {
   const cambios = { ...dato };
   delete cambios.id;
   const respuesta = await solicitar(coleccion, "PATCH", { id, dato: cambios });
-  return leerJson(respuesta, { metodo: "PATCH", coleccion }, "object-id");
+  return leerJson(
+    respuesta,
+    { metodo: "PATCH", coleccion, idEsperado: id },
+    "object-id"
+  );
 };
 
 export const borrar = async (coleccion, id) => {
@@ -262,6 +274,37 @@ const obtenerSiExiste = async (coleccion, id) => {
     if (error.status !== 404) throw error;
     return null;
   }
+};
+
+// Solo debe usarse tras un resultado incierto: comprueba el ID del intento
+// antes de repetir un POST que pudo haberse aplicado sin respuesta.
+export const crearComprobandoId = async (
+  coleccion,
+  dato,
+  comprobarPrevio = false
+) => {
+  if (comprobarPrevio) {
+    const existente = await obtenerSiExiste(coleccion, dato.id);
+    if (existente) {
+      const coincide = Object.entries(dato).every(
+        ([campo, valor]) =>
+          JSON.stringify(existente[campo]) === JSON.stringify(valor)
+      );
+      if (!coincide) {
+        throw new ErrorPeticion(
+          "El registro no coincide con el envío original.",
+          {
+            codigo: "conflicto",
+            metodo: "POST",
+            coleccion,
+            resultadoIncierto: true,
+          }
+        );
+      }
+      return existente;
+    }
+  }
+  return crear(coleccion, dato);
 };
 
 const comprobarPropiedadEntrada = async (

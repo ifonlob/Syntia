@@ -8,9 +8,9 @@ import {
   validarMensaje,
 } from "./validacion.js";
 
-import { crear } from "./almacen.js";
+import { crearComprobandoId } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
-import { mensajeErrorEscritura, obtenerTexto } from "./peticiones.js";
+import { MENSAJE_COMPROBAR_ENVIO, obtenerTexto } from "./peticiones.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
 
 const montarFormularioContacto = async (formulario, { signal } = {}) => {
@@ -36,6 +36,8 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
 
   const camposTocados = new Set();
   let enviando = false;
+  let mensajePendiente = null;
+  let verificarPendiente = false;
 
   const usuarioId = obtenerSesion()?.id;
   const nombreCookie = usuarioId
@@ -161,7 +163,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
       actualizarContador();
     }
 
-    if (estadoContacto) {
+    if (estadoContacto && !verificarPendiente) {
       estadoContacto.textContent = "";
     }
 
@@ -203,7 +205,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
         return;
       }
 
-      const nuevoMensaje = {
+      mensajePendiente ??= {
         ...(usuarioId ? { usuarioId } : {}),
         id: globalThis.crypto?.randomUUID?.() ?? `mensaje-${Date.now()}`,
         nombre: campoNombre.value.trim(),
@@ -214,6 +216,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
         mensaje: campoMensaje.value.trim(),
         creadoEn: new Date().toISOString(),
       };
+      const nuevoMensaje = mensajePendiente;
 
       enviando = true;
       estadoContacto.textContent = "Guardando el mensaje…";
@@ -222,26 +225,32 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
       gruposFormulario.forEach((grupo) => (grupo.disabled = true));
 
       try {
-        await crear("mensajes", nuevoMensaje);
+        await crearComprobandoId("mensajes", nuevoMensaje, verificarPendiente);
         if (signal?.aborted) return;
       } catch (error) {
         if (signal?.aborted) return;
+        if (error.resultadoIncierto) verificarPendiente = true;
+        if (!verificarPendiente) mensajePendiente = null;
         console.error("No se pudo guardar el mensaje:", error);
 
         if (estadoContacto) {
-          estadoContacto.textContent = mensajeErrorEscritura(
-            error,
-            "No se ha podido guardar el mensaje. Inténtalo de nuevo."
-          );
+          estadoContacto.textContent = verificarPendiente
+            ? MENSAJE_COMPROBAR_ENVIO
+            : "No se ha podido guardar el mensaje. Inténtalo de nuevo.";
         }
 
         return;
       } finally {
-        gruposFormulario.forEach((grupo) => (grupo.disabled = false));
+        gruposFormulario.forEach(
+          (grupo) => (grupo.disabled = verificarPendiente)
+        );
         enviando = false;
         actualizarBotonEnvio();
       }
 
+      mensajePendiente = null;
+      verificarPendiente = false;
+      gruposFormulario.forEach((grupo) => (grupo.disabled = false));
       guardarDatosRecordados(nuevoMensaje.nombre, nuevoMensaje.email);
 
       formulario.reset();

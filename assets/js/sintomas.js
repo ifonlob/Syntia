@@ -1,6 +1,6 @@
-import { crear, obtenerTodos } from "./almacen.js";
+import { crearComprobandoId, obtenerTodos } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
-import { mensajeErrorEscritura } from "./peticiones.js";
+import { MENSAJE_COMPROBAR_ENVIO } from "./peticiones.js";
 import { cargarListadoDeSintomas, enfocarEstadoDeFormulario } from "./ui.js";
 import {
   normalizarNombreSintoma,
@@ -29,6 +29,8 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   let sintomas = definiciones;
   let categorias = [];
   let guardando = false;
+  let sintomaPendiente = null;
+  let verificarSintoma = false;
 
   const formulario = document.createElement("form");
   formulario.classList.add("formulario-sintomas");
@@ -77,7 +79,14 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
 
   const obtenerError = (campo) =>
     campo === campoNombre
-      ? validarNombreSintoma(campo.value, sintomas)
+      ? validarNombreSintoma(
+          campo.value,
+          sintomas.filter(
+            (sintoma) =>
+              !sintomaPendiente ||
+              String(sintoma.id) !== String(sintomaPendiente.id)
+          )
+        )
       : validarCategoriaSintoma(campo.value, categorias);
 
   const mostrarError = (campo, mensaje) => {
@@ -124,7 +133,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   formulario.addEventListener(
     "input",
     ({ target }) => {
-      estado.textContent = "";
+      if (!verificarSintoma) estado.textContent = "";
       if (camposTocados.has(target)) mostrarError(target, obtenerError(target));
       actualizarBoton();
     },
@@ -166,17 +175,28 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
           return;
         }
 
-        const ahora = new Date().toISOString();
-        const nuevo = await crear("definicionesSintomas", {
+        sintomaPendiente ??= {
+          id: `sintoma-${crypto.randomUUID()}`,
           nombre: normalizarNombreSintoma(campoNombre.value),
           categoria: campoCategoria.value,
           descripcion: campoDescripcion.value.trim(),
           activo: true,
-          creadoEn: ahora,
-          actualizadoEn: ahora,
-        });
+          creadoEn: new Date().toISOString(),
+          actualizadoEn: new Date().toISOString(),
+        };
+        const nuevo = await crearComprobandoId(
+          "definicionesSintomas",
+          sintomaPendiente,
+          verificarSintoma
+        );
         if (signal?.aborted) return;
-        sintomas.push(nuevo);
+        sintomaPendiente = null;
+        verificarSintoma = false;
+        if (
+          !sintomas.some((sintoma) => String(sintoma.id) === String(nuevo.id))
+        ) {
+          sintomas.push(nuevo);
+        }
         formulario.reset();
         camposTocados.clear();
         campos.forEach((campo) => mostrarError(campo, null));
@@ -184,14 +204,15 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
         estado.textContent = "Síntoma guardado correctamente.";
       } catch (error) {
         if (signal?.aborted) return;
+        if (error.resultadoIncierto) verificarSintoma = true;
+        if (!verificarSintoma) sintomaPendiente = null;
         console.error("No se pudo guardar el síntoma:", error);
         estado.dataset.error = "true";
-        estado.textContent = mensajeErrorEscritura(
-          error,
-          "No se ha podido guardar el síntoma. Inténtalo de nuevo."
-        );
+        estado.textContent = verificarSintoma
+          ? MENSAJE_COMPROBAR_ENVIO
+          : "No se ha podido guardar el síntoma. Inténtalo de nuevo.";
       } finally {
-        grupo.disabled = false;
+        grupo.disabled = verificarSintoma;
         guardando = false;
         actualizarBoton();
         campoInvalido?.focus();

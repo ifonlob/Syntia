@@ -2,16 +2,16 @@ import { expect, test } from "@playwright/test";
 import { preparar } from "./datos.mjs";
 
 const mensajesPorEstado = {
-  400: /solicitud no es válida/i,
-  401: /sesión no es válida/i,
-  403: /permiso/i,
-  404: /no se encontró/i,
-  409: /conflicto/i,
-  422: /datos no son válidos/i,
-  429: /demasiadas solicitudes/i,
-  500: /servidor devolvió un error/i,
-  502: /servidor no está disponible/i,
-  503: /servidor no está disponible/i,
+  400: [/solicitud no es válida/i, "solicitud-invalida", false, false],
+  401: [/sesión no es válida/i, "sesion-invalida", false, false],
+  403: [/permiso/i, "sin-permiso", false, false],
+  404: [/no se encontró/i, "no-encontrado", false, false],
+  409: [/conflicto/i, "conflicto", false, false],
+  422: [/datos no son válidos/i, "datos-invalidos", false, false],
+  429: [/demasiadas solicitudes/i, "demasiadas-solicitudes", true, false],
+  500: [/servidor devolvió un error/i, "error-servidor", true, false],
+  502: [/servidor no está disponible/i, "servidor-no-disponible", true, false],
+  503: [/servidor no está disponible/i, "servidor-no-disponible", true, false],
 };
 
 test("Errores HTTP: clasifica estados sin exponer la URL ni los parámetros", async ({
@@ -23,7 +23,10 @@ test("Errores HTTP: clasifica estados sin exponer la URL ni los parámetros", as
     await route.fulfill({ status: estado, body: "{}" });
   });
   await page.goto("/#/inicio");
-  for (const [status, patron] of Object.entries(mensajesPorEstado)) {
+  for (const [
+    status,
+    [patron, codigo, reintentable, incierto],
+  ] of Object.entries(mensajesPorEstado)) {
     estado = Number(status);
     const error = await page.evaluate(async () => {
       const { obtenerTodos } = await import("/assets/js/almacen.js");
@@ -41,7 +44,12 @@ test("Errores HTTP: clasifica estados sin exponer la URL ni los parámetros", as
         };
       }
     });
-    expect(error, status).toMatchObject({ status: Number(status) });
+    expect(error, status).toMatchObject({
+      status: Number(status),
+      codigo,
+      reintentable,
+      resultadoIncierto: incierto,
+    });
     expect(error.mensaje, status).toMatch(patron);
     expect(error.textoCompleto, status).not.toContain("secreto@example.test");
     expect(error.textoCompleto, status).not.toContain("localhost");
@@ -62,10 +70,17 @@ test("Red, JSON inválido y forma inesperada se distinguen de un HTTP", async ({
         body: "esto-no-es-json",
       });
     }
+    const cuerpos = {
+      forma: "{}",
+      "array-nulo": "[null]",
+      "array-sin-id": "[{}]",
+      "id-falso": '{"id":false}',
+      "id-otro": '{"id":"otro"}',
+    };
     return route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: "{}",
+      body: cuerpos[modo] ?? "{}",
     });
   });
   await page.goto("/#/inicio");
@@ -109,6 +124,24 @@ test("Red, JSON inválido y forma inesperada se distinguen de un HTTP", async ({
     }
   });
   expect(porId).toEqual({ codigo: "respuesta-invalida", status: 200 });
+
+  modo = "array-nulo";
+  expect(await leer()).toMatchObject({ codigo: "respuesta-invalida" });
+  modo = "array-sin-id";
+  expect(await leer()).toMatchObject({ codigo: "respuesta-invalida" });
+  for (const modoId of ["id-falso", "id-otro"]) {
+    modo = modoId;
+    const invalido = await page.evaluate(async () => {
+      const { obtenerPorId } = await import("/assets/js/almacen.js");
+      try {
+        await obtenerPorId("usuarios", "auditoria");
+        return null;
+      } catch (error) {
+        return error.codigo;
+      }
+    });
+    expect(invalido, modoId).toBe("respuesta-invalida");
+  }
 });
 
 test("Escritura con respuesta perdida: resultado incierto y no reintentable a ciegas", async ({

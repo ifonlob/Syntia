@@ -1,6 +1,9 @@
 export const MENSAJE_RESULTADO_INCIERTO =
   "No se pudo confirmar si la operación se completó. Recarga la página y comprueba el estado antes de volver a enviarla.";
 
+export const MENSAJE_COMPROBAR_ENVIO =
+  "No se pudo confirmar el resultado. Comprueba el envío con el mismo botón. Se conservarán los datos del intento hasta resolverlo.";
+
 const mensajesHttp = {
   400: "La solicitud no es válida.",
   401: "Tu sesión no es válida. Inicia sesión de nuevo.",
@@ -69,11 +72,11 @@ export class ErrorPeticion extends Error {
 }
 
 const mensajeHttp = (status, metodo) => {
-  if (mensajesHttp[status]) return mensajesHttp[status];
-  if (status >= 500) return mensajesHttp[500];
   if (status === 404 && esEscritura(metodo)) {
     return "No se encontró el registro que se iba a modificar.";
   }
+  if (mensajesHttp[status]) return mensajesHttp[status];
+  if (status >= 500) return mensajesHttp[500];
   if (status >= 400) return "La solicitud no se pudo completar.";
   return "La respuesta del servidor no es válida.";
 };
@@ -127,7 +130,7 @@ export const clasificarErrorPeticion = (
   );
 };
 
-const errorRespuestaInvalida = (respuesta, { metodo, coleccion }, cause) =>
+const errorRespuestaInvalida = (respuesta, { metodo, coleccion }) =>
   new ErrorPeticion(
     esResultadoIncierto(metodo, "respuesta-invalida", respuesta.status)
       ? MENSAJE_RESULTADO_INCIERTO
@@ -147,7 +150,6 @@ const errorRespuestaInvalida = (respuesta, { metodo, coleccion }, cause) =>
         "respuesta-invalida",
         respuesta.status
       ),
-      cause,
     }
   );
 
@@ -177,21 +179,24 @@ export const leerJson = async (respuesta, contexto, forma) => {
   let dato;
   try {
     dato = await respuesta.json();
-  } catch (error) {
-    throw errorRespuestaInvalida(respuesta, contexto, error);
+  } catch {
+    throw errorRespuestaInvalida(respuesta, contexto);
   }
-  const esObjeto =
-    dato !== null && typeof dato === "object" && !Array.isArray(dato);
+  const esObjeto = (valor) =>
+    valor !== null && typeof valor === "object" && !Array.isArray(valor);
+  const esIdValido = (id) =>
+    (typeof id === "string" && id !== "") || typeof id === "number";
   const valida =
     forma === "array"
-      ? Array.isArray(dato)
+      ? Array.isArray(dato) &&
+        dato.every((item) => esObjeto(item) && esIdValido(item.id))
       : forma === "object-id"
-        ? esObjeto &&
-          dato.id !== undefined &&
-          dato.id !== null &&
-          dato.id !== ""
+        ? esObjeto(dato) &&
+          esIdValido(dato.id) &&
+          (contexto.idEsperado === undefined ||
+            String(dato.id) === String(contexto.idEsperado))
         : forma === "object"
-          ? esObjeto
+          ? esObjeto(dato)
           : true;
   if (!valida) {
     throw errorRespuestaInvalida(respuesta, contexto);
@@ -214,6 +219,3 @@ export const obtenerTexto = async (url, { signal } = {}) => {
 
 export const mensajeError = (error, porDefecto) =>
   error instanceof ErrorPeticion ? error.message : porDefecto;
-
-export const mensajeErrorEscritura = (error, porDefecto) =>
-  error?.resultadoIncierto ? MENSAJE_RESULTADO_INCIERTO : porDefecto;

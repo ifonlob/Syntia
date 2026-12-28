@@ -307,8 +307,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
 
       console.error("No se pudo cargar el historial:", error);
       if (cambioPagina) {
-        estadoSeccion.textContent =
-          "No se pudo cambiar de página. Se conserva la última página cargada. Vuelve a intentarlo.";
+        estadoSeccion.textContent = `No se pudo cambiar de página. Se conserva la última página cargada. ${mensajeError(error, "Vuelve a intentarlo.")}`;
       } else {
         resultados.replaceChildren();
         totalPaginas = 0;

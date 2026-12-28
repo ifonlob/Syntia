@@ -92,6 +92,15 @@ export async function preparar(
     const indice = filas.findIndex((fila) => String(fila.id) === id);
     if (peticion.method() === "POST") {
       const dato = peticion.postDataJSON();
+      if (
+        dato.id !== undefined &&
+        filas.some((fila) => String(fila.id) === String(dato.id))
+      ) {
+        return route.fulfill({
+          status: 500,
+          body: "Error: Insert failed, duplicate id",
+        });
+      }
       const fila = { id: crypto.randomUUID(), ...dato };
       filas.push(fila);
       return route.fulfill({ status: 201, json: fila });

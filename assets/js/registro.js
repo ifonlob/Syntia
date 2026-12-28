@@ -9,9 +9,9 @@ import {
   validarCondiciones,
 } from "./validacion.js";
 
-import { crear, obtenerPorId, actualizar } from "./almacen.js";
+import { crearComprobandoId, obtenerPorId, actualizar } from "./almacen.js";
 import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
-import { mensajeErrorEscritura } from "./peticiones.js";
+import { MENSAJE_COMPROBAR_ENVIO } from "./peticiones.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
 
 const montarFormularioRegistro = async (
@@ -38,10 +38,14 @@ const montarFormularioRegistro = async (
   const bloquearFormulario = (bloqueado) => {
     formularioBloqueado = bloqueado;
     if (bloqueado) botonEnviar.disabled = true;
-    gruposFormulario.forEach((grupo) => (grupo.disabled = bloqueado));
+    gruposFormulario.forEach(
+      (grupo) => (grupo.disabled = bloqueado || verificarAlta)
+    );
   };
 
   const camposTocados = new Set();
+  let altaPendiente = null;
+  let verificarAlta = false;
 
   const usuarioId = modoEdicion ? obtenerSesion()?.id : undefined;
 
@@ -186,7 +190,7 @@ const montarFormularioRegistro = async (
   formulario.addEventListener("input", (evento) => {
     const campo = evento.target;
 
-    if (estadoRegistro) {
+    if (estadoRegistro && !verificarAlta) {
       estadoRegistro.textContent = "";
     }
 
@@ -254,24 +258,30 @@ const montarFormularioRegistro = async (
             datosPerfil
           );
         } else {
-          usuarioGuardado = await crear("usuarios", {
+          altaPendiente ??= {
             ...datosPerfil,
             id: generarIdUsuario(),
             aceptaCondiciones: campoAceptaCondiciones.checked,
             creadoEn: ahora,
-          });
+          };
+          usuarioGuardado = await crearComprobandoId(
+            "usuarios",
+            altaPendiente,
+            verificarAlta
+          );
         }
       } catch (error) {
         if (signal?.aborted) return;
         if (modoEdicion && !comprobarSesionEdicion()) return;
 
+        if (error.resultadoIncierto) verificarAlta = true;
+        if (!verificarAlta) altaPendiente = null;
         console.error("No se pudo guardar el perfil:", error);
-        estadoRegistro.textContent = mensajeErrorEscritura(
-          error,
-          modoEdicion
+        estadoRegistro.textContent = verificarAlta
+          ? MENSAJE_COMPROBAR_ENVIO
+          : modoEdicion
             ? "No se han podido guardar los cambios. Inténtalo de nuevo."
-            : "No se ha podido crear la cuenta. Inténtalo de nuevo."
-        );
+            : "No se ha podido crear la cuenta. Inténtalo de nuevo.";
         bloquearFormulario(false);
         actualizarBotonEnvio();
         return;
@@ -280,17 +290,21 @@ const montarFormularioRegistro = async (
       if (signal?.aborted) return;
       if (modoEdicion && !comprobarSesionEdicion()) return;
       if (!modoEdicion && obtenerSesion()) return;
-      if (!modoEdicion) limpiarFormulario();
-
       try {
         iniciarSesion(usuarioGuardado);
       } catch (error) {
         console.error("No se pudo guardar la sesión:", error);
         estadoRegistro.textContent =
-          "Los datos se han guardado, pero no se pudo actualizar la sesión.";
+          "Los datos se han guardado, pero no se pudo actualizar la sesión. Puedes volver a intentarlo.";
+        verificarAlta = !modoEdicion;
+        bloquearFormulario(false);
+        actualizarBotonEnvio();
         return;
       }
 
+      if (!modoEdicion) limpiarFormulario();
+      altaPendiente = null;
+      verificarAlta = false;
       estadoRegistro.textContent = modoEdicion
         ? "Tu perfil se ha actualizado correctamente. Redirigiendo..."
         : "Tu cuenta se ha creado correctamente. Redirigiendo...";

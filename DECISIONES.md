@@ -236,7 +236,7 @@
 - Elección: Centralizar `fetch`, la clasificación HTTP/de red y la validación JSON/forma en `peticiones.js`; `almacen.js` conserva las URL, las operaciones de dominio y los diarios de recuperación.
 - Motivo expresado por la estudiante: Disponer de mensajes coherentes y seguros en español, distinguir fallos reales de cancelaciones y evitar escrituras duplicadas tras una respuesta perdida, sin adelantar H5-04 a H5-07.
 - Alternativas consideradas: Mantener el mensaje técnico en cada consumidor o crear un componente global de errores. Se prefirió una clasificación común y mensajes contextuales en cada vista; el componente visual queda para H5-05.
-- Consecuencias y limitaciones: Un `POST` con fallo de red, 5xx o respuesta inválida se marca como resultado incierto y no reintentable a ciegas. La cancelación activa y los timeouts no se implementan en H5-03.
+- Consecuencias y limitaciones: Un `POST` con fallo de red, 5xx o respuesta inválida se marca como resultado incierto y no reintentable a ciegas. Los POST simples conservan un ID estable por intento y, tras un resultado incierto, comprueban ese ID antes de volver a crear. La cancelación activa y los timeouts no se implementan en H5-03.
 - Ayuda de la IA: Auditó `solicitar` y sus consumidores, comprobó el contrato real de `json-server` y reprodujo cada defecto con Playwright antes de corregirlo.
 
 ## 2026-12-28 · #42 · Pruebas de accesibilidad con datos aislados
