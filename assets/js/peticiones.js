@@ -165,11 +165,8 @@ export const solicitarRespuesta = async (
     throw clasificarErrorPeticion(error, { metodo, coleccion });
   }
   if (!respuesta.ok) {
-    try {
-      await respuesta.text();
-    } catch {
-      // El cuerpo de un error HTTP no se expone ni es necesario para clasificarlo.
-    }
+    // El estado ya es definitivo; el descarte del cuerpo no debe retrasarlo.
+    void respuesta.body?.cancel().catch(() => {});
     throw errorHttp(respuesta, { metodo, coleccion });
   }
   return respuesta;

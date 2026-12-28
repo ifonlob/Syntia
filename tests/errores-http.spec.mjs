@@ -345,6 +345,59 @@ test("Perfil: un 503 se anuncia como servidor caído y el reintento conserva el 
   ).toBeFocused();
 });
 
+test("Perfil: un 503 con el cuerpo abierto permite reintentar sin esperar su cierre", async ({
+  page,
+}) => {
+  await preparar(page);
+  const servidor = createServer((_peticion, respuesta) => {
+    respuesta.writeHead(503, {
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "text/plain",
+    });
+    respuesta.flushHeaders();
+    // El servidor no envía el cuerpo ni completa la respuesta.
+  });
+  servidor.listen(0, "127.0.0.1");
+  await once(servidor, "listening");
+
+  const url = `http://127.0.0.1:${servidor.address().port}/usuarios/auditoria`;
+  try {
+    await page.route(
+      "http://localhost:3000/usuarios/auditoria",
+      (route) =>
+        route.fulfill({
+          status: 307,
+          headers: { Location: url, "Access-Control-Allow-Origin": "*" },
+        }),
+      { times: 1 }
+    );
+    const recibido = page.waitForResponse(
+      (respuesta) => respuesta.url() === url && respuesta.status() === 503
+    );
+    await page.goto("/#/perfil");
+    await recibido;
+
+    await expect(
+      page.locator('[aria-live="polite"]').filter({
+        hasText: "servidor no está disponible",
+      })
+    ).toBeVisible();
+    const reintentar = page.getByRole("button", { name: "Reintentar" });
+    await expect(reintentar).toBeEnabled();
+    await reintentar.press("Enter");
+    await expect(
+      page.getByRole("heading", { name: "Mi perfil", exact: true })
+    ).toBeFocused();
+    await expect(
+      page.getByRole("button", { name: "Eliminar cuenta" })
+    ).toBeVisible();
+    await expect(page.getByText("Cargando…", { exact: true })).toHaveCount(0);
+  } finally {
+    servidor.close();
+    servidor.closeAllConnections();
+  }
+});
+
 test("Contacto: una escritura incierta conserva los campos y avisa antes de reenviar", async ({
   page,
 }) => {

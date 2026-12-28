@@ -31,6 +31,8 @@ Contraste realizado contra `json-server` 0.17.4 y `borrado-registros.cjs` sobre 
 
 En un `DELETE` se acepta el `200 application/json` con `{}` que devuelven `json-server` y el middleware de borrado, o un `204` sin cuerpo. Otro `2xx` o un cuerpo fuera de ese contrato se clasifica como `respuesta-invalida`: la aplicación no anuncia la eliminación.
 
+Las respuestas HTTP fallidas se clasifican al recibir las cabeceras y su cuerpo se descarta sin esperarlo. La regresión de Perfil usa un servidor HTTP local que deja abierto un `503`: antes no aparecía el aviso; ahora se anuncia el fallo, se habilita el reintento y el perfil vuelve a cargar con el foco en el encabezado. La prueba no depende de un timeout de la aplicación.
+
 ## Cobertura previa de H5-02 y carencias encontradas
 
 H5-02 ya probaba conservación de formularios, recuperación del foco y recuperación tras respuestas 503 en los recorridos principales. La auditoría inicial de H5-03 encontró estas carencias:
