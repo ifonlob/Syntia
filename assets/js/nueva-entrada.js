@@ -1113,12 +1113,13 @@ export const montarNuevaEntrada = async (
     actualizarErroresTomas();
     estadoOriginalFormulario = recuperarBorrador
       ? {
+          ...obtenerEstadoFormulario(),
           horasSueno: entrada.horasSueno,
           nivelEnergia: entrada.nivelEnergia,
           nivelEstres: entrada.nivelEstres,
-          notas: (entrada.notas ?? "").trim(),
-          sintomas: [],
+          notas: String(entrada.notas ?? "").trim(),
           tomas: [],
+          sintomas: [],
         }
       : obtenerEstadoFormulario();
     resumen.hidden = true;

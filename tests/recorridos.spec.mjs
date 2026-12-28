@@ -725,8 +725,12 @@ test("La API acepta un solo POST concurrente por cuenta y fecha", async () => {
   }
 });
 
-for (const gana of ["reintento", "primer envío"]) {
-  test(`Nueva entrada: el POST tardío no duplica el día si se aplica primero el ${gana}`, async ({
+for (const { gana, cambios } of [
+  { gana: "reintento", cambios: true },
+  { gana: "primer envío", cambios: true },
+  { gana: "primer envío", cambios: false },
+]) {
+  test(`Nueva entrada: el POST tardío no duplica el día si se aplica primero el ${gana}${cambios ? "" : " y el borrador es idéntico"}`, async ({
     page,
   }) => {
     const db = await preparar(page, { vacio: true });
@@ -767,19 +771,23 @@ for (const gana of ["reintento", "primer envío"]) {
       await page.getByLabel("Estrés (1–10)").fill("3");
       const nota = page.getByLabel(/Nota personal/);
       await nota.fill("Primer borrador ficticio.");
-      await page.getByLabel("Añadir un síntoma (opcional)").selectOption("s1");
       const intensidad = page.getByLabel("Intensidad de Fatiga (0–10)");
-      await intensidad.fill("6");
-      await page
-        .getByLabel("Añadir un medicamento puntual (opcional)")
-        .selectOption("m2");
-      await page
-        .getByRole("checkbox", {
-          name: "Confirmo la toma 1 de Puntual ficticio",
-        })
-        .check();
       const hora = page.getByLabel("Hora de Puntual ficticio, toma 1");
-      await hora.fill("10:00");
+      if (cambios) {
+        await page
+          .getByLabel("Añadir un síntoma (opcional)")
+          .selectOption("s1");
+        await intensidad.fill("6");
+        await page
+          .getByLabel("Añadir un medicamento puntual (opcional)")
+          .selectOption("m2");
+        await page
+          .getByRole("checkbox", {
+            name: "Confirmo la toma 1 de Puntual ficticio",
+          })
+          .check();
+        await hora.fill("10:00");
+      }
       const guardar = page.getByRole("button", { name: "Guardar entrada" });
       const estado = page.locator(".formulario-entrada__estado");
       await guardar.press("Enter");
@@ -787,7 +795,7 @@ for (const gana of ["reintento", "primer envío"]) {
       await expect(nota).toHaveValue("Primer borrador ficticio.");
       expect(await (await fetch(url)).json()).toEqual([]);
 
-      await nota.fill("Versión ficticia del reintento.");
+      if (cambios) await nota.fill("Versión ficticia del reintento.");
       await guardar.press("Enter");
       if (gana === "reintento") {
         await expect(estado).toHaveText("Entrada guardada correctamente.");
@@ -817,12 +825,19 @@ for (const gana of ["reintento", "primer envío"]) {
         await page
           .getByRole("button", { name: "Editar entrada" })
           .press("Enter");
+        const guardarCambios = page.getByRole("button", {
+          name: "Guardar cambios",
+        });
+        if (!cambios) {
+          await guardarCambios.press("Enter");
+          await expect(estado).toHaveText("No hay cambios para guardar.");
+          expect(db.entradasDiarias).toEqual(entradas);
+          return;
+        }
         await expect(nota).toHaveValue("Versión ficticia del reintento.");
         await expect(intensidad).toHaveValue("6");
         await expect(hora).toHaveValue("10:00");
-        await page
-          .getByRole("button", { name: "Guardar cambios" })
-          .press("Enter");
+        await guardarCambios.press("Enter");
         await expect(estado).toHaveText("Cambios guardados correctamente.");
       }
       expect(db.entradasDiarias).toMatchObject([
