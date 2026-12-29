@@ -10,7 +10,6 @@
       content="Panel de seguimiento personal de Syntia: último registro, síntomas recientes y actividad de los últimos siete días."
     />
     <link rel="stylesheet" href="./assets/css/styles.css" />
-    <script type="module" src="./assets/js/main.js" defer></script>
   </head>
   <body class="aplicacion">
     <a class="utilidad-saltar" href="#main-content">Saltar al contenido principal</a>
@@ -1175,5 +1174,26 @@
         <span>HECHO PARA ACOMPAÑARTE · 2026</span>
       </footer>
     </template>
+    <template id="error-arranque">
+      <section class="aviso-error" aria-labelledby="titulo-error-arranque">
+        <h1 id="titulo-error-arranque" tabindex="-1">No se pudo iniciar Syntia</h1>
+        <p>Comprueba tu conexión y recarga la página para volver a abrir esta vista.</p>
+        <button class="boton boton--principal" type="button">Recargar página</button>
+      </section>
+    </template>
+    <script type="module">
+      try {
+        await import("./assets/js/main.js");
+      } catch {
+        // Este aviso no depende de los módulos que podrían haber fallado.
+        const aviso = document.querySelector("#error-arranque").content.cloneNode(true);
+        const titulo = aviso.querySelector("h1");
+        aviso.querySelector("button").addEventListener("click", () => location.reload());
+        document.querySelector(".barra-lateral").hidden = true;
+        document.querySelector("#main-content").replaceChildren(aviso);
+        document.title = "No se pudo iniciar Syntia";
+        titulo.focus();
+      }
+    </script>
   </body>
 </html>
