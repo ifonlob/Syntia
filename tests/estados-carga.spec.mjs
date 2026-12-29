@@ -238,6 +238,8 @@ test("Historial mantiene la lista durante una consulta parcial y limpia el timeo
   const resultados = page.locator("#resultados-historial");
   const tarjeta = resultados.locator('[data-entrada-id="entrada-0"]');
   await expect(tarjeta).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const posicion = await tarjeta.evaluate((nodo) => nodo.offsetTop);
   const consulta = (url) =>
     url.pathname === "/entradasDiarias" && url.searchParams.get("q") === "Nota";
   await page.route(consulta, () => {});
@@ -252,6 +254,7 @@ test("Historial mantiene la lista durante una consulta parcial y limpia el timeo
   const estado = page.locator("#estado-seccion");
   await expect(estado).toHaveText("Actualizando el historial…");
   await expect(tarjeta).toBeVisible();
+  expect(await tarjeta.evaluate((nodo) => nodo.offsetTop)).toBe(posicion);
   await expect(buscar).toBeFocused();
 
   await page.clock.runFor(8_001);

@@ -30,6 +30,7 @@ Cada inicio devuelve un finalizador ligado a esa operación. Una respuesta anter
 
 ## Evidencias y límites
 
+- La tarjeta de Historial bajaba de `offsetTop` 417 a 418 al activar el spinner con la misma lista. Se ajusta el círculo a la línea de texto incluyendo su borde y se compara la posición antes y durante la actualización, una vez cargadas las fuentes.
 - `tests/estados-carga.spec.mjs` añade diez casos. El control de identidad ejecuta el finalizador antiguo después de iniciar otra operación con el mismo texto. En Historial a 320 px con tema oscuro se interrumpe la red y se comprueba la retirada del indicador antes y después de un reintento sin demora añadida.
 - TDD: Mensajes e Historial fallaron porque sus avisos no tenían `role="status"` y la navegación no mostraba la espera. Contacto falló con el POST retenido antes de incorporar el indicador al estado existente.
 - Auditoría independiente: se reprodujeron la pérdida del listado válido al fallar un filtro y la carga obsoleta al cambiar de cuenta en Editar perfil. Las regresiones verifican la conservación de la lista, el reintento, la retirada de `aria-busy` y el foco durante el cambio de fecha. También se conserva el contrato de anuncio explícito comprobado por las pruebas anteriores.
