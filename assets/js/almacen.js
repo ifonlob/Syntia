@@ -543,9 +543,11 @@ export const eliminarCuenta = async (usuarioId, sesionValida) => {
   }
 };
 
-// Ni un 202 ni un corte de red en PATCH prueban que la escritura haya terminado.
+// La pasarela puede responder con un 5xx sin que el servidor haya terminado.
 const escrituraPuedeLlegarTarde = (error) =>
-  error.status === 202 || (error.metodo === "PATCH" && error.codigo === "red");
+  error.status === 202 ||
+  (["PATCH", "PUT", "DELETE"].includes(error.metodo) &&
+    (error.codigo === "red" || error.status >= 500));
 
 // Conserva las operaciones fallidas y recuerda si una compensación no es definitiva.
 export const restaurarIntentoEdicion = async (intento, sesionValida) => {

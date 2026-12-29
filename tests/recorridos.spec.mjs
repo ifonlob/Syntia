@@ -206,12 +206,16 @@ test("Entrada existente: sin cambios no escribe; fallo conserva y reintento guar
   page,
 }) => {
   let fallarPatch = true;
-  const db = await preparar(page, {
-    falla: (url, peticion) =>
-      fallarPatch &&
-      peticion.method() === "PATCH" &&
-      url.pathname === "/entradasDiarias/entrada-0",
-  });
+  const db = await preparar(page);
+  await page.route(
+    "http://localhost:3000/entradasDiarias/entrada-0",
+    (route) => {
+      if (fallarPatch && route.request().method() === "PATCH") {
+        return route.fulfill({ status: 429 });
+      }
+      return route.fallback();
+    }
+  );
   await page.goto("/#/nuevo-registro");
   await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
   const guardar = page.getByRole("button", { name: "Guardar cambios" });
@@ -230,7 +234,7 @@ test("Entrada existente: sin cambios no escribe; fallo conserva y reintento guar
   await expect(estado).toContainText(
     "No se han podido guardar los cambios. La entrada se ha restaurado y se conserva el formulario."
   );
-  await expect(estado).toContainText("El servidor no está disponible");
+  await expect(estado).toContainText("Espera un momento");
   await expect(estado).toBeFocused();
   await expect(energia).toHaveValue("9");
   await expect(energia).toBeEnabled();
@@ -591,11 +595,15 @@ test("Edición parcial: el PUT solo completa la restauración al confirmar los d
 test("Restaurar un síntoma eliminado exige confirmar sus valores y no duplica el registro", async ({
   page,
 }) => {
-  const db = await preparar(page, {
-    falla: (url, peticion) =>
-      url.pathname === "/entradasDiarias/entrada-0" &&
-      peticion.method() === "PATCH",
-  });
+  const db = await preparar(page);
+  await page.route(
+    "http://localhost:3000/entradasDiarias/entrada-0",
+    (route) => {
+      if (route.request().method() === "PATCH")
+        return route.fulfill({ status: 429 });
+      return route.fallback();
+    }
+  );
   const original = { ...db.aparicionesSintomas[0] };
   let recreaciones = 0;
   await page.route(
@@ -680,6 +688,7 @@ for (const [respuestaInicial, titulo, requiereReintento, cambiaCuenta] of [
   ["202", " al volver a la cuenta original", false, true],
   ["con respuesta perdida", "", false, false],
   ["con respuesta perdida", " tras reintentar", true, false],
+  ["504 de pasarela", "", false, false],
 ]) {
   test(`Edición: un PATCH ${respuestaInicial} aplicado después de compensar no confirma la restauración${titulo}`, async ({
     page,
@@ -717,7 +726,12 @@ for (const [respuestaInicial, titulo, requiereReintento, cambiaCuenta] of [
           const cambios = route.request().postDataJSON();
           if (!diferido) {
             diferido = cambios;
-            if (respuestaInicial !== "202") return route.abort("failed");
+            if (respuestaInicial === "con respuesta perdida") {
+              return route.abort("failed");
+            }
+            if (respuestaInicial === "504 de pasarela") {
+              return route.fulfill({ status: 504 });
+            }
             return route.fulfill({
               status: 202,
               json: { ...original, ...cambios },
@@ -817,6 +831,62 @@ for (const [respuestaInicial, titulo, requiereReintento, cambiaCuenta] of [
     }
   });
 }
+
+test("Edición: un DELETE de síntoma sin respuesta puede llegar después de la compensación", async ({
+  page,
+}) => {
+  const db = await preparar(page);
+  const original = { ...db.aparicionesSintomas[0] };
+  const { servidor, url } = await servirRegistrosFicticios(db);
+  const ruta = `/aparicionesSintomas/${original.id}`;
+  const urlRegistro = new URL(ruta, url);
+  let borrados = 0;
+  const consultaRestauracion = page.waitForResponse(
+    (respuesta) =>
+      respuesta.url() === `http://localhost:3000${ruta}` &&
+      respuesta.request().method() === "GET" &&
+      respuesta.status() === 200
+  );
+  try {
+    await page.route(`http://localhost:3000${ruta}`, async (route) => {
+      if (route.request().method() === "DELETE") {
+        borrados++;
+        return route.abort("failed");
+      }
+      const respuesta = await fetch(urlRegistro);
+      return route.fulfill({
+        status: respuesta.status,
+        json: await respuesta.json(),
+      });
+    });
+    await page.goto("/#/nuevo-registro");
+    await page.getByRole("button", { name: "Editar entrada" }).press("Enter");
+    const nota = page.getByLabel(/Nota personal/);
+    await nota.fill("Borrador ficticio de edición.");
+    await page.getByRole("button", { name: "Quitar Fatiga" }).press("Enter");
+    const guardar = page.getByRole("button", { name: "Guardar cambios" });
+    const estado = page.locator(".formulario-entrada__estado");
+    await guardar.press("Enter");
+    expect(await (await consultaRestauracion).json()).toEqual(original);
+    await expect(estado).toHaveText(
+      /No se han podido guardar|No se pudo confirmar/
+    );
+    const aviso = await estado.textContent();
+
+    const borrado = await fetch(urlRegistro, { method: "DELETE" });
+    expect(borrado.status).toBe(200);
+    expect((await fetch(urlRegistro)).status).toBe(404);
+    expect(borrados).toBe(1);
+    expect(aviso).not.toContain("se ha restaurado");
+    await expect(estado).toContainText("No se pudo confirmar la restauración.");
+    await expect(estado).toBeFocused();
+    await expect(guardar).toBeDisabled();
+    await expect(nota).toHaveValue("Borrador ficticio de edición.");
+  } finally {
+    servidor.close();
+    servidor.closeAllConnections();
+  }
+});
 
 const escribirEntrada = (url, dato) =>
   fetch(url, {
