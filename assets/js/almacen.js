@@ -2,12 +2,18 @@ import {
   ErrorPeticion,
   leerJson,
   solicitarRespuesta,
+  liberarRespuesta,
   validarRespuestaBorrado,
 } from "./peticiones.js";
 
 const URL_API = "http://localhost:3000";
 
-const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
+const solicitar = async (
+  coleccion,
+  metodo,
+  { id, dato, parametros } = {},
+  opciones = {}
+) => {
   const urlColeccion = `${URL_API}/${encodeURIComponent(coleccion)}`;
   const url = new URL(
     id === undefined
@@ -20,14 +26,18 @@ const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
   if (coleccion === "entradasDiarias" && url.searchParams.has("usuarioId")) {
     url.searchParams.set("usuarioId_ne", "");
   }
-  const opciones = { method: metodo };
+  const opcionesPeticion = { method: metodo };
 
   if (metodo === "POST" || metodo === "PATCH" || metodo === "PUT") {
-    opciones.headers = { "Content-Type": "application/json" };
-    opciones.body = JSON.stringify(dato);
+    opcionesPeticion.headers = { "Content-Type": "application/json" };
+    opcionesPeticion.body = JSON.stringify(dato);
   }
 
-  return solicitarRespuesta(url, opciones, { metodo, coleccion });
+  return solicitarRespuesta(url, opcionesPeticion, {
+    metodo,
+    coleccion,
+    ...opciones,
+  });
 };
 
 const coincidenCampos = (registro, esperado) =>
@@ -49,17 +59,18 @@ const confirmarDatosCreacion = (registro, dato, coleccion, status) => {
   return registro;
 };
 
-export const obtenerTodos = async (coleccion, parametros) => {
-  const respuesta = await solicitar(coleccion, "GET", { parametros });
+export const obtenerTodos = async (coleccion, parametros, opciones) => {
+  const respuesta = await solicitar(coleccion, "GET", { parametros }, opciones);
   return leerJson(respuesta, { metodo: "GET", coleccion }, "array");
 };
 
-export const obtenerPagina = async (coleccion, parametros) => {
-  const respuesta = await solicitar(coleccion, "GET", { parametros });
+export const obtenerPagina = async (coleccion, parametros, opciones) => {
+  const respuesta = await solicitar(coleccion, "GET", { parametros }, opciones);
   const cabeceraTotal = respuesta.headers.get("X-Total-Count");
   const total = Number(cabeceraTotal);
 
   if (!cabeceraTotal || !Number.isSafeInteger(total) || total < 0) {
+    liberarRespuesta(respuesta);
     throw new ErrorPeticion("La respuesta del servidor no es válida.", {
       codigo: "respuesta-invalida",
       status: respuesta.status,
@@ -75,8 +86,8 @@ export const obtenerPagina = async (coleccion, parametros) => {
   };
 };
 
-export const obtenerPorId = async (coleccion, id) => {
-  const respuesta = await solicitar(coleccion, "GET", { id });
+export const obtenerPorId = async (coleccion, id, opciones) => {
+  const respuesta = await solicitar(coleccion, "GET", { id }, opciones);
   return leerJson(
     respuesta,
     { metodo: "GET", coleccion, idEsperado: id },
@@ -84,8 +95,8 @@ export const obtenerPorId = async (coleccion, id) => {
   );
 };
 
-export const crear = async (coleccion, dato) => {
-  const respuesta = await solicitar(coleccion, "POST", { dato });
+export const crear = async (coleccion, dato, opciones) => {
+  const respuesta = await solicitar(coleccion, "POST", { dato }, opciones);
   const creado = await leerJson(
     respuesta,
     { metodo: "POST", coleccion, idEsperado: dato?.id },
@@ -94,13 +105,18 @@ export const crear = async (coleccion, dato) => {
   return confirmarDatosCreacion(creado, dato, coleccion, respuesta.status);
 };
 
-export const actualizar = async (coleccion, id, dato) => {
+export const actualizar = async (coleccion, id, dato, opciones) => {
   const cambios = Object.fromEntries(
     Object.entries(dato ?? {}).filter(
       ([campo, valor]) => campo !== "id" && valor !== undefined
     )
   );
-  const respuesta = await solicitar(coleccion, "PATCH", { id, dato: cambios });
+  const respuesta = await solicitar(
+    coleccion,
+    "PATCH",
+    { id, dato: cambios },
+    opciones
+  );
   const actualizado = await leerJson(
     respuesta,
     { metodo: "PATCH", coleccion, idEsperado: id },
@@ -118,26 +134,39 @@ export const actualizar = async (coleccion, id, dato) => {
   return actualizado;
 };
 
-export const borrar = async (coleccion, id) => {
-  const respuesta = await solicitar(coleccion, "DELETE", { id });
+export const borrar = async (coleccion, id, opciones) => {
+  const respuesta = await solicitar(coleccion, "DELETE", { id }, opciones);
   await validarRespuestaBorrado(respuesta, coleccion);
   return true;
 };
 
-export const obtenerEntradasPorFecha = async (usuarioId, fecha) => {
-  const entradas = await obtenerTodos("entradasDiarias", { usuarioId, fecha });
+export const obtenerEntradasPorFecha = async (usuarioId, fecha, opciones) => {
+  const entradas = await obtenerTodos(
+    "entradasDiarias",
+    { usuarioId, fecha },
+    opciones
+  );
   return entradas.filter(
     (entrada) =>
       entrada.fecha === fecha && String(entrada.usuarioId ?? "") === usuarioId
   );
 };
 
-export const obtenerEntradasPorPeriodo = async (usuarioId, desde, hasta) => {
-  const candidatas = await obtenerTodos("entradasDiarias", {
-    usuarioId,
-    fecha_gte: desde,
-    fecha_lte: hasta,
-  });
+export const obtenerEntradasPorPeriodo = async (
+  usuarioId,
+  desde,
+  hasta,
+  opciones
+) => {
+  const candidatas = await obtenerTodos(
+    "entradasDiarias",
+    {
+      usuarioId,
+      fecha_gte: desde,
+      fecha_lte: hasta,
+    },
+    opciones
+  );
   return candidatas.filter(
     (entrada) =>
       String(entrada.usuarioId ?? "") === String(usuarioId) &&
@@ -147,10 +176,10 @@ export const obtenerEntradasPorPeriodo = async (usuarioId, desde, hasta) => {
   );
 };
 
-export const obtenerAparicionesPorEntradas = async (entradas) => {
+export const obtenerAparicionesPorEntradas = async (entradas, opciones) => {
   const grupos = await Promise.all(
     entradas.map((entrada) =>
-      obtenerTodos("aparicionesSintomas", { entradaId: entrada.id })
+      obtenerTodos("aparicionesSintomas", { entradaId: entrada.id }, opciones)
     )
   );
   const propias = new Set(entradas.map((entrada) => String(entrada.id)));
@@ -326,9 +355,9 @@ export const crearEntradaConSintomas = async ({
   }
 };
 
-const obtenerSiExiste = async (coleccion, id) => {
+const obtenerSiExiste = async (coleccion, id, opciones) => {
   try {
-    return await obtenerPorId(coleccion, id);
+    return await obtenerPorId(coleccion, id, opciones);
   } catch (error) {
     if (error.status !== 404) throw error;
     return null;
@@ -341,22 +370,30 @@ export const crearComprobandoId = async (
   coleccion,
   dato,
   comprobarPrevio = false,
-  antesDeReenviar
+  antesDeReenviar,
+  opciones
 ) => {
   let guardado;
   if (comprobarPrevio) {
     try {
-      guardado = await obtenerSiExiste(coleccion, dato.id);
+      guardado = await obtenerSiExiste(coleccion, dato.id, opciones);
     } catch (error) {
       // Si falla la comprobación, sigue sin saberse si el primer POST se aplicó.
       error.resultadoIncierto = true;
       throw error;
     }
-    if (!guardado && antesDeReenviar) await antesDeReenviar();
+    if (!guardado && antesDeReenviar) {
+      try {
+        await antesDeReenviar();
+      } catch (error) {
+        if (error.codigo !== "conflicto") error.resultadoIncierto = true;
+        throw error;
+      }
+    }
   }
   return guardado
     ? confirmarDatosCreacion(guardado, dato, coleccion)
-    : crear(coleccion, dato);
+    : crear(coleccion, dato, opciones);
 };
 
 const comprobarPropiedadEntrada = async (
@@ -548,6 +585,8 @@ const escrituraPuedeLlegarTarde = (error) =>
   error.status === 202 ||
   (["PATCH", "PUT", "DELETE"].includes(error.metodo) &&
     (error.codigo === "red" ||
+      error.codigo === "cancelada" ||
+      error.codigo === "tiempo-espera" ||
       error.codigo === "respuesta-invalida" ||
       error.status >= 500));
 

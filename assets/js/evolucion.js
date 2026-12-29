@@ -314,6 +314,7 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
   };
 
   let intento = 0;
+  let controladorCarga;
 
   const mostrarCabeceraSemana = (dias) => {
     const actual = desplazamiento === 0;
@@ -373,6 +374,8 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
     obtenerSesion()?.id === usuarioId;
 
   const cargarSemana = async () => {
+    controladorCarga?.abort();
+    controladorCarga = new AbortController();
     const miIntento = ++intento;
     const dias = obtenerDiasSemana(hoy, desplazamiento);
     mostrarCabeceraSemana(dias);
@@ -394,9 +397,18 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
     try {
       const desde = claveFechaLocal(dias[0]);
       const hasta = claveFechaLocal(dias[6]);
-      const entradas = await obtenerEntradasPorPeriodo(usuarioId, desde, hasta);
+      const entradas = await obtenerEntradasPorPeriodo(
+        usuarioId,
+        desde,
+        hasta,
+        {
+          signal: controladorCarga.signal,
+        }
+      );
       if (!esIntentoValido(miIntento, usuarioId)) return;
-      const apariciones = await obtenerAparicionesPorEntradas(entradas);
+      const apariciones = await obtenerAparicionesPorEntradas(entradas, {
+        signal: controladorCarga.signal,
+      });
       if (!esIntentoValido(miIntento, usuarioId)) return;
       const modelo = calcularIndicadoresSemanales({
         entradas,
@@ -442,7 +454,12 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
     actualizarDesplazamiento();
   });
   observador.observe(contenedorTabla);
-  signal.addEventListener("abort", () => observador.disconnect(), {
-    once: true,
-  });
+  signal.addEventListener(
+    "abort",
+    () => {
+      controladorCarga?.abort();
+      observador.disconnect();
+    },
+    { once: true }
+  );
 };

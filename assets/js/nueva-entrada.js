@@ -264,6 +264,10 @@ export const montarNuevaEntrada = async (
   let estadoOriginalFormulario = null;
   let fechaBorradorEnConflicto = null;
   let secuenciaBusqueda = 0;
+  let controladorBusqueda;
+  signal?.addEventListener("abort", () => controladorBusqueda?.abort(), {
+    once: true,
+  });
   let buscando = false;
   let estadoBusqueda = "pendiente";
   const sesionValida = () =>
@@ -492,9 +496,9 @@ export const montarNuevaEntrada = async (
 
   const cargarCatalogos = () => {
     catalogos ??= Promise.all([
-      obtenerTodos("definicionesSintomas"),
-      obtenerTodos("tratamientos"),
-      obtenerTodos("medicamentos"),
+      obtenerTodos("definicionesSintomas", undefined, { signal }),
+      obtenerTodos("tratamientos", undefined, { signal }),
+      obtenerTodos("medicamentos", undefined, { signal }),
     ]).catch((error) => {
       catalogos = undefined;
       throw error;
@@ -514,6 +518,8 @@ export const montarNuevaEntrada = async (
       return false;
     }
     const fechaValor = fecha.value;
+    controladorBusqueda?.abort();
+    controladorBusqueda = new AbortController();
     if (validarFechaEntrada(fechaValor)) {
       secuenciaBusqueda++;
       buscando = false;
@@ -541,7 +547,13 @@ export const montarNuevaEntrada = async (
     actualizarSesion();
 
     try {
-      const existentes = await obtenerEntradasPorFecha(propietario, fechaValor);
+      const existentes = await obtenerEntradasPorFecha(
+        propietario,
+        fechaValor,
+        {
+          signal: controladorBusqueda.signal,
+        }
+      );
       if (!busquedaVigente()) return;
       if (existentes.length === 0) {
         const datosCatalogo = await cargarCatalogos();
@@ -571,8 +583,20 @@ export const montarNuevaEntrada = async (
 
       const entrada = existentes[0];
       const [apariciones, tomas, datosCatalogo] = await Promise.all([
-        obtenerTodos("aparicionesSintomas", { entradaId: entrada.id }),
-        obtenerTodos("tomasMedicacion", { entradaId: entrada.id }),
+        obtenerTodos(
+          "aparicionesSintomas",
+          { entradaId: entrada.id },
+          {
+            signal: controladorBusqueda.signal,
+          }
+        ),
+        obtenerTodos(
+          "tomasMedicacion",
+          { entradaId: entrada.id },
+          {
+            signal: controladorBusqueda.signal,
+          }
+        ),
         cargarCatalogos(),
       ]);
       if (!busquedaVigente()) return;
@@ -1244,6 +1268,7 @@ export const montarNuevaEntrada = async (
   };
 
   const limpiarVista = () => {
+    controladorBusqueda?.abort();
     secuenciaBusqueda++;
     buscando = false;
     estadoBusqueda = "pendiente";

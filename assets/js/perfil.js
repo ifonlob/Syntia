@@ -60,7 +60,7 @@ export const montarPerfil = async (
     estadoSeccion.textContent = "Cargando…";
     let usuario;
     try {
-      usuario = await obtenerPorId("usuarios", usuarioId);
+      usuario = await obtenerPorId("usuarios", usuarioId, { signal });
     } catch (error) {
       if (!vigente()) return;
 

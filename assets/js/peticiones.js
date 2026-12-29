@@ -4,6 +4,13 @@ export const MENSAJE_RESULTADO_INCIERTO =
 export const MENSAJE_COMPROBAR_ENVIO =
   "No se pudo confirmar el resultado. Comprueba el envío con el mismo botón. Se conservarán los datos del intento hasta resolverlo.";
 
+export const MENSAJE_TIEMPO_ESPERADO =
+  "La solicitud tardó demasiado. Comprueba la conexión y vuelve a intentarlo.";
+
+// La API es local y las lecturas completas tardan mucho menos; el plazo
+// cubre cabeceras y lectura del cuerpo, y cada llamada puede acortarlo.
+export const TIEMPO_ESPERADO_MS = 8_000;
+
 const mensajesHttp = {
   400: "La solicitud no es válida.",
   401: "Tu sesión no es válida. Inicia sesión de nuevo.",
@@ -40,7 +47,7 @@ const estadosEscritura = {
 };
 
 const esReintentable = (metodo, codigo, status) => {
-  if (codigo === "red") return metodo !== "POST";
+  if (codigo === "red" || codigo === "tiempo-espera") return metodo !== "POST";
   if (codigo === "respuesta-invalida") return metodo !== "POST";
   if (status >= 500) return metodo !== "POST";
   return codigo === "demasiadas-solicitudes";
@@ -49,7 +56,10 @@ const esReintentable = (metodo, codigo, status) => {
 const esResultadoIncierto = (metodo, codigo, status) =>
   esEscritura(metodo) &&
   metodo === "POST" &&
-  (codigo === "red" || codigo === "respuesta-invalida" || status >= 500);
+  (codigo === "red" ||
+    codigo === "tiempo-espera" ||
+    codigo === "respuesta-invalida" ||
+    status >= 500);
 
 export class ErrorPeticion extends Error {
   constructor(mensaje, opciones = {}) {
@@ -74,6 +84,7 @@ export class ErrorPeticion extends Error {
     this.resultadoIncierto = resultadoIncierto;
     this.esAusencia = status === 404;
     this.esCancelacion = codigo === "cancelada";
+    this.esTiempoEspera = codigo === "tiempo-espera";
     this.esServidor = status >= 500;
   }
 }
@@ -102,12 +113,77 @@ const errorHttp = (respuesta, { metodo, coleccion }) => {
   });
 };
 
+const errorTiempoEspera = (contexto, cause) => {
+  const { metodo = "GET", coleccion = null } = contexto;
+  const resultadoIncierto = esResultadoIncierto(metodo, "tiempo-espera", null);
+  return new ErrorPeticion(
+    resultadoIncierto ? MENSAJE_RESULTADO_INCIERTO : MENSAJE_TIEMPO_ESPERADO,
+    {
+      codigo: "tiempo-espera",
+      metodo,
+      coleccion,
+      reintentable: esReintentable(metodo, "tiempo-espera", null),
+      resultadoIncierto,
+      cause,
+    }
+  );
+};
+
+const operacionesRespuesta = new WeakMap();
+
+const finalizarOperacion = (operacion) => {
+  if (!operacion || operacion.finalizada) return;
+  operacion.finalizada = true;
+  if (operacion.temporizador !== null) clearTimeout(operacion.temporizador);
+  operacion.signalExterna?.removeEventListener("abort", operacion.revocar);
+};
+
+const finalizarRespuesta = (respuesta) => {
+  const operacion = operacionesRespuesta.get(respuesta);
+  finalizarOperacion(operacion);
+  return operacion;
+};
+
+export const liberarRespuesta = (respuesta) => {
+  finalizarRespuesta(respuesta);
+  void respuesta.body?.cancel().catch(() => {});
+};
+
+const crearOperacion = ({ signal, timeoutMs }) => {
+  const controlador = new AbortController();
+  const operacion = {
+    controlador,
+    temporizador: null,
+    timedOut: false,
+    finalizada: false,
+    signalExterna: signal ?? null,
+    revocar: null,
+  };
+  operacion.revocar = () => controlador.abort(signal?.reason);
+  if (signal?.aborted) controlador.abort(signal.reason);
+  else signal?.addEventListener("abort", operacion.revocar, { once: true });
+  const plazo =
+    timeoutMs === null ? null : Number(timeoutMs ?? TIEMPO_ESPERADO_MS);
+  if (Number.isFinite(plazo) && plazo > 0) {
+    operacion.temporizador = setTimeout(() => {
+      operacion.timedOut = true;
+      controlador.abort(
+        new DOMException("Tiempo de espera agotado", "TimeoutError")
+      );
+    }, plazo);
+  }
+  return operacion;
+};
+
 export const clasificarErrorPeticion = (
   error,
   { metodo = "GET", coleccion = null } = {}
 ) => {
   if (error instanceof ErrorPeticion) return error;
   const operacion = esEscritura(metodo) ? "escritura" : "lectura";
+  if (error?.name === "TimeoutError") {
+    return errorTiempoEspera({ metodo, coleccion }, error);
+  }
   if (error?.name === "AbortError") {
     return new ErrorPeticion("La operación se canceló.", {
       codigo: "cancelada",
@@ -137,8 +213,9 @@ export const clasificarErrorPeticion = (
   );
 };
 
-const errorRespuestaInvalida = (respuesta, { metodo, coleccion }) =>
-  new ErrorPeticion(
+const errorRespuestaInvalida = (respuesta, { metodo, coleccion }) => {
+  finalizarRespuesta(respuesta);
+  return new ErrorPeticion(
     esResultadoIncierto(metodo, "respuesta-invalida", respuesta.status)
       ? MENSAJE_RESULTADO_INCIERTO
       : "La respuesta del servidor no es válida.",
@@ -159,21 +236,41 @@ const errorRespuestaInvalida = (respuesta, { metodo, coleccion }) =>
       ),
     }
   );
+};
 
 export const solicitarRespuesta = async (
   url,
   opciones = {},
-  { metodo = "GET", coleccion = null } = {}
+  {
+    metodo = "GET",
+    coleccion = null,
+    signal = opciones.signal,
+    timeoutMs = opciones.timeoutMs,
+  } = {}
 ) => {
+  const operacion = crearOperacion({ signal, timeoutMs });
+  const contexto = { metodo, coleccion };
   let respuesta;
   try {
-    respuesta = await fetch(
-      url,
-      esEscritura(metodo) ? { ...opciones, redirect: "manual" } : opciones
-    );
+    respuesta = await fetch(url, {
+      ...opciones,
+      redirect: esEscritura(metodo) ? "manual" : opciones.redirect,
+      signal: operacion.controlador.signal,
+    });
   } catch (error) {
-    throw clasificarErrorPeticion(error, { metodo, coleccion });
+    finalizarOperacion(operacion);
+    throw operacion.timedOut
+      ? errorTiempoEspera(contexto, error)
+      : clasificarErrorPeticion(error, contexto);
   }
+  if (operacion.controlador.signal.aborted) {
+    const error = operacion.controlador.signal.reason;
+    finalizarOperacion(operacion);
+    throw operacion.timedOut
+      ? errorTiempoEspera(contexto, error)
+      : clasificarErrorPeticion(error, contexto);
+  }
+  operacionesRespuesta.set(respuesta, operacion);
   if (
     respuesta.type === "opaqueredirect" ||
     (respuesta.ok &&
@@ -181,22 +278,31 @@ export const solicitarRespuesta = async (
       !estadosEscritura[metodo].includes(respuesta.status))
   ) {
     void respuesta.body?.cancel().catch(() => {});
-    throw errorRespuestaInvalida(respuesta, { metodo, coleccion });
+    throw errorRespuestaInvalida(respuesta, contexto);
   }
   if (!respuesta.ok) {
     // El estado ya es definitivo; el descarte del cuerpo no debe retrasarlo.
+    finalizarOperacion(operacion);
     void respuesta.body?.cancel().catch(() => {});
-    throw errorHttp(respuesta, { metodo, coleccion });
+    throw errorHttp(respuesta, contexto);
   }
   return respuesta;
 };
 
 export const leerJson = async (respuesta, contexto, forma) => {
+  const operacion = operacionesRespuesta.get(respuesta);
   let texto;
   try {
     texto = await respuesta.text();
   } catch (error) {
-    throw clasificarErrorPeticion(error, contexto);
+    finalizarOperacion(operacion);
+    throw operacion?.timedOut
+      ? errorTiempoEspera(contexto, error)
+      : clasificarErrorPeticion(error, contexto);
+  }
+  finalizarOperacion(operacion);
+  if (operacion?.timedOut) {
+    throw errorTiempoEspera(contexto, operacion.controlador.signal.reason);
   }
 
   let dato;
@@ -228,7 +334,10 @@ export const leerJson = async (respuesta, contexto, forma) => {
 };
 
 export const validarRespuestaBorrado = async (respuesta, coleccion) => {
-  if (respuesta.status === 204) return;
+  if (respuesta.status === 204) {
+    finalizarRespuesta(respuesta);
+    return;
+  }
 
   const contexto = { metodo: "DELETE", coleccion };
   const tipo = respuesta.headers.get("Content-Type")?.split(";")[0];
@@ -244,17 +353,24 @@ export const validarRespuestaBorrado = async (respuesta, coleccion) => {
   }
 };
 
-export const obtenerTexto = async (url, { signal } = {}) => {
-  const respuesta = await solicitarRespuesta(
-    url,
-    { signal },
-    { metodo: "GET" }
-  );
+export const obtenerTexto = async (url, { signal, timeoutMs } = {}) => {
+  const contexto = { metodo: "GET", signal, timeoutMs };
+  const respuesta = await solicitarRespuesta(url, {}, contexto);
+  const operacion = operacionesRespuesta.get(respuesta);
+  let texto;
   try {
-    return await respuesta.text();
+    texto = await respuesta.text();
   } catch (error) {
-    throw clasificarErrorPeticion(error, { metodo: "GET" });
+    finalizarOperacion(operacion);
+    throw operacion?.timedOut
+      ? errorTiempoEspera(contexto, error)
+      : clasificarErrorPeticion(error, contexto);
   }
+  finalizarOperacion(operacion);
+  if (operacion?.timedOut) {
+    throw errorTiempoEspera(contexto, operacion.controlador.signal.reason);
+  }
+  return texto;
 };
 
 export const mensajeError = (error, porDefecto) =>

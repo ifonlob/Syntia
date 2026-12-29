@@ -289,7 +289,10 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   } catch (error) {
     if (signal?.aborted) return;
     console.error("No se pudo cargar la ayuda:", error);
-    textoAyuda.textContent = "No se pudo cargar la ayuda. Inténtalo más tarde.";
+    textoAyuda.textContent = mensajeError(
+      error,
+      "No se pudo cargar la ayuda. Inténtalo más tarde."
+    );
   }
 };
 
