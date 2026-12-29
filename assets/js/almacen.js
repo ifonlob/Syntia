@@ -543,11 +543,13 @@ export const eliminarCuenta = async (usuarioId, sesionValida) => {
   }
 };
 
-// La pasarela puede responder con un 5xx sin que el servidor haya terminado.
+// Una pasarela puede responder antes de que el servidor termine la escritura.
 const escrituraPuedeLlegarTarde = (error) =>
   error.status === 202 ||
   (["PATCH", "PUT", "DELETE"].includes(error.metodo) &&
-    (error.codigo === "red" || error.status >= 500));
+    (error.codigo === "red" ||
+      error.codigo === "respuesta-invalida" ||
+      error.status >= 500));
 
 // Conserva las operaciones fallidas y recuerda si una compensación no es definitiva.
 export const restaurarIntentoEdicion = async (intento, sesionValida) => {

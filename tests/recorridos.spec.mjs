@@ -255,12 +255,14 @@ test("Guardar una edición exige que el PATCH confirme los campos enviados", asy
 }) => {
   const db = await preparar(page);
   const original = { ...db.entradasDiarias[0] };
-  let confirmarEdicion = false;
   await page.route(
     "http://localhost:3000/entradasDiarias/entrada-0",
     async (route) => {
       const peticion = route.request();
-      if (peticion.method() === "PATCH" && !confirmarEdicion) {
+      if (
+        peticion.method() === "PATCH" &&
+        peticion.postDataJSON().nivelEnergia === 9
+      ) {
         const cambios = peticion.postDataJSON();
         return route.fulfill({
           status: 200,
@@ -278,22 +280,12 @@ test("Guardar una edición exige que el PATCH confirme los campos enviados", asy
   const estado = page.locator(".formulario-entrada__estado");
   await guardar.press("Enter");
 
-  await expect(estado).toHaveText(/No se han podido guardar los cambios/);
+  await expect(estado).toContainText("No se pudo confirmar la restauración.");
   await expect(estado).toBeFocused();
   await expect(energia).toHaveValue("9");
-  await expect(energia).toBeEnabled();
-  await expect(guardar).toBeEnabled();
+  await expect(energia).toBeDisabled();
+  await expect(guardar).toBeDisabled();
   expect(db.entradasDiarias[0]).toEqual(original);
-
-  confirmarEdicion = true;
-  await guardar.press("Enter");
-  await expect(estado).toHaveText("Cambios guardados correctamente.");
-  await expect(estado).toBeFocused();
-  expect(db.entradasDiarias[0]).toMatchObject({
-    id: original.id,
-    nivelEnergia: 9,
-    notas: original.notas,
-  });
   expect(db.entradasDiarias).toHaveLength(2);
 });
 
@@ -689,6 +681,8 @@ for (const [respuestaInicial, titulo, requiereReintento, cambiaCuenta] of [
   ["con respuesta perdida", "", false, false],
   ["con respuesta perdida", " tras reintentar", true, false],
   ["504 de pasarela", "", false, false],
+  ["200 HTML de un proxy", "", false, false],
+  ["200 HTML de un proxy", " tras reintentar", true, false],
 ]) {
   test(`Edición: un PATCH ${respuestaInicial} aplicado después de compensar no confirma la restauración${titulo}`, async ({
     page,
@@ -731,6 +725,13 @@ for (const [respuestaInicial, titulo, requiereReintento, cambiaCuenta] of [
             }
             if (respuestaInicial === "504 de pasarela") {
               return route.fulfill({ status: 504 });
+            }
+            if (respuestaInicial === "200 HTML de un proxy") {
+              return route.fulfill({
+                status: 200,
+                contentType: "text/html",
+                body: "<!doctype html><title>Página del proxy</title>",
+              });
             }
             return route.fulfill({
               status: 202,
