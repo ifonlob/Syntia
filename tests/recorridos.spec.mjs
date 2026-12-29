@@ -437,12 +437,10 @@ test("Edición parcial: el PATCH de restauración debe confirmar los valores ori
   limitarRestauracion = false;
   confirmarRestauracion = true;
   await reintentar.press("Enter");
-  await expect(estado).toHaveText(
-    "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
-  );
+  await expect(estado).toContainText("No se pudo confirmar la restauración.");
   await expect(estado).toBeFocused();
   await expect(reintentar).toBeHidden();
-  await expect(guardar).toBeEnabled();
+  await expect(guardar).toBeDisabled();
   await expect(energia).toHaveValue("9");
   expect(db.entradasDiarias[0]).toEqual(original);
 });
@@ -510,12 +508,10 @@ test("Restauración por PUT: un GET sin la nota mantiene la recuperación pendie
   db.entradasDiarias[0].notas = notaActual;
   mostrarNota = true;
   await reintentar.press("Enter");
-  await expect(estado).toHaveText(
-    "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
-  );
+  await expect(estado).toContainText("No se pudo confirmar la restauración.");
   await expect(estado).toBeFocused();
   await expect(reintentar).toBeHidden();
-  await expect(guardar).toBeEnabled();
+  await expect(guardar).toBeDisabled();
   await expect(energia).toHaveValue("9");
   expect(reemplazos).toBe(1);
   expect(db.entradasDiarias[0]).toEqual({ ...original, notas: notaActual });
@@ -582,12 +578,10 @@ test("Edición parcial: el PUT solo completa la restauración al confirmar los d
 
   respuestaRestauracion = "valida";
   await reintentar.press("Enter");
-  await expect(estado).toHaveText(
-    "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
-  );
+  await expect(estado).toContainText("No se pudo confirmar la restauración.");
   await expect(estado).toBeFocused();
   await expect(reintentar).toBeHidden();
-  await expect(guardar).toBeEnabled();
+  await expect(guardar).toBeDisabled();
   await expect(energia).toHaveValue("9");
   await expect(intensidad).toHaveValue("6");
   expect(db.entradasDiarias[0]).toEqual(original);
@@ -680,12 +674,14 @@ async function servirRegistrosFicticios(db) {
   };
 }
 
-for (const [titulo, requiereReintento, cambiaCuenta] of [
-  ["", false, false],
-  [" tras reintentar", true, false],
-  [" al volver a la cuenta original", false, true],
+for (const [respuestaInicial, titulo, requiereReintento, cambiaCuenta] of [
+  ["202", "", false, false],
+  ["202", " tras reintentar", true, false],
+  ["202", " al volver a la cuenta original", false, true],
+  ["con respuesta perdida", "", false, false],
+  ["con respuesta perdida", " tras reintentar", true, false],
 ]) {
-  test(`Edición: un PATCH 202 aplicado después de compensar no confirma la restauración${titulo}`, async ({
+  test(`Edición: un PATCH ${respuestaInicial} aplicado después de compensar no confirma la restauración${titulo}`, async ({
     page,
   }) => {
     const confirmaciones = prepararConfirmaciones(page);
@@ -721,6 +717,7 @@ for (const [titulo, requiereReintento, cambiaCuenta] of [
           const cambios = route.request().postDataJSON();
           if (!diferido) {
             diferido = cambios;
+            if (respuestaInicial !== "202") return route.abort("failed");
             return route.fulfill({
               status: 202,
               json: { ...original, ...cambios },

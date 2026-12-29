@@ -543,6 +543,10 @@ export const eliminarCuenta = async (usuarioId, sesionValida) => {
   }
 };
 
+// Ni un 202 ni un corte de red en PATCH prueban que la escritura haya terminado.
+const escrituraPuedeLlegarTarde = (error) =>
+  error.status === 202 || (error.metodo === "PATCH" && error.codigo === "red");
+
 // Conserva las operaciones fallidas y recuerda si una compensación no es definitiva.
 export const restaurarIntentoEdicion = async (intento, sesionValida) => {
   const { entradaId, usuarioId, operaciones } = intento;
@@ -556,7 +560,8 @@ export const restaurarIntentoEdicion = async (intento, sesionValida) => {
       const confirmada = await operaciones.at(-1)(comprobarSesion);
       if (confirmada === false) intento.escrituraSinConfirmar = true;
     } catch (error) {
-      if (error.status === 202) intento.escrituraSinConfirmar = true;
+      if (escrituraPuedeLlegarTarde(error))
+        intento.escrituraSinConfirmar = true;
       throw error;
     }
     operaciones.pop();
@@ -790,8 +795,7 @@ export const guardarEdicionEntrada = async ({
     comprobarSesion();
     return actualizada;
   } catch (error) {
-    // Un 202 puede aplicarse después de una compensación ya confirmada.
-    if (error.status === 202) intento.escrituraSinConfirmar = true;
+    if (escrituraPuedeLlegarTarde(error)) intento.escrituraSinConfirmar = true;
     try {
       await restaurarIntentoEdicion(intento, sesionValida);
       error.restauracionNoConfirmada = intento.escrituraSinConfirmar;
