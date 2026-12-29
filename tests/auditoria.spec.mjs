@@ -90,7 +90,13 @@ test("Auditoría: no muestra datos de otra cuenta y un cambio de sesión descart
   });
 
   await page.goto("/#/historial");
-  await expect(page.getByText("1/10")).toHaveCount(0);
+  const historial = page.locator("#resultados-historial");
+  await expect(
+    historial.locator('[data-entrada-id="entrada-0"]')
+  ).toBeVisible();
+  await expect(
+    historial.locator('[data-entrada-id="entrada-ajena"]')
+  ).toHaveCount(0);
   await page.goto("/#/mensajes");
   await expect(
     page.getByText("Mensaje ajeno que no debe aparecer.")
