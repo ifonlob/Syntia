@@ -1,3 +1,4 @@
+import { crearEstadoCarga } from "./estado-carga.js";
 import {
   obtenerAparicionesPorEntradas,
   obtenerEntradasPorPeriodo,
@@ -283,6 +284,9 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
   const ayudaTabla = panel.querySelector(".evolucion__ayuda-tabla");
   const mostrarResumen = prepararResumen(panel);
   const estadoDatos = panel.querySelector(".evolucion__estado-datos");
+  const cargaSemana = crearEstadoCarga(estadoDatos, contenedorTabla, {
+    signal,
+  });
   const reintentarDatos = panel.querySelector(".evolucion__reintentar-datos");
   const [anterior, siguiente] = panel.querySelectorAll(
     ".evolucion__controles button"
@@ -382,6 +386,7 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
     const usuarioId = obtenerSesion()?.id ?? null;
 
     if (!usuarioId) {
+      cargaSemana.limpiar();
       limpiarDatosVisibles();
       estadoDatos.textContent = "Inicia sesión para consultar tu evolución.";
       reintentarDatos.hidden = true;
@@ -390,7 +395,7 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
     }
 
     limpiarDatosVisibles();
-    estadoDatos.textContent = "Cargando tus registros…";
+    const terminarCarga = cargaSemana.iniciar("Cargando tus registros…");
     reintentarDatos.hidden = true;
     grafica.bloquear("Cargando tus registros…");
 
@@ -428,6 +433,8 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
       )} Tus datos no se han modificado.`;
       reintentarDatos.hidden = false;
       grafica.bloquear("No se pudieron cargar tus registros.");
+    } finally {
+      terminarCarga();
     }
   };
 

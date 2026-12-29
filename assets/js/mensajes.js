@@ -1,6 +1,7 @@
 "use strict";
 
 import { obtenerTodos, borrar } from "./almacen.js";
+import { crearEstadoCarga } from "./estado-carga.js";
 import { mensajeError } from "./peticiones.js";
 import { cargarMensajes, hacerAnunciable } from "./ui.js";
 import { obtenerSesion } from "./sesion.js";
@@ -21,6 +22,7 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
   );
   const listado = document.createElement("div");
   listado.classList.add("mensajes");
+  const cargaBorrado = crearEstadoCarga(estadoSeccion, listado, { signal });
   contenedor.replaceChildren(listado, estadoSeccion);
   cargarMensajes(listado, mensajes);
 
@@ -45,7 +47,7 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
         return;
       const botonesBorrar = contenedor.querySelectorAll(selectorBorrar);
       botonesBorrar.forEach((boton) => (boton.disabled = true));
-      estadoSeccion.textContent = "Borrando mensaje…";
+      const terminarCarga = cargaBorrado.iniciar("Borrando mensaje…");
 
       try {
         await borrar("mensajes", id);
@@ -61,6 +63,8 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
         botonesBorrar.forEach((boton) => (boton.disabled = false));
         if (document.activeElement === document.body) botonBorrar.focus();
         return;
+      } finally {
+        terminarCarga();
       }
 
       if (signal?.aborted) return;

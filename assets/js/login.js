@@ -1,5 +1,7 @@
 "use strict";
 
+import { crearEstadoCarga } from "./estado-carga.js";
+
 import { obtenerTodos } from "./almacen.js";
 import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
@@ -15,6 +17,7 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
   const grupoAcceso = formulario.querySelector("fieldset");
   const botonEnviar = formulario.querySelector("#boton-enviar-login");
   const estadoLogin = formulario.querySelector("#estado-login");
+  const cargaAcceso = crearEstadoCarga(estadoLogin, grupoAcceso, { signal });
   let comprobandoAcceso = false;
 
   const obtenerErrorCampo = (campo) =>
@@ -125,7 +128,9 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
       });
 
       comprobandoAcceso = true;
-      estadoLogin.textContent = "Comprobando los datos de acceso…";
+      const terminarCarga = cargaAcceso.iniciar(
+        "Comprobando los datos de acceso…"
+      );
       enfocarEstadoDeFormulario(formulario, estadoLogin);
       actualizarBloqueo(null);
 
@@ -155,8 +160,9 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
         estadoLogin.textContent =
           "No se pudo iniciar sesión en este momento. Inténtalo de nuevo.";
       } finally {
+        terminarCarga();
         comprobandoAcceso = false;
-        actualizarBloqueo(obtenerSesion());
+        if (!signal?.aborted) actualizarBloqueo(obtenerSesion());
       }
     },
     { signal }

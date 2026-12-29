@@ -1,4 +1,5 @@
 import { obtenerAparicionesPorEntradas, obtenerTodos } from "./almacen.js";
+import { crearEstadoCarga } from "./estado-carga.js";
 import { obtenerSesion } from "./sesion.js";
 import { mensajeError } from "./peticiones.js";
 import { obtenerFechaHoy } from "./validacion.js";
@@ -45,6 +46,11 @@ export const montarInicio = (signal) => {
   const recientes = document.querySelector(".actividad-reciente ul");
   const total = document.querySelector(".actividad-semanal__total");
   const metricas = document.querySelectorAll(".metricas-ultimo__valor");
+  const cargaResumen = crearEstadoCarga(
+    estado,
+    [document.querySelector(".metricas-ultimo"), sintomas, recientes, total],
+    { signal }
+  );
   const limpiar = () => {
     estado.textContent = "";
     sintomas.replaceChildren();
@@ -58,8 +64,7 @@ export const montarInicio = (signal) => {
   const vigente = () => !signal.aborted && obtenerSesion()?.id === propietario;
   const cargar = async () => {
     limpiar();
-    estado.textContent = "Consultando tus registros…";
-    total.textContent = "Calculando actividad…";
+    const terminarCarga = cargaResumen.iniciar("Consultando tus registros…");
     try {
       const datos = await obtenerTodos(
         "entradasDiarias",
@@ -147,6 +152,8 @@ export const montarInicio = (signal) => {
         { once: true, signal }
       );
       total.append(boton);
+    } finally {
+      terminarCarga();
     }
   };
   cargar();

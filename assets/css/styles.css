@@ -1166,6 +1166,34 @@
     min-inline-size: 0;
   }
 
+  .estado-carga--ruta:empty {
+    position: absolute;
+  }
+
+  .estado-carga--activo::before {
+    display: inline-block;
+    inline-size: 0.9em;
+    block-size: 0.9em;
+    margin-inline-end: var(--space-2);
+    border: 0.15em solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 50%;
+    vertical-align: -0.07em;
+    content: "";
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .estado-carga--activo::before {
+      animation: estado-carga-giro 0.85s linear infinite;
+    }
+  }
+
+  @keyframes estado-carga-giro {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
   .aviso-error {
     display: grid;
     gap: var(--space-3);

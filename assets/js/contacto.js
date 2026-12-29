@@ -16,6 +16,7 @@ import {
   obtenerTexto,
 } from "./peticiones.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
+import { crearEstadoCarga } from "./estado-carga.js";
 
 const montarFormularioContacto = async (formulario, { signal } = {}) => {
   if (!formulario) return;
@@ -37,6 +38,9 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   const estadoContacto = formulario.querySelector("#estado-contacto");
   const botonEnviar = formulario.querySelector("#boton-enviar-contacto");
   const gruposFormulario = formulario.querySelectorAll("fieldset");
+  const cargaEnvio = crearEstadoCarga(estadoContacto, gruposFormulario, {
+    signal,
+  });
 
   const camposTocados = new Set();
   let enviando = false;
@@ -223,7 +227,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
       const nuevoMensaje = mensajePendiente;
 
       enviando = true;
-      estadoContacto.textContent = "Guardando el mensaje…";
+      const terminarCarga = cargaEnvio.iniciar("Guardando el mensaje…");
       enfocarEstadoDeFormulario(formulario, estadoContacto);
       actualizarBotonEnvio();
       gruposFormulario.forEach((grupo) => (grupo.disabled = true));
@@ -248,11 +252,14 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
 
         return;
       } finally {
-        gruposFormulario.forEach(
-          (grupo) => (grupo.disabled = verificarPendiente)
-        );
+        terminarCarga();
         enviando = false;
-        actualizarBotonEnvio();
+        if (!signal?.aborted) {
+          gruposFormulario.forEach(
+            (grupo) => (grupo.disabled = verificarPendiente)
+          );
+          actualizarBotonEnvio();
+        }
       }
 
       mensajePendiente = null;
@@ -280,19 +287,25 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   );
 
   const textoAyuda = document.querySelector("#texto-ayuda");
-  textoAyuda.textContent = "Cargando la ayuda…";
+  const estadoAyuda = document.querySelector("#estado-ayuda");
+  const terminarAyuda = crearEstadoCarga(estadoAyuda, textoAyuda, {
+    signal,
+  }).iniciar("Cargando la ayuda…");
 
   try {
-    textoAyuda.textContent = await obtenerTexto("./assets/ayuda.txt", {
+    const texto = await obtenerTexto("./assets/ayuda.txt", {
       signal,
     });
+    if (!signal?.aborted) textoAyuda.textContent = texto;
   } catch (error) {
     if (signal?.aborted) return;
     console.error("No se pudo cargar la ayuda:", error);
-    textoAyuda.textContent = mensajeError(
+    estadoAyuda.textContent = mensajeError(
       error,
       "No se pudo cargar la ayuda. Inténtalo más tarde."
     );
+  } finally {
+    terminarAyuda();
   }
 };
 

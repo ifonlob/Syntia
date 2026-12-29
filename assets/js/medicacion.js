@@ -1,8 +1,9 @@
 "use strict";
 
 import { obtenerTodos, crearComprobandoId } from "./almacen.js";
+import { crearEstadoCarga } from "./estado-carga.js";
 import { MENSAJE_COMPROBAR_ENVIO, mensajeError } from "./peticiones.js";
-import { enfocarEstadoDeFormulario, hacerAnunciable } from "./ui.js";
+import { enfocarEstadoDeFormulario } from "./ui.js";
 import {
   validarNombreMedicamento,
   validarDosisMedicamento,
@@ -139,7 +140,7 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
   );
   botonGuardar.type = "submit";
   const estado = crearElemento("p", "formulario-medicacion__estado");
-  hacerAnunciable(estado);
+  const cargaMedicamento = crearEstadoCarga(estado, grupo, { signal });
   formulario.append(grupo, botonGuardar, estado);
 
   const campos = [campoNombre.control, campoDosis.control];
@@ -191,7 +192,7 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
     }
 
     enviando = true;
-    estado.textContent = "Guardando el medicamento…";
+    const terminarCarga = cargaMedicamento.iniciar("Guardando el medicamento…");
     enfocarEstadoDeFormulario(formulario, estado);
     grupo.disabled = true;
     actualizarBoton();
@@ -227,9 +228,12 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
             "No se ha podido guardar el medicamento. Inténtalo de nuevo."
           );
     } finally {
-      grupo.disabled = verificarMedicamento;
+      terminarCarga();
       enviando = false;
-      actualizarBoton();
+      if (!signal?.aborted) {
+        grupo.disabled = verificarMedicamento;
+        actualizarBoton();
+      }
     }
   });
 
@@ -354,7 +358,9 @@ export const montarMedicacion = async (
     "formulario-medicacion__estado",
     ""
   );
-  hacerAnunciable(estadoFormulario);
+  const cargaTratamiento = crearEstadoCarga(estadoFormulario, grupo, {
+    signal,
+  });
 
   grupo.append(
     campoMedicamento.contenedor,
@@ -703,7 +709,9 @@ export const montarMedicacion = async (
       let medicamentoCreado = false;
 
       enviando = true;
-      estadoFormulario.textContent = "Guardando el tratamiento…";
+      const terminarCarga = cargaTratamiento.iniciar(
+        "Guardando el tratamiento…"
+      );
       enfocarEstadoDeFormulario(formulario, estadoFormulario);
       actualizarBotonGuardar();
       grupo.disabled = true;
@@ -785,9 +793,12 @@ export const montarMedicacion = async (
                 "No se ha podido guardar el tratamiento. Inténtalo de nuevo."
               );
       } finally {
-        grupo.disabled = verificarMedicamentoNuevo || verificarTratamiento;
+        terminarCarga();
         enviando = false;
-        actualizarBotonGuardar();
+        if (!signal?.aborted) {
+          grupo.disabled = verificarMedicamentoNuevo || verificarTratamiento;
+          actualizarBotonGuardar();
+        }
       }
     },
     { signal }

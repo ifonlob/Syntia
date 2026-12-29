@@ -1,3 +1,4 @@
+import { crearEstadoCarga } from "./estado-carga.js";
 import {
   crearEntradaConSintomas,
   guardarEdicionEntrada,
@@ -136,6 +137,7 @@ export const montarNuevaEntrada = async (
   const notas = formulario.querySelector('[name="notas"]');
   const botonGuardar = formulario.querySelector('button[type="submit"]');
   const estado = formulario.querySelector(".formulario-entrada__estado");
+  const cargaGuardado = crearEstadoCarga(estado, grupo, { signal });
   const selectorSintomas = formulario.querySelector("#entrada-sintoma");
   const listaSintomas = formulario.querySelector(".entrada-sintomas__lista");
   const avisoSintomas = formulario.querySelector(".entrada-sintomas__estado");
@@ -219,6 +221,11 @@ export const montarNuevaEntrada = async (
   tituloMedicacionResumen.textContent = "Medicación registrada";
   const listaMedicacionResumen = document.createElement("ul");
   listaMedicacionResumen.classList.add("entrada-resumen__lista");
+  const cargaFecha = crearEstadoCarga(
+    avisoResumen,
+    [datosResumen, listaSintomasResumen, listaMedicacionResumen],
+    { signal }
+  );
   const botonEditarResumen = document.createElement("button");
   botonEditarResumen.type = "button";
   botonEditarResumen.classList.add("boton", "boton--principal");
@@ -468,8 +475,6 @@ export const montarNuevaEntrada = async (
 
   const mostrarResumenBuscando = () => {
     tituloResumen.textContent = "Comprobando la fecha";
-    avisoResumen.textContent =
-      "Comprobando si existe una entrada para este día…";
     limpiarResumen();
     resumen.hidden = false;
     botonHistorial.hidden = true;
@@ -477,12 +482,12 @@ export const montarNuevaEntrada = async (
 
   const mostrarResumenError = () => {
     tituloResumen.textContent = "No se pudo comprobar la fecha";
-    avisoResumen.textContent = altaNoConfirmada()
-      ? "El resultado del envío sigue sin confirmarse. Pulsa Reintentar búsqueda para comprobar la fecha."
-      : "No se ha podido comprobar si existe una entrada para este día. Tus datos se conservan y el guardado está bloqueado hasta comprobarlo.";
     limpiarResumen();
     resumen.hidden = false;
     botonHistorial.hidden = false;
+    return altaNoConfirmada()
+      ? "El resultado del envío sigue sin confirmarse. Pulsa Reintentar búsqueda para comprobar la fecha."
+      : "No se ha podido comprobar si existe una entrada para este día. Tus datos se conservan y el guardado está bloqueado hasta comprobarlo.";
   };
 
   const mostrarResumenMultiple = () => {
@@ -522,6 +527,7 @@ export const montarNuevaEntrada = async (
     controladorBusqueda = new AbortController();
     if (validarFechaEntrada(fechaValor)) {
       secuenciaBusqueda++;
+      cargaFecha.limpiar();
       buscando = false;
       estadoBusqueda = "invalida";
       entradaExistente = null;
@@ -544,6 +550,9 @@ export const montarNuevaEntrada = async (
     estadoBusqueda = "buscando";
     entradaExistente = null;
     mostrarResumenBuscando();
+    const terminarCarga = cargaFecha.iniciar(
+      "Comprobando si existe una entrada para este día…"
+    );
     actualizarSesion();
 
     try {
@@ -619,10 +628,12 @@ export const montarNuevaEntrada = async (
       buscando = false;
       estadoBusqueda = "error";
       entradaExistente = null;
-      mostrarResumenError();
-      mostrarEstado(avisoResumen.textContent, true);
+      terminarCarga();
+      mostrarEstado(mostrarResumenError(), true);
       actualizarSesion();
       return false;
+    } finally {
+      terminarCarga();
     }
   };
 
@@ -1219,10 +1230,16 @@ export const montarNuevaEntrada = async (
   botonReintentarBusqueda.addEventListener("click", () => {
     tituloResumen.tabIndex = -1;
     tituloResumen.focus();
-    void buscarEntradaExistente().then(() => {
-      if (!sesionValida()) return;
+    const consulta = buscarEntradaExistente();
+    const secuencia = secuenciaBusqueda;
+    void consulta.then(() => {
+      if (
+        !sesionValida() ||
+        secuencia !== secuenciaBusqueda ||
+        document.activeElement !== tituloResumen
+      )
+        return;
       if (resumen.hidden) horasSueno.focus();
-      else tituloResumen.focus();
     });
   });
 
@@ -1269,6 +1286,8 @@ export const montarNuevaEntrada = async (
 
   const limpiarVista = () => {
     controladorBusqueda?.abort();
+    cargaFecha.limpiar();
+    cargaGuardado.limpiar();
     secuenciaBusqueda++;
     buscando = false;
     estadoBusqueda = "pendiente";
@@ -1330,6 +1349,7 @@ export const montarNuevaEntrada = async (
         ? "Reintentando la limpieza…"
         : "Reintentando restaurar la entrada original…"
     );
+    const terminarCarga = cargaGuardado.iniciar(estado.textContent);
     enfocarEstadoDeFormulario(formulario, estado);
     actualizarSesion();
     try {
@@ -1356,6 +1376,7 @@ export const montarNuevaEntrada = async (
         );
       }
     } finally {
+      terminarCarga();
       enviando = false;
       actualizarSesion();
     }
@@ -1458,6 +1479,7 @@ export const montarNuevaEntrada = async (
         ? "Guardando cambios…"
         : "Comprobando la fecha y guardando la entrada…"
     );
+    const terminarCarga = cargaGuardado.iniciar(estado.textContent);
     enfocarEstadoDeFormulario(formulario, estado);
     actualizarSesion();
     try {
@@ -1553,6 +1575,7 @@ export const montarNuevaEntrada = async (
         true
       );
     } finally {
+      terminarCarga();
       enviando = false;
       if (!vigencia()) void reanudarVista();
       else if (volverABuscar) {
