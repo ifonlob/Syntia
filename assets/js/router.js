@@ -1,3 +1,4 @@
+import { mostrarAvisoError } from "./aviso-error.js";
 import { montarContacto } from "./contacto.js";
 import { montarEvolucion } from "./evolucion.js";
 import { montarHistorial } from "./historial.js";
@@ -10,7 +11,13 @@ import { montarNuevaEntrada } from "./nueva-entrada.js";
 import { montarPerfil } from "./perfil.js";
 import { montarRegistro } from "./registro.js";
 import { montarSintomas } from "./sintomas.js";
-import { ANTES_DE_CERRAR, EVENTO_SESION, obtenerSesion } from "./sesion.js";
+import { ErrorPeticion, mensajeError } from "./peticiones.js";
+import {
+  ANTES_DE_CERRAR,
+  cerrarSesion,
+  EVENTO_SESION,
+  obtenerSesion,
+} from "./sesion.js";
 
 const rutas = {
   "#/login": {
@@ -144,6 +151,11 @@ export const inicializarRouter = () => {
     if (conFoco) enfocar(document.querySelector(".bienvenida__titulo"));
   };
 
+  const salidaDeError = () =>
+    obtenerSesion()
+      ? { href: "#/inicio", texto: "Volver al inicio" }
+      : { href: "#/login", texto: "Iniciar sesión" };
+
   const mostrar404 = () => {
     aplicarLayout(obtenerSesion() ? null : rutas["#/login"]);
     mostrarBloquesInicio(false);
@@ -151,20 +163,14 @@ export const inicializarRouter = () => {
     document.title = "Página no encontrada · Syntia";
     marcarEnlaceActivo(null);
 
-    const seccion = document.createElement("section");
-    const titulo = document.createElement("h1");
-    titulo.textContent = "Página no encontrada";
-    const texto = document.createElement("p");
-    texto.textContent =
-      "La dirección que has abierto no corresponde a ninguna vista de Syntia.";
-    const enlace = document.createElement("a");
-    enlace.className = "boton boton--principal";
-    const conSesion = Boolean(obtenerSesion());
-    enlace.href = conSesion ? "#/inicio" : "#/login";
-    enlace.textContent = conSesion ? "Volver al inicio" : "Iniciar sesión";
-    seccion.append(titulo, texto, enlace);
-    vista.replaceChildren(seccion);
-    enfocar(titulo);
+    enfocar(
+      mostrarAvisoError(vista, {
+        titulo: "Página no encontrada",
+        descripcion:
+          "La dirección que has abierto no corresponde a ninguna vista de Syntia.",
+        salida: salidaDeError(),
+      })
+    );
   };
 
   const accesoDe = (rutaBase, parametros) => {
@@ -250,20 +256,33 @@ export const inicializarRouter = () => {
           ? await montarRegistro(vista, { ...contexto, modoEdicion: true })
           : await definicion.montar(vista, contexto);
     } catch (error) {
-      if (signal.aborted) return;
+      if (miToken !== token || signal.aborted) return;
       controlador.abort();
       estadoRuta.textContent = "";
+      if (error instanceof ErrorPeticion && error.esCancelacion) return;
       console.error("No se pudo cargar la vista:", error);
-      const aviso = document.createElement("h1");
-      aviso.textContent = "No se pudo cargar la vista.";
-      const boton = document.createElement("button");
-      boton.className = "boton boton--principal";
-      boton.textContent = "Reintentar";
-      boton.addEventListener("click", () => resolverRuta(true), {
-        once: true,
-      });
-      vista.replaceChildren(aviso, boton);
-      enfocar(aviso);
+      const esLectura =
+        error instanceof ErrorPeticion && error.metodo === "GET";
+      let accion;
+      if (esLectura && error.status === 401 && obtenerSesion()) {
+        accion = {
+          texto: "Volver a iniciar sesión",
+          ejecutar: () => {
+            cerrarSesion();
+            window.location.replace("#/login");
+          },
+        };
+      } else if (esLectura && error.reintentable) {
+        accion = { texto: "Reintentar", ejecutar: () => resolverRuta(true) };
+      }
+      enfocar(
+        mostrarAvisoError(vista, {
+          titulo: `No se pudo cargar ${definicionEfectiva.titulo.split(" · ")[0]}`,
+          descripcion: mensajeError(error, "Vuelve a una vista disponible."),
+          salida: salidaDeError(),
+          accion,
+        })
+      );
       return;
     }
     if (miToken !== token || signal.aborted) return;
@@ -280,13 +299,6 @@ export const inicializarRouter = () => {
       enfocar(vista.querySelector("h1"));
   };
 
-  // El salto accesible no es una ruta de la SPA.
-  document
-    .querySelector(".utilidad-saltar")
-    ?.addEventListener("click", (evento) => {
-      evento.preventDefault();
-      document.querySelector("#main-content").focus();
-    });
   window.addEventListener("hashchange", () => resolverRuta(true));
   document.addEventListener(ANTES_DE_CERRAR, (evento) => {
     if (vistaActual?.puedeSalir && !vistaActual.puedeSalir()) {
