@@ -1166,6 +1166,27 @@
     min-inline-size: 0;
   }
 
+  .aviso-error {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    max-inline-size: 64ch;
+    padding: var(--space-4);
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+  }
+
+  .contenido-principal--error-arranque {
+    grid-column: 1 / -1;
+  }
+
+  .aviso-error__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
   .seccion-introduccion {
     display: flex;
     align-items: center;

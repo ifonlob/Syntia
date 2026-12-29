@@ -287,3 +287,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Reiniciar el plazo al leer el cuerpo, usar un timeout solo para las cabeceras o cancelar todas las operaciones al cambiar de vista. Se eligió un plazo total porque una lectura puede quedarse esperando entre cabeceras y cuerpo, y no cancelar escrituras porque el cliente no puede asegurar que el servidor detenga ni deshaga la operación.
 - Consecuencias y limitaciones: Una cancelación o timeout de un POST se trata como resultado incierto; en PATCH, PUT y DELETE, el diario de edición conserva la incertidumbre. Abortar `fetch` interrumpe la espera del cliente, pero el servidor puede aplicar la escritura después. El aviso no persiste al salir de la vista.
 - Ayuda de la IA: Auditó las peticiones, señales y temporizadores existentes; reprodujo la falta de timeout, cancelación y ordenación con Playwright y `json-server` real, y añadió las regresiones antes de implementar.
+
+## 2026-12-29 · #48 · Recuperación del arranque y avisos del router
+
+- Elección: Capturar en `index.html` el rechazo al importar el módulo de entrada. Una vez iniciado el router, reutilizar un aviso con título, descripción y acciones explícitas para la 404 y los fallos de montaje.
+- Motivo del incremento: Una dependencia bloqueada puede impedir que se ejecute el propio router. El aviso de arranque debe seguir disponible y permitir recuperar la ruta original con el teclado.
+- Alternativas consideradas: Mantener el aviso dentro del router dejaría sin respuesta los fallos previos a su ejecución. Convertir todas las vistas en importaciones diferidas cambiaría el momento de carga de cada módulo y no cubriría por sí solo un fallo del módulo de entrada.
+- Consecuencias y limitaciones: El documento incorpora el marcado mínimo de emergencia. La acción recarga la URL actual; el aviso del router solo ofrece reintento para lecturas clasificadas como reintentables. Los formularios y los diarios conservan sus mecanismos locales.
+- Ayuda de la IA: Reprodujo el fallo bloqueando el módulo inicial y una dependencia, añadió pruebas de recuperación y aplicó los hallazgos de la revisión independiente al foco y a la navegación.

@@ -1175,13 +1175,33 @@
       </footer>
     </template>
     <template id="error-arranque">
-      <section class="aviso-error" aria-labelledby="titulo-error-arranque">
-        <h1 id="titulo-error-arranque" tabindex="-1">No se pudo iniciar Syntia</h1>
-        <p>Comprueba tu conexión y recarga la página para volver a abrir esta vista.</p>
-        <button class="boton boton--principal" type="button">Recargar página</button>
+      <section
+        class="aviso-error"
+        aria-labelledby="titulo-error-arranque"
+        aria-describedby="descripcion-error-arranque"
+      >
+        <h1
+          id="titulo-error-arranque"
+          class="aviso-error__titulo"
+          aria-describedby="descripcion-error-arranque"
+          tabindex="-1"
+        >
+          No se pudo iniciar Syntia
+        </h1>
+        <p id="descripcion-error-arranque">
+          Comprueba tu conexión y recarga la página para volver a abrir esta vista.
+        </p>
+        <div class="aviso-error__acciones">
+          <button class="boton boton--principal" type="button">Recargar página</button>
+        </div>
       </section>
     </template>
     <script type="module">
+      const principal = document.querySelector("#main-content");
+      document.querySelector(".utilidad-saltar").addEventListener("click", (evento) => {
+        evento.preventDefault();
+        principal.focus();
+      });
       try {
         await import("./assets/js/main.js");
       } catch {
@@ -1190,7 +1210,8 @@
         const titulo = aviso.querySelector("h1");
         aviso.querySelector("button").addEventListener("click", () => location.reload());
         document.querySelector(".barra-lateral").hidden = true;
-        document.querySelector("#main-content").replaceChildren(aviso);
+        principal.classList.add("contenido-principal--error-arranque");
+        principal.replaceChildren(aviso);
         document.title = "No se pudo iniciar Syntia";
         titulo.focus();
       }
