@@ -239,6 +239,15 @@
 - Consecuencias y limitaciones: Un `POST` con fallo de red, 5xx o respuesta inválida se marca como resultado incierto y no reintentable a ciegas. Los POST simples conservan un ID estable por intento y, tras un resultado incierto, comprueban ese ID antes de volver a crear. La cancelación activa y los timeouts no se implementan en H5-03.
 - Ayuda de la IA: Auditó `solicitar` y sus consumidores, comprobó el contrato real de `json-server` y reprodujo cada defecto con Playwright antes de corregirlo.
 
+### Comunicación asíncrona con la API del Hito 3
+
+Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede seguir mostrando el formulario y avisar de que está cargando o guardando. `fetch` es nativo y devuelve una promesa de `Response`. `await` pausa la función asíncrona, de modo que se pueden leer en orden la petición, la lectura del cuerpo y su validación, sin bloquear la interfaz. Encadenar las mismas promesas con `.then()` también funcionaría, pero `async/await` permite seguir ese orden y tratar los fallos con `try/catch`.
+
+- `almacen.js` construye la dirección con `URL` y los filtros con `URLSearchParams`. Pasa a `fetch` un objeto de opciones con `method` y, para `POST`, `PATCH` o `PUT`, añade `headers` con `Content-Type: application/json` y un `body` que obtiene con `JSON.stringify`.
+- `peticiones.js` espera el `Response` y comprueba `ok` y `status`: un `404` o un `500` no rechazan por sí solos la promesa de `fetch`. Las cabeceras se consultan con `headers.get`, por ejemplo `X-Total-Count` para paginar o `Content-Type` para confirmar un borrado con cuerpo. La lectura del cuerpo con `text()` devuelve otra promesa. Para la API se usa después `JSON.parse` y se comprueba la forma del dato: un array de registros o un objeto con el ID esperado, según la operación. Separar la lectura y el análisis permite distinguir un corte durante la lectura de un texto que llegó completo pero no era JSON válido. La ayuda de Contacto es texto plano y se muestra con `textContent`.
+- La clasificación común evita repetir comprobaciones en cada vista y permite dar avisos coherentes en español. `ErrorPeticion` conserva información como código, estado, método y colección. El mensaje de diagnóstico omite la URL, los parámetros y el cuerpo.
+- La espera asíncrona obliga a manejar estados de carga y error y a descartar respuestas de vistas que ya no están activas. La API puede aplicar una escritura cuya respuesta se pierde: no basta con repetirla ni con darla por hecha. El diario de recuperación y la comprobación por ID permiten decidir qué hacer. Abortar `fetch` puede interrumpir la espera o la lectura del cliente, pero no garantiza que el servidor cancele o deshaga la escritura.
+
 ## 2026-12-28 · #42 · Pruebas de accesibilidad con datos aislados
 
 - Elección: Ejecutar Playwright, Chromium y axe-core con escenarios ficticios por prueba y publicar los resultados de la CI de las PR a `hito5`.
