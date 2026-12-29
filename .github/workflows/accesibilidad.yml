@@ -12,6 +12,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Verificar el SHA de la PR
+        env:
+          SHA_ESPERADO: ${{ github.event.pull_request.head.sha }}
+        run: |
+          sha_checkout=$(git rev-parse HEAD)
+          printf 'SHA de la PR: %s\nSHA del checkout: %s\n' "$SHA_ESPERADO" "$sha_checkout"
+          test "$sha_checkout" = "$SHA_ESPERADO"
       - uses: actions/setup-node@v4
         with:
           node-version: "24"

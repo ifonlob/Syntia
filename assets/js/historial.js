@@ -2,6 +2,7 @@
 
 import { obtenerPagina, obtenerTodos } from "./almacen.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
+import { mensajeError } from "./peticiones.js";
 import { cargarHistorial, hacerAnunciable } from "./ui.js";
 
 export const montarHistorial = async (contenedor, { signal } = {}) => {
@@ -306,13 +307,14 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
 
       console.error("No se pudo cargar el historial:", error);
       if (cambioPagina) {
-        estadoSeccion.textContent =
-          "No se pudo cambiar de página. Se conserva la última página cargada. Vuelve a intentarlo.";
+        estadoSeccion.textContent = `No se pudo cambiar de página. Se conserva la última página cargada. ${mensajeError(error, "Vuelve a intentarlo.")}`;
       } else {
         resultados.replaceChildren();
         totalPaginas = 0;
-        estadoSeccion.textContent =
-          "No se pudo cargar el historial. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
+        estadoSeccion.textContent = mensajeError(
+          error,
+          "No se pudo cargar el historial. Vuelve a intentarlo."
+        );
       }
       actualizarControles();
       botonReintentar.onclick = () => {

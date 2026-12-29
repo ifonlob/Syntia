@@ -2,6 +2,7 @@
 
 import { obtenerPorId, eliminarCuenta } from "./almacen.js";
 import { cerrarSesion, EVENTO_SESION, obtenerSesion } from "./sesion.js";
+import { mensajeError } from "./peticiones.js";
 import { hacerAnunciable, mostrarDatosPerfil } from "./ui.js";
 
 export const montarPerfil = async (
@@ -67,7 +68,10 @@ export const montarPerfil = async (
       estadoSeccion.textContent =
         error.status === 404
           ? "No se ha encontrado la información de tu perfil."
-          : "No se pudo cargar el perfil. Comprueba que el servidor esté disponible y vuelve a intentarlo.";
+          : mensajeError(
+              error,
+              "No se pudo cargar el perfil. Vuelve a intentarlo."
+            );
       const reintentar = document.createElement("button");
       reintentar.className = "boton boton--principal";
       reintentar.textContent = "Reintentar";

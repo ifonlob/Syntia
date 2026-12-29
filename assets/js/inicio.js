@@ -1,5 +1,6 @@
 import { obtenerAparicionesPorEntradas, obtenerTodos } from "./almacen.js";
 import { obtenerSesion } from "./sesion.js";
+import { mensajeError } from "./peticiones.js";
 import { obtenerFechaHoy } from "./validacion.js";
 
 const elemento = (etiqueta, clase, texto) => {
@@ -122,10 +123,14 @@ export const montarInicio = (signal) => {
           )
         );
       });
-    } catch {
+    } catch (error) {
       if (!vigente()) return;
+      console.error("No se pudo cargar el resumen:", error);
       limpiar();
-      estado.textContent = "No se pudo cargar el resumen.";
+      estado.textContent = mensajeError(
+        error,
+        "No se pudo cargar el resumen. Vuelve a intentarlo."
+      );
       const boton = elemento("button", "enlace-texto", "Reintentar");
       boton.addEventListener(
         "click",

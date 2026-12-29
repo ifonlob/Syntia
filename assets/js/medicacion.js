@@ -1,6 +1,7 @@
 "use strict";
 
-import { obtenerTodos, crear } from "./almacen.js";
+import { obtenerTodos, crearComprobandoId } from "./almacen.js";
+import { MENSAJE_COMPROBAR_ENVIO, mensajeError } from "./peticiones.js";
 import { enfocarEstadoDeFormulario, hacerAnunciable } from "./ui.js";
 import {
   validarNombreMedicamento,
@@ -144,6 +145,8 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
   const campos = [campoNombre.control, campoDosis.control];
   const camposTocados = new Set();
   let enviando = false;
+  let medicamentoPendiente = null;
+  let verificarMedicamento = false;
 
   const obtenerError = (campo) =>
     campo === campoNombre.control
@@ -167,7 +170,7 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
     const campo = evento.target;
     if (!campos.includes(campo)) return;
 
-    estado.textContent = "";
+    if (!verificarMedicamento) estado.textContent = "";
     if (camposTocados.has(campo)) mostrarError(campo, obtenerError(campo));
     actualizarBoton();
   });
@@ -194,11 +197,19 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
     actualizarBoton();
 
     try {
-      const medicamento = await crear("medicamentos", {
+      medicamentoPendiente ??= {
+        id: `medicamento-${crypto.randomUUID()}`,
         nombre: campoNombre.control.value.trim(),
         dosisPrescritaTexto: campoDosis.control.value.trim(),
-      });
+      };
+      const medicamento = await crearComprobandoId(
+        "medicamentos",
+        medicamentoPendiente,
+        verificarMedicamento
+      );
       if (signal?.aborted) return;
+      medicamentoPendiente = null;
+      verificarMedicamento = false;
       alGuardar(medicamento);
       formulario.reset();
       camposTocados.clear();
@@ -206,11 +217,17 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
       estado.textContent = "Medicamento guardado correctamente.";
     } catch (error) {
       if (signal?.aborted) return;
+      verificarMedicamento = Boolean(error.resultadoIncierto);
+      if (!verificarMedicamento) medicamentoPendiente = null;
       console.error("No se pudo guardar el medicamento:", error);
-      estado.textContent =
-        "No se ha podido guardar el medicamento. Inténtalo de nuevo.";
+      estado.textContent = verificarMedicamento
+        ? MENSAJE_COMPROBAR_ENVIO
+        : mensajeError(
+            error,
+            "No se ha podido guardar el medicamento. Inténtalo de nuevo."
+          );
     } finally {
-      grupo.disabled = false;
+      grupo.disabled = verificarMedicamento;
       enviando = false;
       actualizarBoton();
     }
@@ -362,6 +379,13 @@ export const montarMedicacion = async (
   const tratamientosRegistrados = [...tratamientos];
 
   const registrarMedicamento = (medicamento) => {
+    if (
+      medicamentosActuales.some(
+        (actual) => String(actual.id) === String(medicamento.id)
+      )
+    ) {
+      return;
+    }
     medicamentosActuales.push(medicamento);
     const opcion = document.createElement("option");
     opcion.value = String(medicamento.id);
@@ -474,6 +498,10 @@ export const montarMedicacion = async (
   let camposHoras = [];
   let valorVecesAnterior = "";
   let enviando = false;
+  let medicamentoNuevoPendiente = null;
+  let verificarMedicamentoNuevo = false;
+  let tratamientoPendiente = null;
+  let verificarTratamiento = false;
 
   const esMedicamentoNuevo = () =>
     campoMedicamento.control.value === VALOR_NUEVO_MEDICAMENTO;
@@ -592,7 +620,9 @@ export const montarMedicacion = async (
       }
 
       if (campo === campoVeces.control) actualizarCamposHoras();
-      estadoFormulario.textContent = "";
+      if (!verificarMedicamentoNuevo && !verificarTratamiento) {
+        estadoFormulario.textContent = "";
+      }
       validarCampo(campo);
 
       if (
@@ -614,7 +644,9 @@ export const montarMedicacion = async (
 
       if (!obtenerCampos().includes(campo)) return;
 
-      estadoFormulario.textContent = "";
+      if (!verificarMedicamentoNuevo && !verificarTratamiento) {
+        estadoFormulario.textContent = "";
+      }
       if (campo === campoVeces.control) actualizarCamposHoras();
 
       if (camposTocados.has(campo)) validarCampo(campo);
@@ -679,13 +711,21 @@ export const montarMedicacion = async (
       try {
         let medicamentoId = campoMedicamento.control.value;
 
-        if (esMedicamentoNuevo()) {
-          const nuevoMedicamento = await crear("medicamentos", {
+        if (!tratamientoPendiente && esMedicamentoNuevo()) {
+          medicamentoNuevoPendiente ??= {
+            id: `medicamento-${crypto.randomUUID()}`,
             nombre: campoNombreNuevo.control.value.trim(),
             dosisPrescritaTexto: dosis,
-          });
+          };
+          const nuevoMedicamento = await crearComprobandoId(
+            "medicamentos",
+            medicamentoNuevoPendiente,
+            verificarMedicamentoNuevo
+          );
           if (signal?.aborted) return;
           registrarMedicamento(nuevoMedicamento);
+          medicamentoNuevoPendiente = null;
+          verificarMedicamentoNuevo = false;
           medicamentoId = nuevoMedicamento.id;
           medicamentoCreado = true;
           // Si falla el tratamiento, el reintento usa el medicamento ya creado.
@@ -693,16 +733,26 @@ export const montarMedicacion = async (
           actualizarMedicamentoSeleccionado();
         }
 
-        const nuevoTratamiento = await crear("tratamientos", {
+        tratamientoPendiente ??= {
+          id: `tratamiento-${crypto.randomUUID()}`,
           medicamentoId,
           vecesAlDia,
-          horas,
+          horas: [...horas],
           fechaInicio,
           fechaFin,
           creadoEn: ahora,
-        });
+        };
+        const nuevoTratamiento = await crearComprobandoId(
+          "tratamientos",
+          tratamientoPendiente,
+          verificarTratamiento
+        );
 
         if (signal?.aborted) return;
+        medicamentoNuevoPendiente = null;
+        verificarMedicamentoNuevo = false;
+        tratamientoPendiente = null;
+        verificarTratamiento = false;
         tratamientosRegistrados.push(nuevoTratamiento);
         renderizarTratamientos();
 
@@ -715,12 +765,27 @@ export const montarMedicacion = async (
         estadoFormulario.textContent = "Tratamiento guardado correctamente.";
       } catch (error) {
         if (signal?.aborted) return;
+        verificarTratamiento =
+          Boolean(tratamientoPendiente) && Boolean(error.resultadoIncierto);
+        verificarMedicamentoNuevo =
+          Boolean(medicamentoNuevoPendiente) &&
+          Boolean(error.resultadoIncierto);
+        if (!verificarTratamiento) tratamientoPendiente = null;
+        if (!verificarMedicamentoNuevo) medicamentoNuevoPendiente = null;
         console.error("No se pudo guardar el tratamiento:", error);
-        estadoFormulario.textContent = medicamentoCreado
-          ? "El medicamento se ha creado, pero no se ha podido guardar el tratamiento. Inténtalo de nuevo."
-          : "No se ha podido guardar el tratamiento. Inténtalo de nuevo.";
+        const avisoParcial = medicamentoCreado
+          ? "El medicamento se ha creado. "
+          : "";
+        estadoFormulario.textContent =
+          verificarTratamiento || verificarMedicamentoNuevo
+            ? MENSAJE_COMPROBAR_ENVIO
+            : avisoParcial +
+              mensajeError(
+                error,
+                "No se ha podido guardar el tratamiento. Inténtalo de nuevo."
+              );
       } finally {
-        grupo.disabled = false;
+        grupo.disabled = verificarMedicamentoNuevo || verificarTratamiento;
         enviando = false;
         actualizarBotonGuardar();
       }

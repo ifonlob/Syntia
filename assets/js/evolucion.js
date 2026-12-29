@@ -3,6 +3,7 @@ import {
   obtenerEntradasPorPeriodo,
 } from "./almacen.js";
 import { prepararGraficaEvolucion } from "./evolucion-grafica.js";
+import { mensajeError } from "./peticiones.js";
 import { calcularIndicadoresSemanales } from "./evolucion-indicadores.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 
@@ -405,11 +406,14 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
       });
       estadoDatos.textContent = "";
       mostrarModelo(modelo, dias);
-    } catch {
+    } catch (error) {
       if (!esIntentoValido(miIntento, usuarioId)) return;
+      console.error("No se pudieron cargar los registros de evolución:", error);
       limpiarDatosVisibles();
-      estadoDatos.textContent =
-        "No se pudieron cargar tus registros. Tus datos no se han modificado.";
+      estadoDatos.textContent = `${mensajeError(
+        error,
+        "No se pudieron cargar tus registros. Vuelve a intentarlo."
+      )} Tus datos no se han modificado.`;
       reintentarDatos.hidden = false;
       grafica.bloquear("No se pudieron cargar tus registros.");
     }

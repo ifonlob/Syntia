@@ -1,3 +1,10 @@
+import {
+  ErrorPeticion,
+  leerJson,
+  solicitarRespuesta,
+  validarRespuestaBorrado,
+} from "./peticiones.js";
+
 const URL_API = "http://localhost:3000";
 
 const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
@@ -20,20 +27,31 @@ const solicitar = async (coleccion, metodo, { id, dato, parametros } = {}) => {
     opciones.body = JSON.stringify(dato);
   }
 
-  const respuesta = await fetch(url, opciones);
+  return solicitarRespuesta(url, opciones, { metodo, coleccion });
+};
 
-  if (!respuesta.ok) {
-    const error = new Error(`Error ${respuesta.status} en ${metodo} ${url}`);
-    error.status = respuesta.status;
-    throw error;
+const coincidenCampos = (registro, esperado) =>
+  Object.entries(esperado).every(
+    ([campo, valor]) =>
+      JSON.stringify(registro[campo]) === JSON.stringify(valor)
+  );
+
+const confirmarDatosCreacion = (registro, dato, coleccion, status) => {
+  if (!coincidenCampos(registro, dato ?? {})) {
+    throw new ErrorPeticion("El registro no coincide con el envío original.", {
+      codigo: "respuesta-invalida",
+      status,
+      metodo: "POST",
+      coleccion,
+      resultadoIncierto: true,
+    });
   }
-
-  return respuesta;
+  return registro;
 };
 
 export const obtenerTodos = async (coleccion, parametros) => {
   const respuesta = await solicitar(coleccion, "GET", { parametros });
-  return respuesta.json();
+  return leerJson(respuesta, { metodo: "GET", coleccion }, "array");
 };
 
 export const obtenerPagina = async (coleccion, parametros) => {
@@ -42,39 +60,67 @@ export const obtenerPagina = async (coleccion, parametros) => {
   const total = Number(cabeceraTotal);
 
   if (!cabeceraTotal || !Number.isSafeInteger(total) || total < 0) {
-    throw new Error("La API no devolvió un total de registros válido.");
+    throw new ErrorPeticion("La respuesta del servidor no es válida.", {
+      codigo: "respuesta-invalida",
+      status: respuesta.status,
+      metodo: "GET",
+      coleccion,
+      reintentable: true,
+    });
   }
 
-  return { entradas: await respuesta.json(), total };
+  return {
+    entradas: await leerJson(respuesta, { metodo: "GET", coleccion }, "array"),
+    total,
+  };
 };
 
 export const obtenerPorId = async (coleccion, id) => {
   const respuesta = await solicitar(coleccion, "GET", { id });
-  return respuesta.json();
+  return leerJson(
+    respuesta,
+    { metodo: "GET", coleccion, idEsperado: id },
+    "object-id"
+  );
 };
 
 export const crear = async (coleccion, dato) => {
   const respuesta = await solicitar(coleccion, "POST", { dato });
-  return respuesta.json();
+  const creado = await leerJson(
+    respuesta,
+    { metodo: "POST", coleccion, idEsperado: dato?.id },
+    "object-id"
+  );
+  return confirmarDatosCreacion(creado, dato, coleccion, respuesta.status);
 };
 
 export const actualizar = async (coleccion, id, dato) => {
-  const cambios = { ...dato };
-  delete cambios.id;
+  const cambios = Object.fromEntries(
+    Object.entries(dato ?? {}).filter(
+      ([campo, valor]) => campo !== "id" && valor !== undefined
+    )
+  );
   const respuesta = await solicitar(coleccion, "PATCH", { id, dato: cambios });
-  return respuesta.json();
+  const actualizado = await leerJson(
+    respuesta,
+    { metodo: "PATCH", coleccion, idEsperado: id },
+    "object-id"
+  );
+  if (!coincidenCampos(actualizado, cambios)) {
+    throw new ErrorPeticion("La respuesta no confirma los cambios enviados.", {
+      codigo: "respuesta-invalida",
+      status: respuesta.status,
+      metodo: "PATCH",
+      coleccion,
+      reintentable: true,
+    });
+  }
+  return actualizado;
 };
 
 export const borrar = async (coleccion, id) => {
   const respuesta = await solicitar(coleccion, "DELETE", { id });
-
-  if (
-    respuesta.status !== 204 &&
-    respuesta.headers.get("Content-Type")?.includes("application/json")
-  ) {
-    await respuesta.json();
-  }
-
+  await validarRespuestaBorrado(respuesta, coleccion);
   return true;
 };
 
@@ -156,6 +202,10 @@ export const limpiarIntentoEntrada = async (intento, sesionValida) => {
           throw new Error("No se pudo confirmar la propiedad del registro.");
         }
         await borrarSiExiste(coleccion, id);
+      } else if (id === intento.idDependienteIncierto) {
+        // Es el último POST del alta. Si llega antes del DELETE de la entrada,
+        // la API rechazará ese borrado y podremos comprobar este mismo ID.
+        break;
       }
       // Si se perdió la respuesta de un DELETE, el reintento comprobará el 404.
       ids.shift();
@@ -166,6 +216,7 @@ export const limpiarIntentoEntrada = async (intento, sesionValida) => {
   await limpiarDependientes("tomasMedicacion", tomasIds);
   if (await comprobarEntrada()) {
     await borrarSiExiste("entradasDiarias", intento.entradaId);
+    intento.altaNoConfirmada = false;
   }
 };
 
@@ -187,6 +238,14 @@ export const crearEntradaConSintomas = async ({
   } catch (causa) {
     const error = new Error("No se pudo comprobar la fecha.", { cause: causa });
     error.fechaNoComprobada = true;
+    if (causa instanceof ErrorPeticion) {
+      error.codigo = causa.codigo;
+      error.status = causa.status;
+      error.metodo = causa.metodo;
+      error.coleccion = causa.coleccion;
+      error.reintentable = causa.reintentable;
+      error.resultadoIncierto = causa.resultadoIncierto;
+    }
     throw error;
   }
   comprobarSesion();
@@ -242,12 +301,27 @@ export const crearEntradaConSintomas = async ({
     comprobarSesion();
     return creada;
   } catch (error) {
+    intento.altaNoConfirmada =
+      error.resultadoIncierto &&
+      error.metodo === "POST" &&
+      error.coleccion === "entradasDiarias";
+    if (error.resultadoIncierto && error.metodo === "POST") {
+      if (error.coleccion === "aparicionesSintomas") {
+        intento.idDependienteIncierto = intento.aparicionesIds.at(-1);
+      } else if (error.coleccion === "tomasMedicacion") {
+        intento.idDependienteIncierto = intento.tomasIds.at(-1);
+      }
+    }
     try {
       await limpiarIntentoEntrada(intento, sesionValida);
+      if (error.status === 409 && error.coleccion === "entradasDiarias") {
+        error.fechaOcupada = true;
+      }
     } catch (errorLimpieza) {
       error.intentoPendiente = intento;
       error.errorLimpieza = errorLimpieza;
     }
+    if (intento.altaNoConfirmada) error.idAltaNoConfirmada = intento.entradaId;
     throw error;
   }
 };
@@ -259,6 +333,30 @@ const obtenerSiExiste = async (coleccion, id) => {
     if (error.status !== 404) throw error;
     return null;
   }
+};
+
+// Confirma los datos creados; si el ID ya pudo haberse guardado, lo consulta
+// antes de reenviar el POST.
+export const crearComprobandoId = async (
+  coleccion,
+  dato,
+  comprobarPrevio = false,
+  antesDeReenviar
+) => {
+  let guardado;
+  if (comprobarPrevio) {
+    try {
+      guardado = await obtenerSiExiste(coleccion, dato.id);
+    } catch (error) {
+      // Si falla la comprobación, sigue sin saberse si el primer POST se aplicó.
+      error.resultadoIncierto = true;
+      throw error;
+    }
+    if (!guardado && antesDeReenviar) await antesDeReenviar();
+  }
+  return guardado
+    ? confirmarDatosCreacion(guardado, dato, coleccion)
+    : crear(coleccion, dato);
 };
 
 const comprobarPropiedadEntrada = async (
@@ -445,7 +543,15 @@ export const eliminarCuenta = async (usuarioId, sesionValida) => {
   }
 };
 
-// Solo se retira del diario una operación cuya restauración ha concluido.
+// Una pasarela puede responder antes de que el servidor termine la escritura.
+const escrituraPuedeLlegarTarde = (error) =>
+  error.status === 202 ||
+  (["PATCH", "PUT", "DELETE"].includes(error.metodo) &&
+    (error.codigo === "red" ||
+      error.codigo === "respuesta-invalida" ||
+      error.status >= 500));
+
+// Conserva las operaciones fallidas y recuerda si una compensación no es definitiva.
 export const restaurarIntentoEdicion = async (intento, sesionValida) => {
   const { entradaId, usuarioId, operaciones } = intento;
   const comprobarSesion = () => {
@@ -454,7 +560,14 @@ export const restaurarIntentoEdicion = async (intento, sesionValida) => {
   while (operaciones.length) {
     await comprobarPropiedadEntrada(entradaId, usuarioId, sesionValida);
     comprobarSesion();
-    await operaciones.at(-1)(comprobarSesion);
+    try {
+      const confirmada = await operaciones.at(-1)(comprobarSesion);
+      if (confirmada === false) intento.escrituraSinConfirmar = true;
+    } catch (error) {
+      if (escrituraPuedeLlegarTarde(error))
+        intento.escrituraSinConfirmar = true;
+      throw error;
+    }
     operaciones.pop();
   }
 };
@@ -471,19 +584,53 @@ const restaurarCampos = async (
       .map((campo) => [campo, original[campo]])
   );
   if (Object.keys(anteriores).length === campos.length) {
+    comprobarSesion();
     await actualizar(coleccion, original.id, anteriores);
     return;
   }
   // PATCH no puede devolver un campo al estado «ausente».
   const actual = await obtenerPorId(coleccion, original.id);
-  comprobarSesion();
+  const faltanCamposAjenos = Object.keys(original).some(
+    (campo) => !campos.includes(campo) && !Object.hasOwn(actual, campo)
+  );
+  if (faltanCamposAjenos) {
+    // Un PUT a partir de una lectura incompleta eliminaría esos campos.
+    throw new ErrorPeticion(
+      "No se puede restaurar con un registro incompleto.",
+      {
+        codigo: "respuesta-invalida",
+        metodo: "GET",
+        coleccion,
+        reintentable: true,
+      }
+    );
+  }
   for (const campo of campos) {
     delete actual[campo];
   }
-  await solicitar(coleccion, "PUT", {
+  const esperado = { ...actual, ...anteriores };
+  comprobarSesion();
+  const respuesta = await solicitar(coleccion, "PUT", {
     id: original.id,
-    dato: { ...actual, ...anteriores },
+    dato: esperado,
   });
+  const restaurado = await leerJson(
+    respuesta,
+    { metodo: "PUT", coleccion, idEsperado: original.id },
+    "object-id"
+  );
+  if (
+    Object.keys(restaurado).length !== Object.keys(esperado).length ||
+    !coincidenCampos(restaurado, esperado)
+  ) {
+    throw new ErrorPeticion("La respuesta no confirma la restauración.", {
+      codigo: "respuesta-invalida",
+      status: respuesta.status,
+      metodo: "PUT",
+      coleccion,
+      reintentable: true,
+    });
+  }
 };
 
 const aplicarDiferencias = async ({
@@ -516,13 +663,23 @@ const aplicarDiferencias = async ({
       }
     } else {
       const dato = crearRegistro(registro);
+      let altaIncierta = false;
       await ejecutar(
-        () => crear(coleccion, dato),
+        async () => {
+          try {
+            return await crear(coleccion, dato);
+          } catch (error) {
+            altaIncierta = error.resultadoIncierto;
+            throw error;
+          }
+        },
         async () => {
           try {
             await borrar(coleccion, dato.id);
           } catch (error) {
             if (error.status !== 404) throw error;
+            // La entrada sigue existiendo: el alta puede llegar después del 404.
+            if (altaIncierta) return false;
           }
         }
       );
@@ -532,12 +689,8 @@ const aplicarDiferencias = async ({
     if (!conservados.has(original.id)) {
       await ejecutar(
         () => borrar(coleccion, original.id),
-        async (comprobarSesion) => {
-          if (!(await obtenerSiExiste(coleccion, original.id))) {
-            comprobarSesion();
-            await crear(coleccion, original);
-          }
-        }
+        (comprobarSesion) =>
+          crearComprobandoId(coleccion, original, true, comprobarSesion)
       );
     }
   }
@@ -578,6 +731,14 @@ export const guardarEdicionEntrada = async ({
     );
     error.propiedadNoConfirmada = true;
     error.propiedadPerdida = causa.propiedadPerdida;
+    if (causa instanceof ErrorPeticion) {
+      error.codigo = causa.codigo;
+      error.status = causa.status;
+      error.metodo = causa.metodo;
+      error.coleccion = causa.coleccion;
+      error.reintentable = causa.reintentable;
+      error.resultadoIncierto = causa.resultadoIncierto;
+    }
     throw error;
   }
 
@@ -638,8 +799,10 @@ export const guardarEdicionEntrada = async ({
     comprobarSesion();
     return actualizada;
   } catch (error) {
+    if (escrituraPuedeLlegarTarde(error)) intento.escrituraSinConfirmar = true;
     try {
       await restaurarIntentoEdicion(intento, sesionValida);
+      error.restauracionNoConfirmada = intento.escrituraSinConfirmar;
     } catch (errorRestauracion) {
       error.intentoPendiente = intento;
       error.errorRestauracion = errorRestauracion;

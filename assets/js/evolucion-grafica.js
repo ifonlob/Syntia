@@ -269,7 +269,8 @@ export const prepararGraficaEvolucion = (
       );
       actualizarAspecto();
       actualizarDatos();
-    } catch {
+    } catch (error) {
+      console.error("No se pudo cargar la gráfica:", error);
       Chart?.getChart(lienzo)?.destroy();
       grafica = undefined;
       mensajeCarga = "No se pudo cargar la gráfica. Puedes consultar la tabla.";

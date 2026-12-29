@@ -539,25 +539,21 @@ Los mensajes indicados en esta tabla describen los errores que debe mostrar cada
 
 Antes tenía los datos de ejemplo en JavaScript y guardaba los cambios en el navegador. Ahora los datos están en `db.json` y los leo o modifico a través de `json-server`. Así puedo cambiar los datos sin tocar el código, y el historial puede pedir solo los registros que coinciden con la búsqueda. El único problema es que para que la aplicación funcione hay que arrancar el servidor con `npm run api`.
 
-Por eso tuve que adaptar los formularios y los listados para que esperen la respuesta. Ahora muestro "Cargando…", distingo una lista vacía de un error y, si falla el envío de un mensaje, dejo lo escrito tal cual para poder reintentar.
+Por eso tuve que adaptar los formularios y los listados para que esperen la respuesta. Ahora muestro "Cargando…", distingo una lista vacía de un error y, si falla el envío de un mensaje, conservo lo escrito. Si no se sabe si el envío se guardó, primero compruebo el intento antes de volver a enviarlo.
 
 ### 6.2. Por qué elegí `fetch` con `async/await`
 
-`XMLHttpRequest` también me habría servido, pero tendría que configurar la petición y manejar eventos para seguir el resultado. Con `fetch` y `.then()` podría hacer las mismas peticiones. Elegí `async/await` porque me resulta más fácil leer los pasos en orden y tratar los errores con `try/catch`. Por ejemplo, en `almacen.js` compruebo la respuesta antes de devolverla:
+`XMLHttpRequest` también me habría servido, pero tendría que configurar la petición y manejar eventos para seguir el resultado. `fetch` devuelve una promesa y `async/await` me permite leer los pasos en orden y tratar los errores con `try/catch` mientras la interfaz sigue respondiendo. En H5-03, `almacen.js` sigue construyendo las peticiones y `peticiones.js` comprueba la respuesta. Este fragmento de `solicitarRespuesta` clasifica los fallos HTTP:
 
 ```js
-const respuesta = await fetch(url, opciones);
-
 if (!respuesta.ok) {
-  const error = new Error(`Error ${respuesta.status} en ${metodo} ${url}`);
-  error.status = respuesta.status;
-  throw error;
+  // El estado ya es definitivo; el descarte del cuerpo no debe retrasarlo.
+  void respuesta.body?.cancel().catch(() => {});
+  throw errorHttp(respuesta, { metodo, coleccion });
 }
-
-return respuesta;
 ```
 
-Esa comprobación me hace falta porque `fetch` no rechaza la promesa solo por recibir un `404` o un `500`.
+`fetch` no rechaza la promesa solo por recibir un `404` o un `500`. `errorHttp` conserva el código, el estado, el método y la colección sin incluir en el mensaje la URL, los parámetros o el cuerpo. Los fallos de red y las cancelaciones se clasifican aparte. La [decisión #44](DECISIONES.md#comunicación-asíncrona-con-la-api-del-hito-3) recoge el recorrido completo y sus límites.
 
 ### 6.3. Qué protege mi inicio de sesión simulado
 
@@ -567,7 +563,7 @@ Eso no prueba que la persona sea dueña de la cuenta ni protege la API. Alguien 
 
 ### 6.4. Una petición JSON y otra de texto
 
-Cuando envío el formulario de Contacto, hago un `POST` a `http://localhost:3000/mensajes`. En la URL va la colección `mensajes` en el cuerpo van los datos del formulario nombre, correo, motivo y mensaje, entre otros convertidos con `JSON.stringify()` y con la cabecera `Content-Type: application/json`. `json-server` me devuelve el mensaje creado en JSON y lo leo con `respuesta.json()`.
+Cuando envío el formulario de Contacto, hago un `POST` a `http://localhost:3000/mensajes`. En el cuerpo van los datos del formulario, convertidos con `JSON.stringify()` y con la cabecera `Content-Type: application/json`. `json-server` devuelve el mensaje creado en JSON. En `peticiones.js`, `leerJson` lee el cuerpo con `respuesta.text()` y lo analiza con `JSON.parse()`. Así distingue un fallo al leer el cuerpo de un texto completo que no es JSON válido. La capa de datos comprueba después que el registro corresponde al envío.
 
 En cambio, para mostrar la ayuda hago un `GET` a `./assets/ayuda.txt`. La URL apunta al fichero, no envío cuerpo y la respuesta es texto plano. La leo con `respuesta.text()` y la pongo en la página con `textContent`.
 
@@ -699,3 +695,8 @@ La [auditoría del Hito 5](docs/accesibilidad-hito5.md) contiene el procedimient
 para repetir la línea base, los resultados y la matriz WCAG 2.2 A/AA. Las PR
 hacia `hito5` ejecutan los controles de accesibilidad en GitHub Actions. Este
 flujo es independiente del despliegue existente de GitHub Pages.
+
+Los errores HTTP y de red se clasifican en `assets/js/peticiones.js` y la capa
+de datos conserva los diarios de recuperación existentes. La matriz de códigos,
+el contrato comprobado de `json-server` y las limitaciones están en
+[errores H5-03](docs/errores-h5-03.md).
