@@ -72,7 +72,7 @@ const montarFormularioRegistro = async (
     estadoRegistro.textContent = "Cargando los datos de tu perfil…";
     let usuarioEnEdicion;
     try {
-      usuarioEnEdicion = await obtenerPorId("usuarios", usuarioId);
+      usuarioEnEdicion = await obtenerPorId("usuarios", usuarioId, { signal });
     } catch (error) {
       if (signal?.aborted || !comprobarSesionEdicion()) return;
       if (error.status !== 404) throw error;

@@ -130,7 +130,9 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
       actualizarBloqueo(null);
 
       try {
-        const [usuario] = await obtenerTodos("usuarios", parametros);
+        const [usuario] = await obtenerTodos("usuarios", parametros, {
+          signal,
+        });
         if (signal?.aborted || obtenerSesion()) return;
         if (
           !usuario ||

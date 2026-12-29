@@ -143,6 +143,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   let catalogos;
   let usuarioId;
   let ultimaPeticion = 0;
+  let controladorBusqueda;
   let temporizadorBusqueda;
   const entradasPorPagina = 10;
   let paginaActual = 1;
@@ -157,6 +158,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   signal?.addEventListener(
     "abort",
     () => {
+      controladorBusqueda?.abort();
       clearTimeout(temporizadorBusqueda);
       if (dialogo.open) dialogo.close();
       dialogo
@@ -176,10 +178,14 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     }
 
     try {
-      const [actual] = await obtenerTodos("entradasDiarias", {
-        id: entrada.id,
-        usuarioId: propietario,
-      });
+      const [actual] = await obtenerTodos(
+        "entradasDiarias",
+        {
+          id: entrada.id,
+          usuarioId: propietario,
+        },
+        { signal }
+      );
       if (!sigueVisible()) return false;
       if (
         actual &&
@@ -252,7 +258,8 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     try {
       const { entradas, total } = await obtenerPagina(
         "entradasDiarias",
-        parametros
+        parametros,
+        { signal: controladorBusqueda.signal }
       );
       if (!peticionVigente()) return;
 
@@ -273,8 +280,8 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
         entradas.forEach(({ id }) => porEntradas.append("entradaId", id));
 
         catalogos ??= Promise.all([
-          obtenerTodos("definicionesSintomas"),
-          obtenerTodos("medicamentos"),
+          obtenerTodos("definicionesSintomas", undefined, { signal }),
+          obtenerTodos("medicamentos", undefined, { signal }),
         ]).catch((error) => {
           catalogos = undefined;
           throw error;
@@ -283,8 +290,12 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
         const [[definiciones, medicamentos], apariciones, tomas] =
           await Promise.all([
             catalogos,
-            obtenerTodos("aparicionesSintomas", porEntradas),
-            obtenerTodos("tomasMedicacion", porEntradas),
+            obtenerTodos("aparicionesSintomas", porEntradas, {
+              signal: controladorBusqueda.signal,
+            }),
+            obtenerTodos("tomasMedicacion", porEntradas, {
+              signal: controladorBusqueda.signal,
+            }),
           ]);
         if (!peticionVigente()) return;
         detalle = [definiciones, apariciones, medicamentos, tomas];
@@ -317,6 +328,10 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
         );
       }
       actualizarControles();
+      if (cambioPagina) {
+        if (!paginacion.hidden) indicadorPagina.focus();
+        else botonReintentar.focus();
+      }
       botonReintentar.onclick = () => {
         titulo.tabIndex = -1;
         titulo.focus();
@@ -331,6 +346,8 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     paginaSolicitada = 1,
     cambioPagina = false
   ) => {
+    controladorBusqueda?.abort();
+    controladorBusqueda = new AbortController();
     clearTimeout(temporizadorBusqueda);
     if (signal?.aborted) return;
     const peticion = ++ultimaPeticion;
@@ -352,6 +369,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     const propietario = obtenerSesion()?.id ?? null;
     if (propietario === usuarioId) return;
     usuarioId = propietario;
+    controladorBusqueda?.abort();
     clearTimeout(temporizadorBusqueda);
     ultimaPeticion++;
 

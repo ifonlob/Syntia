@@ -244,8 +244,8 @@ export const montarMedicacion = async (
   if (!contenedorPrincipal || signal?.aborted) return;
 
   const [medicamentos, tratamientos] = await Promise.all([
-    obtenerTodos("medicamentos"),
-    obtenerTodos("tratamientos"),
+    obtenerTodos("medicamentos", undefined, { signal }),
+    obtenerTodos("tratamientos", undefined, { signal }),
   ]);
   if (signal?.aborted) return;
 

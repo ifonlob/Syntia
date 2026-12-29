@@ -18,9 +18,9 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   const usuarioId = obtenerSesion()?.id;
   if (!usuarioId) return;
   const [entradas, definiciones, apariciones] = await Promise.all([
-    obtenerTodos("entradasDiarias", { usuarioId }),
-    obtenerTodos("definicionesSintomas"),
-    obtenerTodos("aparicionesSintomas"),
+    obtenerTodos("entradasDiarias", { usuarioId }, { signal }),
+    obtenerTodos("definicionesSintomas", undefined, { signal }),
+    obtenerTodos("aparicionesSintomas", undefined, { signal }),
   ]);
   if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
   const entradasDiarias = entradas.filter(
@@ -171,7 +171,9 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
       try {
         if (!verificarSintoma) {
           // El catálogo puede haber cambiado desde que se abrió esta pantalla.
-          sintomas = await obtenerTodos("definicionesSintomas");
+          sintomas = await obtenerTodos("definicionesSintomas", undefined, {
+            signal,
+          });
           if (signal?.aborted) return;
           actualizarCatalogo();
           campoInvalido = campos.find(obtenerError);
@@ -196,7 +198,9 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
           sintomaPendiente,
           verificarSintoma,
           async () => {
-            sintomas = await obtenerTodos("definicionesSintomas");
+            sintomas = await obtenerTodos("definicionesSintomas", undefined, {
+              signal,
+            });
             const motivo = validarNombreSintoma(
               sintomaPendiente.nombre,
               sintomas

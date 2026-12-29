@@ -10,7 +10,11 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
 
   const usuarioId = obtenerSesion()?.id;
   if (!usuarioId) return;
-  const datos = await obtenerTodos("mensajes", { usuarioId, usuarioId_ne: "" });
+  const datos = await obtenerTodos(
+    "mensajes",
+    { usuarioId, usuarioId_ne: "" },
+    { signal }
+  );
   if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
   let mensajes = datos.filter(
     (mensaje) => String(mensaje.usuarioId) === usuarioId

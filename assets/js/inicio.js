@@ -61,19 +61,23 @@ export const montarInicio = (signal) => {
     estado.textContent = "Consultando tus registros…";
     total.textContent = "Calculando actividad…";
     try {
-      const datos = await obtenerTodos("entradasDiarias", {
-        usuarioId: propietario,
-        fecha_lte: obtenerFechaHoy(),
-        _sort: "fecha,id",
-        _order: "desc,asc",
-      });
+      const datos = await obtenerTodos(
+        "entradasDiarias",
+        {
+          usuarioId: propietario,
+          fecha_lte: obtenerFechaHoy(),
+          _sort: "fecha,id",
+          _order: "desc,asc",
+        },
+        { signal }
+      );
       if (!vigente()) return;
       const entradas = datos.filter(
         (dato) => String(dato.usuarioId) === propietario
       );
       const ultima = entradas[0];
       const apariciones = ultima
-        ? await obtenerAparicionesPorEntradas([ultima])
+        ? await obtenerAparicionesPorEntradas([ultima], { signal })
         : [];
       if (!vigente()) return;
       mostrarSemana(entradas);
