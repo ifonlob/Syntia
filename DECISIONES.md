@@ -367,3 +367,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Capturar los paneles manualmente permite ver su interfaz, pero no ofrece la misma trazabilidad ni una repetición automática en CI.
 - Consecuencias y limitaciones: Las capturas versionadas son de la página. El procedimiento manual permite reproducir los paneles. El 503 se induce de forma controlada y las ejecuciones normales adjuntan sus propias evidencias sin modificar las versionadas.
 - Ayuda de la IA: Sondó el breakpoint, la pila, la variable `url` y los eventos de red antes de fijar las regresiones y los archivos de evidencia.
+
+## 2026-12-30 · #63 · Una guía de ejecución y trazabilidad para Hito 5
+
+- Elección: Mantener en `README.md` la puesta en marcha y el contrato vigente; enlazar desde allí el informe que contrasta el backlog con la demo, las pruebas y las PR. Conservar en este fichero los motivos y límites.
+- Motivo expresado por la estudiante: No consta un motivo separado del encargo de contrastar la documentación con el código, el backlog y las evidencias.
+- Alternativas consideradas: Un solo README con todos los resultados reduciría saltos pero mezclaría instrucciones duraderas con hashes y verificaciones de cada PR. Interpretar las referencias a la Parte 3 como si fueran el enunciado impediría comprobar requisitos que no están disponibles.
+- Consecuencias y limitaciones: Las cuestiones de Langfuse y de la Parte 3 quedan explícitamente abiertas. El SHA verificado de H5-14 y el resultado de su CI se registran en su PR para que el informe versionado no tenga que referenciar su propio commit.
+- Ayuda de la IA: Contrastó las instrucciones con scripts y código, corrigió el alcance atribuido a la regresión de consola y reunió las evidencias del hito.

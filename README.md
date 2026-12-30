@@ -8,9 +8,20 @@ La aplicación pretende ofrecer un espacio sencillo y organizado en el que centr
 
 Cabe destacar que la información registrada tendrá carácter de seguimiento personal y no sustituirá el diagnóstico ni las recomendaciones de los profesionales sanitarios.
 
+### Demostración rápida
+
+Con Node.js 24 y npm, desde la raíz:
+
+```bash
+npm ci
+npm run demo
+```
+
+Abre **`http://127.0.0.1:3300/`** y entra con `Demo Alba` / `alba@example.test`. La [guía de demostración](docs/demostracion-h5-11.md) incluye otras cuentas, el alta de una entrada en una fecha libre y los estados vacíos. Detener la demo con `Ctrl+C` y volver a arrancarla restablece los datos ficticios en memoria sin abrir ni sobrescribir `db.json`. El reinicio no borra el almacenamiento del navegador: usa una ventana privada nueva para empezar sin sesión.
+
 ## 2. Backlog de funcionalidades
 
-Las funcionalidades se han dividido en tareas pequeñas, ordenadas según su prioridad de desarrollo.
+Las tablas de prioridad recogen el alcance histórico. Los hitos indican lo que se entregó en su momento; [el contraste de Hito 5](docs/informe-consolidado-h5-11-h5-14.md#contraste-del-backlog) distingue lo que funciona hoy de las previsiones que no llegaron a la interfaz.
 
 ### Prioridad alta - Funcionalidades esenciales
 
@@ -208,8 +219,9 @@ entrada de la cuenta activa para ese día. Con una sola, se muestra su resumen
 y «Editar entrada» sin abrir automáticamente la edición. Antes de crear se
 repite la comprobación. Si la búsqueda falla, el guardado queda bloqueado
 hasta reintentarla; si hay varias entradas propias para la misma fecha, no se
-crea ni edita ninguna desde ese formulario. La unicidad sigue dependiendo del
-formulario, porque la API no la garantiza.
+crea ni edita ninguna desde ese formulario. El middleware comprueba la pareja
+`usuarioId`–`fecha` al recibir un `POST` con ambos campos y devuelve `409` si
+ya existe. No es una restricción general del almacenamiento.
 
 Al editar, la fecha permanece visible pero bloqueada, se conserva el
 `usuarioId` y el botón principal pasa a «Guardar cambios». Se actualizan solo
@@ -251,7 +263,7 @@ Arranca la API con `npm run api`: el script carga el middleware que limita los
 borrados de síntomas, tomas, entradas y cuentas al identificador solicitado,
 para evitar la purga de referencias rotas del borrado nativo de `json-server`.
 
-**Información y campos del alcance completo:**
+**Información y campos del formulario:**
 
 - Fecha del registro.
 - Horas de sueño.
@@ -260,7 +272,7 @@ para evitar la purga de referencias rotas del borrado nativo de `json-server`.
 - Síntomas experimentados.
 - Intensidad de cada síntoma, de 0 a 10.
 - Observaciones o notas personales.
-- Medicación tomada u omitida y su hora.
+- Tomas confirmadas y su hora. El formulario no da de alta tomas omitidas.
 
 ### 3.3. Historial de registros
 
@@ -273,7 +285,7 @@ para evitar la purga de referencias rotas del borrado nativo de `json-server`.
 - Nivel de energía.
 - Número de síntomas registrados.
 - Síntomas principales e intensidad.
-- Filtros por fecha y síntoma.
+- Búsqueda por texto, rango de fechas, orden y paginación de 10 registros.
 
 Cada elemento del listado permitirá acceder a su ficha de detalle.
 
@@ -291,7 +303,7 @@ Cada elemento del listado permitirá acceder a su ficha de detalle.
 - Medicación registrada y estado de cada toma.
 - Notas personales.
 
-Desde esta pantalla se podrá acceder a las opciones de edición y eliminación.
+El detalle es de consulta. Para editar, abre Nueva entrada, selecciona la fecha del registro y pulsa **Editar entrada**. La interfaz no ofrece un borrado individual de entradas.
 
 ### 3.5. Síntomas
 
@@ -548,12 +560,13 @@ Por eso tuve que adaptar los formularios y los listados para que esperen la resp
 ```js
 if (!respuesta.ok) {
   // El estado ya es definitivo; el descarte del cuerpo no debe retrasarlo.
+  finalizarOperacion(operacion);
   void respuesta.body?.cancel().catch(() => {});
-  throw errorHttp(respuesta, { metodo, coleccion });
+  throw errorHttp(respuesta, contexto);
 }
 ```
 
-`fetch` no rechaza la promesa solo por recibir un `404` o un `500`. `errorHttp` conserva el código, el estado, el método y la colección sin incluir en el mensaje la URL, los parámetros o el cuerpo. Los fallos de red y las cancelaciones se clasifican aparte. La [decisión #44](DECISIONES.md#comunicación-asíncrona-con-la-api-del-hito-3) recoge el recorrido completo y sus límites.
+Una promesa representa un resultado futuro: puede estar pendiente, cumplirse con un valor o rechazarse con un error. Una función `async` devuelve una promesa; `await` pausa esa función mientras espera el resultado, y un rechazo entra en su `catch` si lo hay. `fetch` puede cumplirse con cabeceras y estado `404` o `500`: por eso se comprueba `respuesta.ok` antes de leer el cuerpo. `errorHttp` conserva el código, estado, método y colección sin incluir URL, parámetros ni cuerpo en el mensaje. Los fallos de red, la cancelación y el timeout se clasifican aparte. La [decisión #44](DECISIONES.md#comunicación-asíncrona-con-la-api-del-hito-3) recoge el recorrido y sus límites.
 
 ### 6.3. Qué protege mi inicio de sesión simulado
 
@@ -563,7 +576,7 @@ Eso no prueba que la persona sea dueña de la cuenta ni protege la API. Alguien 
 
 ### 6.4. Una petición JSON y otra de texto
 
-Cuando envío el formulario de Contacto, hago un `POST` a `http://localhost:3000/mensajes`. En el cuerpo van los datos del formulario, convertidos con `JSON.stringify()` y con la cabecera `Content-Type: application/json`. `json-server` devuelve el mensaje creado en JSON. En `peticiones.js`, `leerJson` lee el cuerpo con `respuesta.text()` y lo analiza con `JSON.parse()`. Así distingue un fallo al leer el cuerpo de un texto completo que no es JSON válido. La capa de datos comprueba después que el registro corresponde al envío.
+Al enviar Contacto, la vista prepara un objeto JavaScript con los datos del formulario. El objeto vive en memoria; JSON es el texto que puede viajar por HTTP. `almacen.js` convierte el objeto con `JSON.stringify()` y envía `POST /mensajes` con `Content-Type: application/json`. En `peticiones.js`, `leerJson` espera el cuerpo con `respuesta.text()` y usa `JSON.parse()` para obtener el valor JavaScript. Separar la lectura y el análisis permite distinguir un fallo de transporte durante el cuerpo de un texto completo que no es JSON válido. Que el texto sea JSON válido tampoco demuestra que tenga la forma esperada: se comprueban el tipo, el identificador cuando procede y, en el alta, los campos devueltos.
 
 En cambio, para mostrar la ayuda hago un `GET` a `./assets/ayuda.txt`. La URL apunta al fichero, no envío cuerpo y la respuesta es texto plano. La leo con `respuesta.text()` y la pongo en la página con `textContent`.
 
@@ -611,18 +624,23 @@ Inicio consulta las entradas de la cuenta activa al entrar y al cambiar de cuent
 
 Contacto sigue siendo público. Los nuevos mensajes enviados con sesión incluyen `usuarioId`; solo esa cuenta los ve en Mensajes. Los envíos sin sesión y los históricos sin propietario no se asignan por correo ni aparecen en listados privados. Los datos de contacto recordados se separan por cuenta y para invitados.
 
+### 7.6. Recorrido del dato y responsabilidades
+
+`index.html` proporciona la estructura; `main.js` arranca el router y `styles.css` adapta la presentación. Los módulos de vista gestionan eventos y estados de interfaz; `validacion.js` comparte comprobaciones; `sesion.js` mantiene y limpia `usuarioActivo` en `sessionStorage`.
+
+Por ejemplo: formulario de Nueva entrada → validación de métricas y fecha → `almacen.js` prepara el objeto y coordina las operaciones → `peticiones.js` aplica `fetch`, cancelación, timeout y validación de la respuesta → `json-server` persiste los cambios → Historial vuelve a consultar y renderiza los registros de la cuenta activa. El middleware `borrado-registros.cjs` interviene en ciertas altas y borrados; los `PATCH` y `PUT` de edición pasan al router de `json-server`. Centralizar la comunicación evita diferencias entre pantallas; una operación con varias escrituras sigue necesitando comprobar resultados y compensar pasos parciales.
+
 ## 8. Puesta en marcha
 
-Para arrancar el proyecto se necesita tener Node.js y npm instalados. En una terminal escribe:
+El entorno validado usa Node.js 24 y npm. Para una revisión con datos ficticios basta la demostración rápida. El modo de desarrollo habitual se ejecuta en dos terminales:
 
 ### 8.1. Instalar las dependencias
 
 ```bash
-npm install
+npm ci
 ```
 
-Esto instala las herramientas de desarrollo, incluido `json-server` en su
-versión `0.17.4`.
+`npm ci` instala las versiones del lockfile, incluido `json-server` 0.17.4, sin actualizar las dependencias.
 
 ### 8.2. Arrancar la API falsa
 
@@ -631,8 +649,7 @@ npm run api
 ```
 
 Deja esta terminal abierta. La API estará disponible en
-`http://localhost:3000` y utilizará el fichero `db.json`, incluido en el
-repositorio con datos ficticios de ejemplo.
+`http://localhost:3000` y utilizará el `db.json` del directorio de trabajo. Las escrituras de este modo se guardan en disco. Para probar escrituras con datos ficticios, usa la demo o un clon limpio; un `db.json` de trabajo puede contener datos locales.
 
 Cada colección tiene su propia ruta:
 
@@ -648,6 +665,16 @@ Cada colección tiene su propia ruta:
 Para consultar un registro concreto, añade su identificador a la ruta. Por
 ejemplo: `http://localhost:3000/entradasDiarias/entrada-001`.
 
+| Método   | Uso en Syntia                                                                                                                                                                                              |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | Leer colección o registro. Historial añade filtros, orden, `_page` y `_limit`; `almacen.js` valida `X-Total-Count` y el array antes de devolver un objeto `{ entradas, total }`.                           |
+| `POST`   | Crear, por ejemplo, una entrada. La evidencia de DevTools recoge un `201` con el objeto creado. Duplicados de fecha y cuenta, o altas de apariciones/tomas sin entrada, pueden dar `409` en el middleware. |
+| `PATCH`  | Aplicar solo cambios del objeto, por ejemplo al editar una entrada.                                                                                                                                        |
+| `PUT`    | Reemplazar el registro al compensar una edición cuando `PATCH` no puede devolver un campo al estado ausente y se dispone del registro original completo.                                                   |
+| `DELETE` | Borrar el recurso identificado. El middleware comprueba los dependientes antes de borrar una entrada y responde `409` si todavía los tiene.                                                                |
+
+En la demo, las mismas colecciones van bajo `http://127.0.0.1:3300/api/`. `scripts/demostracion.cjs` sirve la aplicación y la API por el mismo origen, con `json-server.router(objeto)` y el mismo middleware. Solo el HTML servido por la demo lleva la marca `<meta name="syntia-api" content="/api" />` que lee `almacen.js`.
+
 ### 8.3. Abrir la web
 
 En VS Code, abre `index.html` con la extensión Live Server. La configuración
@@ -658,7 +685,7 @@ Como alternativa, si tienes Python 3, abre otra terminal en la carpeta del
 proyecto y ejecuta:
 
 ```bash
-python3 -m http.server 5500
+python3 -m http.server 5500 --bind 127.0.0.1
 ```
 
 Después visita `http://localhost:5500`. No abras los HTML directamente mediante
@@ -666,7 +693,7 @@ Después visita `http://localhost:5500`. No abras los HTML directamente mediante
 
 Para detener cada servidor, pulsa `Ctrl+C` en su terminal.
 
-## 9. Hito 5 — Accesibilidad
+## 9. Hito 5 — Calidad, pruebas y depuración
 
 Las vistas tienen un título principal y la navegación de la SPA le entrega el
 foco al cambiar de ruta. En Historial, cada acción de detalle identifica su
@@ -687,16 +714,26 @@ npm test
 
 En Linux, `npx playwright install --with-deps chromium` instala también las
 bibliotecas de sistema necesarias. Playwright inicia un servidor local en
-`127.0.0.1:5531`. Los casos de prueba usan una API interceptada, aislada por
-prueba, con registros ficticios en memoria: no requieren iniciar `json-server`
-ni escriben en `db.json`.
+`127.0.0.1:5531`. Muchas pruebas interceptan la API para controlar respuestas;
+las de demostración y DevTools inician `json-server` real en memoria, y una
+regresión de persistencia usa un fichero temporal y reinicia el servidor. Todas
+usan datos ficticios; no requieren una API manual ni escriben en el `db.json` de trabajo.
 
 La [auditoría del Hito 5](docs/accesibilidad-hito5.md) contiene el procedimiento
-para repetir la línea base, los resultados y la matriz WCAG 2.2 A/AA. Las PR
-hacia `hito5` ejecutan los controles de accesibilidad en GitHub Actions. Este
-flujo es independiente del despliegue existente de GitHub Pages.
+para repetir la línea base, los resultados y la matriz WCAG 2.2 A/AA. GitHub
+Actions ejecuta la suite sobre el SHA exacto de las PR a `hito5` y a las bases
+apiladas configuradas. GitHub Pages sirve la parte estática; no despliega esta API local.
 
 Los errores HTTP y de red se clasifican en `assets/js/peticiones.js` y la capa
 de datos conserva los diarios de recuperación existentes. La matriz de códigos,
 el contrato comprobado de `json-server` y las limitaciones están en
 [errores H5-03](docs/errores-h5-03.md).
+
+### Evidencias y límites
+
+- [H5-11 · Demo aislada](docs/demostracion-h5-11.md): datos, recorrido y restauración.
+- [H5-12 · Regresión](docs/regresion-h5-12.md): contraste de requisitos, controles de persistencia y el fallo local `ERR_NETWORK_CHANGED`, cuya causa sigue sin confirmar.
+- [H5-13 · DevTools](docs/devtools-h5-13.md): Console, Sources, Network y Application; JSON y capturas reales de la página, más pasos para abrir los paneles gráficos.
+- [H5-14 · Informe consolidado](docs/informe-consolidado-h5-11-h5-14.md): backlog contrastado, PR, validaciones y requisitos académicos pendientes.
+
+La sesión es simulada; la API no autoriza peticiones. Si se pierde la respuesta de una escritura, abortar o reintentar una lectura no confirma que la escritura se deshiciera: los diarios de recuperación viven en la vista montada y no se reenvía automáticamente una escritura incierta. El arranque depende de que se carguen el documento y sus scripts. `npm ci` informa del aviso moderado de `minimatch` en desarrollo y de la obsolescencia de `connect-pause`. Las pruebas de teclado, contraste, zoom y axe y las comprobaciones parciales con lector documentan escenarios concretos, sin acreditar conformidad WCAG completa ni una revisión manual completa del estado final.
