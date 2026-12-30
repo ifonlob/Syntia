@@ -45,9 +45,17 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
         !mensajes.some((mensaje) => String(mensaje.id) === id)
       )
         return;
-      const botonesBorrar = contenedor.querySelectorAll(selectorBorrar);
-      botonesBorrar.forEach((boton) => (boton.disabled = true));
+      const botonesBorrar = [...listado.querySelectorAll(selectorBorrar)];
+      const indice = botonesBorrar.indexOf(botonBorrar);
       const terminarCarga = cargaBorrado.iniciar("Borrando mensaje…");
+      if (
+        document.activeElement === botonBorrar ||
+        document.activeElement === document.body
+      ) {
+        estadoSeccion.tabIndex = -1;
+        estadoSeccion.focus();
+      }
+      botonesBorrar.forEach((boton) => (boton.disabled = true));
 
       try {
         await borrar("mensajes", id);
@@ -61,7 +69,7 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
                 "No se ha podido borrar el mensaje. Inténtalo de nuevo."
               );
         botonesBorrar.forEach((boton) => (boton.disabled = false));
-        if (document.activeElement === document.body) botonBorrar.focus();
+        if (document.activeElement === estadoSeccion) botonBorrar.focus();
         return;
       } finally {
         terminarCarga();
@@ -71,10 +79,12 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
       mensajes = mensajes.filter((mensaje) => String(mensaje.id) !== id);
       cargarMensajes(listado, mensajes);
       estadoSeccion.textContent = "Mensaje borrado.";
-      if (document.activeElement === document.body) {
-        const titulo = contenedor.querySelector("h1");
-        titulo.tabIndex = -1;
-        titulo.focus();
+      if (document.activeElement === estadoSeccion) {
+        const restantes = listado.querySelectorAll(selectorBorrar);
+        const vecino = restantes[Math.min(indice, restantes.length - 1)];
+        const destino = vecino ?? listado.querySelector("h1");
+        if (!vecino) destino.tabIndex = -1;
+        destino.focus();
       }
     },
     { signal }

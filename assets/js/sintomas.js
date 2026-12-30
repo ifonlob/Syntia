@@ -180,8 +180,10 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
           actualizarCatalogo();
           campoInvalido = campos.find(obtenerError);
           if (campoInvalido) {
-            mostrarError(campoInvalido, obtenerError(campoInvalido));
-            estado.textContent = "";
+            const error = obtenerError(campoInvalido);
+            mostrarError(campoInvalido, error);
+            estado.dataset.error = "true";
+            estado.textContent = document.activeElement === estado ? "" : error;
             return;
           }
         }
@@ -243,7 +245,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
         if (!signal?.aborted) {
           grupo.disabled = verificarSintoma;
           actualizarBoton();
-          campoInvalido?.focus();
+          if (document.activeElement === estado) campoInvalido?.focus();
         }
       }
     },

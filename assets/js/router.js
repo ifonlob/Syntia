@@ -215,6 +215,8 @@ export const inicializarRouter = () => {
     vistaActual = null;
     rutaVigente = rutaCompleta;
     cargaRuta.limpiar();
+    estadoRuta.textContent = "";
+    estadoRuta.classList.remove("utilidad-oculta");
     if (!rutaCompleta || rutaCompleta === "#/" || rutaBase === "#/inicio") {
       mostrarInicio(conFoco);
       return;
@@ -249,6 +251,11 @@ export const inicializarRouter = () => {
     marcarEnlaceActivo(definicionEfectiva.seccion);
 
     const { signal } = controlador;
+    const focoAlMontar = document.activeElement;
+    // El resultado solo toma el foco si no hay un nuevo destino activo.
+    const conservaFocoDeNavegacion = () =>
+      document.activeElement === document.body ||
+      document.activeElement === focoAlMontar;
     const contexto = {
       signal,
       navegar:
@@ -288,14 +295,20 @@ export const inicializarRouter = () => {
       } else if (esLectura && error.reintentable) {
         accion = { texto: "Reintentar", ejecutar: () => resolverRuta(true) };
       }
-      enfocar(
-        mostrarAvisoError(vista, {
-          titulo: `No se pudo cargar ${definicionEfectiva.titulo.split(" · ")[0]}`,
-          descripcion: mensajeError(error, "Vuelve a una vista disponible."),
-          salida: salidaDeError(),
-          accion,
-        })
-      );
+      const enfocarError =
+        conservaFocoDeNavegacion() || vista.contains(document.activeElement);
+      const encabezado = mostrarAvisoError(vista, {
+        titulo: `No se pudo cargar ${definicionEfectiva.titulo.split(" · ")[0]}`,
+        descripcion: mensajeError(error, "Vuelve a una vista disponible."),
+        salida: salidaDeError(),
+        accion,
+      });
+      if (enfocarError) {
+        enfocar(encabezado);
+      } else {
+        estadoRuta.classList.add("utilidad-oculta");
+        estadoRuta.textContent = encabezado.textContent;
+      }
       return;
     }
     if (miToken !== token || signal.aborted) return;
@@ -309,7 +322,11 @@ export const inicializarRouter = () => {
           }
         : null;
     rutaVigente = rutaCompleta;
-    if (conFoco && !vista.contains(document.activeElement))
+    if (
+      conFoco &&
+      conservaFocoDeNavegacion() &&
+      !vista.contains(document.activeElement)
+    )
       enfocar(vista.querySelector("h1"));
   };
 
