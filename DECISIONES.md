@@ -359,3 +359,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Reintentar ante `ERR_NETWORK_CHANGED` ocultaría su causa sin confirmarla. Extender la aserción de consola a toda la suite mezclaría errores intencionales ya clasificados.
 - Consecuencias y limitaciones: La prueba real usa una copia temporal desechable y no toca el `db.json` de trabajo. El error de red del servidor estático local queda documentado sin cambios de recuperación.
 - Ayuda de la IA: Contrastó requisitos y cobertura, ejecutó sondas de auditoría y añadió las regresiones de los huecos confirmados.
+
+## 2026-12-30 · #62 · Evidencias de DevTools generadas por CDP
+
+- Elección: Registrar consola, red, pila y almacenamiento mediante el protocolo de DevTools durante un recorrido real sobre la demo.
+- Motivo del incremento: Sustituir transcripciones manuales por eventos comprobables de Chromium: pausa en breakpoint, POST 201 y un 503 recuperado.
+- Alternativas consideradas: Capturar los paneles manualmente permite ver su interfaz, pero no ofrece la misma trazabilidad ni una repetición automática en CI.
+- Consecuencias y limitaciones: Las capturas versionadas son de la página. El procedimiento manual permite reproducir los paneles. El 503 se induce de forma controlada y las ejecuciones normales adjuntan sus propias evidencias sin modificar las versionadas.
+- Ayuda de la IA: Sondó el breakpoint, la pila, la variable `url` y los eventos de red antes de fijar las regresiones y los archivos de evidencia.

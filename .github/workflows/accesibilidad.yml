@@ -10,7 +10,6 @@ on:
         feat/56-responsive-movimiento,
         feat/60-datos-demostracion,
         feat/61-regresion,
-        feat/61-regresion,
         feat/62-devtools,
       ]
 
