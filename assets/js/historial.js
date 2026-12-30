@@ -2,9 +2,11 @@
 
 import { obtenerPagina, obtenerTodos } from "./almacen.js";
 import { crearEstadoCarga } from "./estado-carga.js";
+import { crearEstadoVacio } from "./estado-vacio.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
-import { mensajeError } from "./peticiones.js";
+import { ErrorPeticion, mensajeError } from "./peticiones.js";
 import { cargarHistorial } from "./ui.js";
+import { esFechaValida } from "./validacion.js";
 
 export const montarHistorial = async (contenedor, { signal } = {}) => {
   if (!contenedor || signal?.aborted) return;
@@ -281,6 +283,21 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
       if (!peticionVigente()) return;
 
       const paginasDisponibles = Math.ceil(total / entradasPorPagina);
+      const esperadas = Math.max(
+        0,
+        Math.min(
+          entradasPorPagina,
+          total - (paginaSolicitada - 1) * entradasPorPagina
+        )
+      );
+      if (
+        entradas.length !== esperadas ||
+        entradas.some(({ fecha }) => !esFechaValida(fecha))
+      ) {
+        throw new ErrorPeticion("La respuesta del servidor no es válida.", {
+          codigo: "respuesta-invalida",
+        });
+      }
       if (paginasDisponibles > 0 && paginaSolicitada > paginasDisponibles) {
         return actualizarListado(peticion, 1, cambioPagina);
       }
@@ -320,16 +337,48 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
 
       paginaActual = total === 0 ? 1 : paginaSolicitada;
       totalPaginas = paginasDisponibles;
-      cargarHistorial(
-        entradas,
-        detalle,
-        Boolean(texto || desde || hasta),
-        (entrada, boton) => comprobarDetalle(entrada, propietario, boton)
-      );
+      if (resultados.contains(document.activeElement)) campoTexto.focus();
+      const hayFiltros = Boolean(texto || desde || hasta);
+      if (entradas.length) {
+        cargarHistorial(entradas, detalle, (entrada, boton) =>
+          comprobarDetalle(entrada, propietario, boton)
+        );
+      } else {
+        const accion = hayFiltros
+          ? crearBotonPagina("Limpiar filtros")
+          : enlaceNuevoRegistro.cloneNode();
+        if (hayFiltros) {
+          accion.addEventListener(
+            "click",
+            () => {
+              formulario.reset();
+              campoTexto.focus();
+              void programarActualizacion(0);
+            },
+            { signal, once: true }
+          );
+        } else {
+          accion.textContent = "Crear mi primer registro";
+        }
+        resultados.replaceChildren(
+          crearEstadoVacio(
+            hayFiltros
+              ? "No hay registros que coincidan con los criterios elegidos."
+              : "Todavía no hay registros diarios.",
+            { accion }
+          )
+        );
+      }
       actualizarControles();
       terminarCarga();
       estadoSeccion.textContent =
-        total === 1 ? "1 registro" : `${total} registros`;
+        total === 0
+          ? hayFiltros
+            ? "Sin coincidencias."
+            : "Historial vacío."
+          : total === 1
+            ? "1 registro"
+            : `${total} registros`;
       if (cambioPagina && !paginacion.hidden) indicadorPagina.focus();
     } catch (error) {
       if (!peticionVigente()) return;
@@ -378,6 +427,10 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     clearTimeout(temporizadorBusqueda);
     if (signal?.aborted) return;
     const peticion = ++ultimaPeticion;
+    if (resultados.firstElementChild?.classList.contains("estado-vacio")) {
+      if (resultados.contains(document.activeElement)) campoTexto.focus();
+      resultados.replaceChildren();
+    }
     botonReintentar.hidden = true;
     botonAnterior.disabled = true;
     botonSiguiente.disabled = true;

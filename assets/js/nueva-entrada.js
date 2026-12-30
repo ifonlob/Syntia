@@ -13,6 +13,7 @@ import {
   cargarSintomas,
   enfocarEstadoDeFormulario,
   hacerAnunciable,
+  mostrarMedida,
 } from "./ui.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import {
@@ -439,6 +440,8 @@ export const montarNuevaEntrada = async (
   };
 
   const limpiarResumen = () => {
+    tituloSintomasResumen.hidden = true;
+    tituloMedicacionResumen.hidden = true;
     datosResumen.replaceChildren();
     listaSintomasResumen.replaceChildren();
     listaMedicacionResumen.replaceChildren();
@@ -456,9 +459,9 @@ export const montarNuevaEntrada = async (
     datosResumen.replaceChildren(
       ...[
         `Fecha: ${entrada.fecha}`,
-        `Horas de sueño: ${entrada.horasSueno}`,
-        `Energía: ${entrada.nivelEnergia}/10`,
-        `Estrés: ${entrada.nivelEstres}/10`,
+        `Horas de sueño: ${mostrarMedida(entrada.horasSueno, "")}`,
+        `Energía: ${mostrarMedida(entrada.nivelEnergia, "/10")}`,
+        `Estrés: ${mostrarMedida(entrada.nivelEstres, "/10")}`,
         `Nota personal: ${entrada.notas || "Sin nota"}`,
       ].map((texto) => {
         const elemento = document.createElement("li");
@@ -468,6 +471,8 @@ export const montarNuevaEntrada = async (
     );
     cargarSintomas(entrada, catalogo, apariciones, listaSintomasResumen);
     cargarMedicacion(entrada, medicamentos, tomas, listaMedicacionResumen);
+    tituloSintomasResumen.hidden = false;
+    tituloMedicacionResumen.hidden = false;
     botonEditarResumen.hidden = false;
     resumen.hidden = false;
     botonHistorial.hidden = false;
@@ -480,14 +485,20 @@ export const montarNuevaEntrada = async (
     botonHistorial.hidden = true;
   };
 
-  const mostrarResumenError = () => {
-    tituloResumen.textContent = "No se pudo comprobar la fecha";
+  const mostrarResumenError = (fechaConsultada, existeEntrada) => {
+    tituloResumen.textContent = !fechaConsultada
+      ? "No se pudo comprobar la fecha"
+      : existeEntrada
+        ? "No se pudo cargar el detalle de la entrada"
+        : "No se pudo preparar el formulario";
     limpiarResumen();
     resumen.hidden = false;
     botonHistorial.hidden = false;
     return altaNoConfirmada()
       ? "El resultado del envío sigue sin confirmarse. Pulsa Reintentar búsqueda para comprobar la fecha."
-      : "No se ha podido comprobar si existe una entrada para este día. Tus datos se conservan y el guardado está bloqueado hasta comprobarlo.";
+      : fechaConsultada
+        ? "No se pudieron cargar todos los datos necesarios. Tus datos se conservan y el guardado está bloqueado hasta completar la carga."
+        : "No se ha podido comprobar si existe una entrada para este día. Tus datos se conservan y el guardado está bloqueado hasta comprobarlo.";
   };
 
   const mostrarResumenMultiple = () => {
@@ -555,6 +566,8 @@ export const montarNuevaEntrada = async (
     );
     actualizarSesion();
 
+    let fechaConsultada = false;
+    let existeEntrada = false;
     try {
       const existentes = await obtenerEntradasPorFecha(
         propietario,
@@ -564,6 +577,8 @@ export const montarNuevaEntrada = async (
         }
       );
       if (!busquedaVigente()) return;
+      fechaConsultada = true;
+      existeEntrada = existentes.length > 0;
       if (existentes.length === 0) {
         const datosCatalogo = await cargarCatalogos();
         if (!busquedaVigente()) return;
@@ -629,7 +644,7 @@ export const montarNuevaEntrada = async (
       estadoBusqueda = "error";
       entradaExistente = null;
       terminarCarga();
-      mostrarEstado(mostrarResumenError(), true);
+      mostrarEstado(mostrarResumenError(fechaConsultada, existeEntrada), true);
       actualizarSesion();
       return false;
     } finally {
@@ -730,7 +745,9 @@ export const montarNuevaEntrada = async (
       new Option(
         disponibles.length
           ? "Selecciona un medicamento"
-          : "No hay medicamentos puntuales disponibles",
+          : medicamentos.length
+            ? "No hay más medicamentos puntuales disponibles"
+            : "El catálogo de medicamentos está vacío",
         ""
       ),
       ...disponibles.map(
@@ -831,7 +848,6 @@ export const montarNuevaEntrada = async (
     medicacionModificada = false;
     listaMedicacion.replaceChildren();
     listaPuntual.replaceChildren();
-    avisoPuntual.textContent = "Sin medicamentos puntuales añadidos.";
     const vigentes = obtenerTratamientosVigentes();
     avisoMedicacion.textContent = vigentes.length
       ? `Tratamientos vigentes el ${fechaAplicada}. Ninguna toma confirmada.`
@@ -919,6 +935,9 @@ export const montarNuevaEntrada = async (
       if (puntuales.length) crearTarjetaPuntual(medicamento, puntuales);
     }
     actualizarSelectorPuntual();
+    avisoPuntual.textContent = tarjetasPuntuales.size
+      ? ""
+      : "Sin medicamentos puntuales añadidos.";
   };
 
   fecha.addEventListener("change", () => {
@@ -965,7 +984,9 @@ export const montarNuevaEntrada = async (
       new Option(
         disponibles.length
           ? "Selecciona un síntoma"
-          : "No hay más síntomas disponibles",
+          : catalogo.length
+            ? "No hay más síntomas disponibles"
+            : "El catálogo de síntomas está vacío",
         ""
       ),
       ...disponibles.map(

@@ -1,5 +1,10 @@
 "use strict";
 
+import { crearEstadoVacio } from "./estado-vacio.js";
+
+export const mostrarMedida = (valor, unidad, ausencia = "Sin dato") =>
+  Number.isFinite(valor) ? `${valor}${unidad}` : ausencia;
+
 export const hacerAnunciable = (elemento) => {
   elemento.setAttribute("aria-live", "polite");
   elemento.setAttribute("aria-atomic", "true");
@@ -35,9 +40,18 @@ const mostrarDetalles = (
   fechaDetalle.textContent = entradaSeleccionada.fecha;
   fechaDetalle.dateTime = entradaSeleccionada.fecha;
 
-  horasSueno.textContent = `${entradaSeleccionada.horasSueno} horas`;
-  nivelEnergia.textContent = `${entradaSeleccionada.nivelEnergia}/10`;
-  nivelEstres.textContent = `${entradaSeleccionada.nivelEstres}/10`;
+  horasSueno.textContent = mostrarMedida(
+    entradaSeleccionada.horasSueno,
+    " horas"
+  );
+  nivelEnergia.textContent = mostrarMedida(
+    entradaSeleccionada.nivelEnergia,
+    "/10"
+  );
+  nivelEstres.textContent = mostrarMedida(
+    entradaSeleccionada.nivelEstres,
+    "/10"
+  );
 
   notaPersonal.textContent =
     entradaSeleccionada.notas || "No se añadió ninguna nota personal.";
@@ -70,11 +84,11 @@ export const cargarSintomas = (
   );
 
   if (sintomasEntrada.length === 0) {
-    const mensaje = document.createElement("li");
-
-    mensaje.textContent = "No se registraron síntomas este día.";
-
-    contenedorSintomas.append(mensaje);
+    contenedorSintomas.append(
+      crearEstadoVacio("No se registraron síntomas este día.", {
+        etiqueta: "li",
+      })
+    );
     return;
   }
   sintomasEntrada.forEach((aparicion) => {
@@ -104,11 +118,9 @@ export const cargarMedicacion = (
   );
 
   if (tomasEntrada.length === 0) {
-    const mensaje = document.createElement("li");
-
-    mensaje.textContent = "No se registraron tomas este día.";
-
-    contenedorMedicacion.append(mensaje);
+    contenedorMedicacion.append(
+      crearEstadoVacio("No se registraron tomas este día.", { etiqueta: "li" })
+    );
     return;
   }
 
@@ -141,23 +153,12 @@ export const cargarMedicacion = (
 export const cargarHistorial = (
   entradasDiarias,
   [definicionesSintomas, aparicionesSintomas, medicamentos, tomasMedicacion],
-  hayFiltros,
   comprobarDetalle
 ) => {
   const resultados = document.querySelector("#resultados-historial");
   const historialListado = document.createElement("section");
   historialListado.classList.add("historial__listado");
   resultados.replaceChildren(historialListado);
-
-  if (entradasDiarias.length === 0) {
-    const mensajeVacio = document.createElement("p");
-    mensajeVacio.classList.add("estado-vacio");
-    mensajeVacio.textContent = hayFiltros
-      ? "No hay registros que coincidan con los criterios elegidos."
-      : "Todavía no hay registros diarios.";
-    historialListado.append(mensajeVacio);
-    return;
-  }
 
   const fechasRepetidas = new Map();
   entradasDiarias.forEach(({ fecha }) => {
@@ -240,9 +241,9 @@ export const cargarHistorial = (
     fechaTarjeta.textContent = entrada.fecha;
     fechaTarjeta.dateTime = entrada.fecha;
 
-    valorSueno.textContent = `${entrada.horasSueno} h`;
-    valorEnergia.textContent = `${entrada.nivelEnergia}/10`;
-    valorEstres.textContent = `${entrada.nivelEstres}/10`;
+    valorSueno.textContent = mostrarMedida(entrada.horasSueno, " h");
+    valorEnergia.textContent = mostrarMedida(entrada.nivelEnergia, "/10");
+    valorEstres.textContent = mostrarMedida(entrada.nivelEstres, "/10");
 
     tituloTarjeta.textContent = "Registro diario";
 
@@ -469,12 +470,15 @@ export const cargarMensajes = (contenedorPrincipal, mensajes) => {
   contenedorPrincipal.append(mensajesListado);
 
   if (mensajesOrdenados.length === 0) {
-    const mensajeVacio = document.createElement("p");
-
-    mensajeVacio.classList.add("estado-vacio");
-    mensajeVacio.textContent = "Todavía no has enviado ninguna consulta.";
-
-    mensajesListado.append(mensajeVacio);
+    const enlace = document.createElement("a");
+    enlace.href = "#/contacto";
+    enlace.className = "enlace-texto";
+    enlace.textContent = "Ir a Contacto";
+    mensajesListado.append(
+      crearEstadoVacio("Todavía no has enviado ninguna consulta.", {
+        accion: enlace,
+      })
+    );
     return;
   }
 
@@ -613,10 +617,11 @@ export const cargarListadoDeSintomas = (
   contenedor.replaceChildren();
 
   if (definicionesSintomas.length === 0) {
-    const mensajeVacio = document.createElement("p");
-    mensajeVacio.classList.add("estado-vacio");
-    mensajeVacio.textContent = "Todavía no hay síntomas en el catálogo.";
-    contenedor.append(mensajeVacio);
+    contenedor.append(
+      crearEstadoVacio(
+        "Todavía no hay síntomas en el catálogo. Las categorías proceden del catálogo inicial."
+      )
+    );
     return;
   }
 
