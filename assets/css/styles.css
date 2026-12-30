@@ -295,6 +295,12 @@
     scroll-behavior: smooth;
   }
 
+  input,
+  select,
+  textarea {
+    scroll-margin-block: 1rem;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
@@ -2239,12 +2245,17 @@
     scrollbar-gutter: stable;
   }
 
+  .dialogo-detalles[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
   .dialogo-detalles {
     inline-size: min(52rem, calc(100% - 2rem));
     max-block-size: min(88dvh, 56rem);
     margin: auto;
     padding: clamp(1.25rem, 3vw, 2rem);
-    overflow: auto;
+    overflow: hidden;
     overscroll-behavior: contain;
     border: 1px solid var(--border-card-featured);
     border-radius: var(--radius-xl);
@@ -2261,6 +2272,7 @@
 
   .dialogo-detalles__cabecera {
     display: flex;
+    flex: none;
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-4);
@@ -2318,10 +2330,16 @@
 
   .dialogo-detalles__contenido {
     display: grid;
+    flex: 1;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
     gap: var(--space-4);
     min-inline-size: 0;
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding-block-start: var(--space-5);
+    padding-inline-end: var(--space-1);
   }
 
   .dialogo-detalles__seccion {
@@ -4990,6 +5008,21 @@
     .tarjeta-perfil__dato,
     .tarjeta-perfil__boton--eliminar {
       transition: none;
+    }
+
+    .boton:active,
+    .navegacion__enlace:active,
+    .navegacion__enlace:hover,
+    .boton--principal:hover,
+    .actividad-semanal__barra:hover,
+    .historial__listado > .tarjeta-entrada:hover,
+    .historial__listado .tarjeta-entrada__boton:hover,
+    .dialogo-detalles__cerrar:hover,
+    .tarjeta-mensaje:hover,
+    .tarjeta-mensaje__boton-borrar:hover,
+    .tarjeta-mensaje__boton-borrar:active,
+    .tarjeta-perfil__boton--eliminar:hover {
+      transform: none;
     }
   }
 }
