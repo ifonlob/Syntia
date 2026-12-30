@@ -338,9 +338,7 @@ export const cargarHistorial = (
   });
 };
 
-export const mostrarDatosPerfil = (usuario) => {
-  const contenedorPrincipal = document.querySelector(".contenido-seccion");
-
+export const mostrarDatosPerfil = (usuario, contenedorPrincipal) => {
   if (!contenedorPrincipal || !usuario) return;
 
   const tarjeta = document.createElement("article");

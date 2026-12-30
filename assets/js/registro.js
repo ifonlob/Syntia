@@ -1,5 +1,7 @@
 "use strict";
 
+import { crearEstadoCarga } from "./estado-carga.js";
+
 import {
   validarNombreUsuario,
   validarEmail,
@@ -33,6 +35,9 @@ const montarFormularioRegistro = async (
   const estadoRegistro = formulario.querySelector("#estado-registro");
   const botonEnviar = formulario.querySelector("#boton-enviar-registro");
   const gruposFormulario = formulario.querySelectorAll("fieldset");
+  const cargaRegistro = crearEstadoCarga(estadoRegistro, gruposFormulario, {
+    signal,
+  });
   let formularioBloqueado = false;
 
   const bloquearFormulario = (bloqueado) => {
@@ -52,6 +57,7 @@ const montarFormularioRegistro = async (
   const comprobarSesionEdicion = () => {
     if (usuarioId && obtenerSesion()?.id === usuarioId) return true;
 
+    cargaRegistro.limpiar();
     formulario.reset();
     bloquearFormulario(true);
     estadoRegistro.textContent = "Inicia sesión para editar tu perfil.";
@@ -69,7 +75,9 @@ const montarFormularioRegistro = async (
     });
 
     bloquearFormulario(true);
-    estadoRegistro.textContent = "Cargando los datos de tu perfil…";
+    const terminarCarga = cargaRegistro.iniciar(
+      "Cargando los datos de tu perfil…"
+    );
     let usuarioEnEdicion;
     try {
       usuarioEnEdicion = await obtenerPorId("usuarios", usuarioId, { signal });
@@ -79,6 +87,8 @@ const montarFormularioRegistro = async (
       estadoRegistro.textContent =
         "No se ha encontrado el usuario que quieres editar.";
       return;
+    } finally {
+      terminarCarga();
     }
 
     if (signal?.aborted || !comprobarSesionEdicion()) return;
@@ -243,9 +253,9 @@ const montarFormularioRegistro = async (
         actualizadoEn: ahora,
       };
 
-      estadoRegistro.textContent = modoEdicion
-        ? "Guardando los cambios…"
-        : "Creando tu cuenta…";
+      const terminarCarga = cargaRegistro.iniciar(
+        modoEdicion ? "Guardando los cambios…" : "Creando tu cuenta…"
+      );
       enfocarEstadoDeFormulario(formulario, estadoRegistro);
       bloquearFormulario(true);
 
@@ -288,6 +298,8 @@ const montarFormularioRegistro = async (
         bloquearFormulario(false);
         actualizarBotonEnvio();
         return;
+      } finally {
+        terminarCarga();
       }
 
       if (signal?.aborted) return;

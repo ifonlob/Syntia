@@ -1,3 +1,6 @@
+import { crearEstadoCarga } from "./estado-carga.js";
+import { TIEMPO_ESPERADO_MS } from "./peticiones.js";
+
 const series = [
   { clave: "intensidad", etiqueta: "Intensidad", punto: "circle", radio: 3 },
   { clave: "estres", etiqueta: "Estrés", punto: "rectRot", radio: 5 },
@@ -10,29 +13,42 @@ const fechaEje = new Intl.DateTimeFormat("es-ES", {
   day: "numeric",
 });
 
+let intentosChart = 0;
+
 const cargarChart = (signal) => {
+  if (signal.aborted) return Promise.resolve(null);
   if (window.Chart) return Promise.resolve(window.Chart);
 
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
-    script.src = new URL(
-      "../vendor/chart.js/chart.umd.min.js",
-      import.meta.url
-    ).href;
+    const url = new URL("../vendor/chart.js/chart.umd.min.js", import.meta.url);
+    // Quitar un script no garantiza que el navegador abandone su descarga.
+    // Un reintento no debe reutilizar una descarga anterior aún pendiente.
+    if (++intentosChart > 1)
+      url.searchParams.set("intento", String(intentosChart));
+    script.src = url.href;
 
-    const cancelar = () => {
-      script.remove();
-      resolve(null);
-    };
-    const terminar = () => {
+    const limpiar = () => {
+      clearTimeout(plazo);
       signal.removeEventListener("abort", cancelar);
       script.removeEventListener("load", terminar);
       script.removeEventListener("error", terminar);
       script.remove();
+    };
+    const cancelar = () => {
+      limpiar();
+      resolve(null);
+    };
+    const terminar = () => {
+      limpiar();
       if (window.Chart) resolve(window.Chart);
       else reject(new Error("No se pudo cargar Chart.js."));
     };
 
+    const plazo = setTimeout(() => {
+      limpiar();
+      reject(new DOMException("La gráfica tardó demasiado.", "TimeoutError"));
+    }, TIEMPO_ESPERADO_MS);
     signal.addEventListener("abort", cancelar, { once: true });
     script.addEventListener("load", terminar, { once: true, signal });
     script.addEventListener("error", terminar, { once: true, signal });
@@ -154,6 +170,7 @@ export const prepararGraficaEvolucion = (
   const visualizacion = panel.querySelector(".evolucion__visualizacion");
   const lectura = panel.querySelector(".evolucion__lectura-puntero");
   const estado = panel.querySelector(".evolucion__estado-grafica");
+  const cargaGrafica = crearEstadoCarga(estado, visualizacion, { signal });
   const reintentar = panel.querySelector(".evolucion__reintentar");
   const leyenda = panel.querySelector(".evolucion__leyenda");
   const temaSistema = matchMedia("(prefers-color-scheme: dark)");
@@ -214,7 +231,8 @@ export const prepararGraficaEvolucion = (
       }
     }
 
-    estado.textContent = mensaje;
+    // Los datos de la semana ya disponen de su propio aviso.
+    estado.textContent = mensajeExterno ? mensajeCarga : mensaje;
     visualizacion.hidden = Boolean(mensaje);
     if (mensaje) ocultarLectura();
     if (grafica) {
@@ -257,6 +275,7 @@ export const prepararGraficaEvolucion = (
     reintentar.hidden = true;
     mensajeCarga = "Cargando la gráfica…";
     actualizarVisibilidad();
+    const terminarCarga = cargaGrafica.iniciar(mensajeCarga);
     let Chart;
     try {
       Chart = await cargarChart(signal);
@@ -270,12 +289,18 @@ export const prepararGraficaEvolucion = (
       actualizarAspecto();
       actualizarDatos();
     } catch (error) {
+      if (signal.aborted || !panel.isConnected) return;
       console.error("No se pudo cargar la gráfica:", error);
       Chart?.getChart(lienzo)?.destroy();
       grafica = undefined;
-      mensajeCarga = "No se pudo cargar la gráfica. Puedes consultar la tabla.";
+      mensajeCarga =
+        error.name === "TimeoutError"
+          ? "No se pudo cargar la gráfica a tiempo. Puedes consultar la tabla."
+          : "No se pudo cargar la gráfica. Puedes consultar la tabla.";
       actualizarVisibilidad();
       reintentar.hidden = false;
+    } finally {
+      terminarCarga();
     }
   };
 

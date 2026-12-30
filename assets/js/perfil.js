@@ -1,6 +1,7 @@
 "use strict";
 
 import { obtenerPorId, eliminarCuenta } from "./almacen.js";
+import { crearEstadoCarga } from "./estado-carga.js";
 import { cerrarSesion, EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import { mensajeError } from "./peticiones.js";
 import { hacerAnunciable, mostrarDatosPerfil } from "./ui.js";
@@ -30,9 +31,12 @@ export const montarPerfil = async (
   subtitulo.className = "seccion-introduccion__subtitulo";
   subtitulo.textContent = "Consulta y gestiona los datos de tu cuenta";
   cabecera.append(titulo, subtitulo);
+  const datosPerfil = document.createElement("div");
+  const cargaPerfil = crearEstadoCarga(estadoSeccion, datosPerfil, { signal });
   contenedorPrincipal.replaceChildren(
     cabecera,
-    ...(!estadoExterno ? [estadoSeccion] : [])
+    ...(!estadoExterno ? [estadoSeccion] : []),
+    datosPerfil
   );
 
   let ultimoUsuarioId;
@@ -47,17 +51,16 @@ export const montarPerfil = async (
       !signal?.aborted &&
       carga === ultimaCarga &&
       obtenerSesion()?.id === usuarioId;
-    for (const hijo of [...contenedorPrincipal.children]) {
-      if (hijo !== cabecera && hijo !== estadoSeccion) hijo.remove();
-    }
+    datosPerfil.replaceChildren();
 
     if (!usuarioId) {
+      cargaPerfil.limpiar();
       estadoSeccion.textContent =
         "Inicia sesión para consultar, editar o eliminar tu perfil.";
       return;
     }
 
-    estadoSeccion.textContent = "Cargando…";
+    const terminarCarga = cargaPerfil.iniciar("Cargando…");
     let usuario;
     try {
       usuario = await obtenerPorId("usuarios", usuarioId, { signal });
@@ -84,13 +87,15 @@ export const montarPerfil = async (
         },
         { signal, once: true }
       );
-      contenedorPrincipal.append(reintentar);
+      datosPerfil.append(reintentar);
       return;
+    } finally {
+      terminarCarga();
     }
 
     if (!vigente()) return;
 
-    mostrarDatosPerfil(usuario);
+    mostrarDatosPerfil(usuario, datosPerfil);
     estadoSeccion.textContent = "";
 
     const botonDeBorrado = contenedorPrincipal.querySelector(
@@ -99,9 +104,17 @@ export const montarPerfil = async (
     const estadoPerfil = contenedorPrincipal.querySelector(
       ".tarjeta-perfil__estado"
     );
+    const cargaBorrado = crearEstadoCarga(
+      estadoPerfil,
+      botonDeBorrado.parentElement,
+      {
+        signal,
+      }
+    );
 
     botonDeBorrado.addEventListener("click", async () => {
-      if (eliminando || obtenerSesion()?.id !== usuarioId) return;
+      if (signal?.aborted || eliminando || obtenerSesion()?.id !== usuarioId)
+        return;
 
       const confirmacion = window.confirm(
         "¿Estás seguro de que quieres eliminar tu cuenta? Esta acción no se puede deshacer."
@@ -109,7 +122,7 @@ export const montarPerfil = async (
       if (!confirmacion) return;
 
       eliminando = true;
-      estadoPerfil.textContent = "Eliminando la cuenta…";
+      const terminarBorrado = cargaBorrado.iniciar("Eliminando la cuenta…");
       estadoPerfil.tabIndex = -1;
       estadoPerfil.focus();
       botonDeBorrado.disabled = true;
@@ -145,6 +158,7 @@ export const montarPerfil = async (
         botonDeBorrado.disabled = false;
         botonDeBorrado.focus();
       } finally {
+        terminarBorrado();
         document.removeEventListener(EVENTO_SESION, invalidarSiCambiaSesion);
         eliminando = false;
       }

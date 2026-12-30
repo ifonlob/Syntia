@@ -1,15 +1,15 @@
 "use strict";
 
 import { obtenerPagina, obtenerTodos } from "./almacen.js";
+import { crearEstadoCarga } from "./estado-carga.js";
 import { EVENTO_SESION, obtenerSesion } from "./sesion.js";
 import { mensajeError } from "./peticiones.js";
-import { cargarHistorial, hacerAnunciable } from "./ui.js";
+import { cargarHistorial } from "./ui.js";
 
 export const montarHistorial = async (contenedor, { signal } = {}) => {
   if (!contenedor || signal?.aborted) return;
   const estadoSeccion = document.createElement("p");
   estadoSeccion.id = "estado-seccion";
-  hacerAnunciable(estadoSeccion);
 
   const cabecera = document.createElement("header");
   cabecera.classList.add("seccion-introduccion__cabecera");
@@ -86,6 +86,8 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
 
   const resultados = document.createElement("div");
   resultados.id = "resultados-historial";
+  const cargaListado = crearEstadoCarga(estadoSeccion, resultados, { signal });
+  const estadoDetalle = document.createElement("p");
 
   const paginacion = document.createElement("nav");
   paginacion.classList.add("historial__paginacion");
@@ -113,6 +115,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     estadoSeccion,
     cabecera,
     formulario,
+    estadoDetalle,
     resultados,
     paginacion,
     botonReintentar
@@ -121,6 +124,9 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   const dialogo = document.querySelector("#dialogo-detalles");
   const botonCerrar = document.querySelector("#cerrar-dialogo-detalles");
   const contenidoDialogo = dialogo.querySelector("#contenido-detalles");
+  const cargaDetalle = crearEstadoCarga(estadoDetalle, contenidoDialogo, {
+    signal,
+  });
   botonCerrar.addEventListener("click", () => dialogo.close(), { signal });
   dialogo.addEventListener(
     "keydown",
@@ -143,6 +149,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   let catalogos;
   let usuarioId;
   let ultimaPeticion = 0;
+  let ultimoDetalle = 0;
   let controladorBusqueda;
   let temporizadorBusqueda;
   const entradasPorPagina = 10;
@@ -171,12 +178,17 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   );
 
   const comprobarDetalle = async (entrada, propietario, boton) => {
+    const detalle = ++ultimoDetalle;
     const sigueVisible = () =>
-      !signal?.aborted && boton.isConnected && sesionVigente(propietario);
+      !signal?.aborted &&
+      boton.isConnected &&
+      detalle === ultimoDetalle &&
+      sesionVigente(propietario);
     if (!sigueVisible() || !perteneceAlUsuario(entrada, propietario)) {
       return false;
     }
 
+    const terminarCarga = cargaDetalle.iniciar("Comprobando el detalle…");
     try {
       const [actual] = await obtenerTodos(
         "entradasDiarias",
@@ -195,16 +207,18 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
         return true;
       }
 
-      estadoSeccion.textContent =
+      estadoDetalle.textContent =
         "Esta entrada ya no está disponible en tu historial.";
       return false;
     } catch (error) {
       if (sigueVisible()) {
         console.error("No se pudo comprobar la entrada:", error);
-        estadoSeccion.textContent =
+        estadoDetalle.textContent =
           "No se pudo abrir el detalle. Vuelve a pulsar Ver detalles para reintentar.";
       }
       return false;
+    } finally {
+      terminarCarga();
     }
   };
 
@@ -234,6 +248,7 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     const hasta = campoHasta.value;
 
     if (desde && hasta && desde > hasta) {
+      cargaListado.limpiar();
       resultados.replaceChildren();
       totalPaginas = 0;
       actualizarControles();
@@ -253,7 +268,9 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     if (desde) parametros.set("fecha_gte", desde);
     if (hasta) parametros.set("fecha_lte", hasta);
 
-    estadoSeccion.textContent = "Cargando…";
+    const terminarCarga = cargaListado.iniciar(
+      resultados.hasChildNodes() ? "Actualizando el historial…" : "Cargando…"
+    );
 
     try {
       const { entradas, total } = await obtenerPagina(
@@ -310,24 +327,31 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
         (entrada, boton) => comprobarDetalle(entrada, propietario, boton)
       );
       actualizarControles();
+      terminarCarga();
       estadoSeccion.textContent =
         total === 1 ? "1 registro" : `${total} registros`;
       if (cambioPagina && !paginacion.hidden) indicadorPagina.focus();
     } catch (error) {
       if (!peticionVigente()) return;
 
+      terminarCarga();
       console.error("No se pudo cargar el historial:", error);
       if (cambioPagina) {
         estadoSeccion.textContent = `No se pudo cambiar de página. Se conserva la última página cargada. ${mensajeError(error, "Vuelve a intentarlo.")}`;
       } else {
-        resultados.replaceChildren();
-        totalPaginas = 0;
-        estadoSeccion.textContent = mensajeError(
+        const mensaje = mensajeError(
           error,
           "No se pudo cargar el historial. Vuelve a intentarlo."
         );
+        estadoSeccion.textContent = resultados.hasChildNodes()
+          ? `${mensaje} Se muestran los últimos resultados cargados.`
+          : mensaje;
       }
       actualizarControles();
+      if (!cambioPagina) {
+        botonAnterior.disabled = true;
+        botonSiguiente.disabled = true;
+      }
       if (cambioPagina) {
         if (!paginacion.hidden) indicadorPagina.focus();
         else botonReintentar.focus();
@@ -346,6 +370,9 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     paginaSolicitada = 1,
     cambioPagina = false
   ) => {
+    ultimoDetalle++;
+    cargaDetalle.limpiar();
+    estadoDetalle.textContent = "";
     controladorBusqueda?.abort();
     controladorBusqueda = new AbortController();
     clearTimeout(temporizadorBusqueda);
@@ -369,6 +396,10 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     const propietario = obtenerSesion()?.id ?? null;
     if (propietario === usuarioId) return;
     usuarioId = propietario;
+    ultimoDetalle++;
+    cargaListado.limpiar();
+    cargaDetalle.limpiar();
+    estadoDetalle.textContent = "";
     controladorBusqueda?.abort();
     clearTimeout(temporizadorBusqueda);
     ultimaPeticion++;

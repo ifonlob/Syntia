@@ -1,4 +1,5 @@
 import { crearComprobandoId, obtenerTodos } from "./almacen.js";
+import { crearEstadoCarga } from "./estado-carga.js";
 import { obtenerSesion } from "./sesion.js";
 import {
   ErrorPeticion,
@@ -72,6 +73,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   const campoDescripcion = formulario.querySelector("#sintoma-descripcion");
   const boton = formulario.querySelector("button");
   const estado = formulario.querySelector(".formulario-sintomas__estado");
+  const cargaSintoma = crearEstadoCarga(estado, grupo, { signal });
   const campos = [campoNombre, campoCategoria];
   const camposTocados = new Set();
   const titulo = document.createElement("h1");
@@ -163,7 +165,7 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
 
       guardando = true;
       estado.dataset.error = "false";
-      estado.textContent = "Guardando el síntoma…";
+      const terminarCarga = cargaSintoma.iniciar("Guardando el síntoma…");
       enfocarEstadoDeFormulario(formulario, estado);
       grupo.disabled = true;
       actualizarBoton();
@@ -236,10 +238,13 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
               "No se ha podido guardar el síntoma. Inténtalo de nuevo."
             );
       } finally {
-        grupo.disabled = verificarSintoma;
+        terminarCarga();
         guardando = false;
-        actualizarBoton();
-        campoInvalido?.focus();
+        if (!signal?.aborted) {
+          grupo.disabled = verificarSintoma;
+          actualizarBoton();
+          campoInvalido?.focus();
+        }
       }
     },
     { signal }

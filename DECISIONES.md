@@ -295,3 +295,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Mantener el aviso dentro del router dejaría sin respuesta los fallos previos a su ejecución. Convertir todas las vistas en importaciones diferidas cambiaría el momento de carga de cada módulo y no cubriría por sí solo un fallo del módulo de entrada.
 - Consecuencias y limitaciones: El documento incorpora el marcado mínimo de emergencia. La acción recarga la URL actual; el aviso del router solo ofrece reintento para lecturas clasificadas como reintentables. Los formularios y los diarios conservan sus mecanismos locales.
 - Ayuda de la IA: Reprodujo el fallo bloqueando el módulo inicial y una dependencia, añadió pruebas de recuperación y aplicó los hallazgos de la revisión independiente al foco y a la navegación.
+
+## 2026-12-29 · #50 · Estados de carga ligados a cada operación
+
+- Elección: Reutilizar los avisos de las vistas para el spinner textual y visual; aplicar `aria-busy` solo al contenido que cambia. El finalizador corresponde a la operación que lo inició, y el desmontaje retira su estado.
+- Motivo del incremento: Hacer visible la espera y conservar el foco y el contexto sin duplicar anuncios ni perder borradores.
+- Alternativas consideradas: Un contador global de peticiones mezclaría las lecturas parciales y el envío de formularios. Un indicador con retraso artificial añadiría temporizadores y casos de cancelación. Se usa el ciclo de vida real de cada operación.
+- Consecuencias y limitaciones: El spinner es estático con movimiento reducido. No se altera el contrato de timeout ni la política de escrituras inciertas. El anuncio de una misma ráfaga de consultas puede mantenerse sin repetir idéntico texto.
+- Ayuda de la IA: Inventarió operaciones, reprodujo fallos con Playwright, contrastó los hallazgos de la auditoría y añadió regresiones de concurrencia, sesión y foco.

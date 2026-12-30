@@ -2,6 +2,7 @@ import { mostrarAvisoError } from "./aviso-error.js";
 import { montarContacto } from "./contacto.js";
 import { montarEvolucion } from "./evolucion.js";
 import { montarHistorial } from "./historial.js";
+import { crearEstadoCarga } from "./estado-carga.js";
 import { montarInicio } from "./inicio.js";
 import { obtenerFechaHoy } from "./validacion.js";
 import { montarLogin } from "./login.js";
@@ -38,12 +39,14 @@ const rutas = {
     acceso: "publica",
     claseBody: "pagina-contacto",
     montar: montarContacto,
+    cargaLocal: true,
   },
   "#/historial": {
     titulo: "Historial · Syntia",
     acceso: "privada",
     seccion: "historial",
     montar: montarHistorial,
+    cargaLocal: true,
   },
   "#/medicacion": {
     titulo: "Medicación · Syntia",
@@ -61,12 +64,14 @@ const rutas = {
     titulo: "Nuevo registro · Syntia",
     acceso: "privada",
     montar: montarNuevaEntrada,
+    cargaLocal: true,
   },
   "#/perfil": {
     titulo: "Mi perfil · Syntia",
     acceso: "privada",
     seccion: "perfil",
     montar: montarPerfil,
+    cargaLocal: true,
   },
   "#/sintomas": {
     titulo: "Síntomas · Syntia",
@@ -79,6 +84,7 @@ const rutas = {
     acceso: "privada",
     seccion: "evolucion",
     montar: montarEvolucion,
+    cargaLocal: true,
   },
 };
 
@@ -90,6 +96,7 @@ export const inicializarRouter = () => {
     ".bienvenida, .cuadricula-resumen, .pie-pagina"
   );
   if (!vista || !bloquesInicio.length) return;
+  const cargaRuta = crearEstadoCarga(estadoRuta, vista);
 
   let controlador;
   let token = 0;
@@ -207,7 +214,7 @@ export const inicializarRouter = () => {
     }
     vistaActual = null;
     rutaVigente = rutaCompleta;
-    estadoRuta.textContent = "";
+    cargaRuta.limpiar();
     if (!rutaCompleta || rutaCompleta === "#/" || rutaBase === "#/inicio") {
       mostrarInicio(conFoco);
       return;
@@ -228,6 +235,7 @@ export const inicializarRouter = () => {
         ? {
             ...definicion,
             acceso,
+            cargaLocal: true,
             seccion: "perfil",
             titulo: "Editar perfil · Syntia",
           }
@@ -248,7 +256,12 @@ export const inicializarRouter = () => {
           ? (ruta) => window.location.replace(ruta)
           : navegar,
     };
-    estadoRuta.textContent = `Cargando ${definicionEfectiva.titulo.split(" · ")[0]}…`;
+    const terminarCarga = definicionEfectiva.cargaLocal
+      ? () => {}
+      : cargaRuta.iniciar(
+          `Cargando ${definicionEfectiva.titulo.split(" · ")[0]}…`
+        );
+    signal.addEventListener("abort", terminarCarga, { once: true });
     let montaje;
     try {
       montaje =
@@ -258,7 +271,7 @@ export const inicializarRouter = () => {
     } catch (error) {
       if (miToken !== token || signal.aborted) return;
       controlador.abort();
-      estadoRuta.textContent = "";
+      terminarCarga();
       if (error instanceof ErrorPeticion && error.esCancelacion) return;
       console.error("No se pudo cargar la vista:", error);
       const esLectura =
@@ -286,7 +299,8 @@ export const inicializarRouter = () => {
       return;
     }
     if (miToken !== token || signal.aborted) return;
-    estadoRuta.textContent = "";
+    signal.removeEventListener("abort", terminarCarga);
+    terminarCarga();
     vistaActual =
       montaje?.puedeSalir || montaje?.bloqueado
         ? {
