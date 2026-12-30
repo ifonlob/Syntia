@@ -614,6 +614,7 @@ export const montarMedicacion = async (
     campoNombreNuevo.contenedor.hidden = !nuevo;
     campoNombreNuevo.control.disabled = !nuevo;
     campoDosis.control.readOnly = !nuevo;
+    campoDosis.control.required = nuevo;
     campoDosis.control.value = nuevo
       ? ""
       : (obtenerMedicamentoSeleccionado()?.dosisPrescritaTexto ?? "");

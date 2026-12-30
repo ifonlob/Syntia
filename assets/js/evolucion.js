@@ -478,7 +478,6 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
   );
   document.addEventListener(EVENTO_SESION, cargarSemana, { signal });
   cargarSemana();
-  grafica.montar();
   const observador = new ResizeObserver(() => {
     actualizarDesplazamiento();
   });

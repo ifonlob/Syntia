@@ -2,7 +2,7 @@ name: Accesibilidad
 
 on:
   pull_request:
-    branches: [hito5]
+    branches: [hito5, feat/54-semantica-contraste, feat/55-foco-teclado]
 
 permissions:
   contents: read
