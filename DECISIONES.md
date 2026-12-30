@@ -303,3 +303,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Un contador global de peticiones mezclaría las lecturas parciales y el envío de formularios. Un indicador con retraso artificial añadiría temporizadores y casos de cancelación. Se usa el ciclo de vida real de cada operación.
 - Consecuencias y limitaciones: El spinner es estático con movimiento reducido. No se altera el contrato de timeout ni la política de escrituras inciertas. El anuncio de una misma ráfaga de consultas puede mantenerse sin repetir idéntico texto.
 - Ayuda de la IA: Inventarió operaciones, reprodujo fallos con Playwright, contrastó los hallazgos de la auditoría y añadió regresiones de concurrencia, sesión y foco.
+
+## 2026-12-30 · #52 · Estados vacíos sin confundir presentación y datos
+
+- Elección: Reutilizar un componente de texto y acción, manteniendo en cada vista la clasificación del resultado, los controles de sesión y el anuncio de la transición.
+- Motivo del incremento: Distinguir resultados vacíos, datos insuficientes y errores, y orientar hacia una acción disponible en la pantalla.
+- Alternativas consideradas: Mantener mensajes aislados repetiría marcado y estilos. Un gestor global de estados asumiría contratos y acciones distintos de cada vista.
+- Consecuencias y limitaciones: El componente no valida respuestas ni controla peticiones. El catálogo inicial sigue siendo la fuente de categorías en Síntomas y la tabla sigue disponible aunque no haya gráfica.
+- Ayuda de la IA: Inventarió las vistas, reprodujo defectos con Playwright, implementó el componente y contrastó los resultados con la auditoría independiente.

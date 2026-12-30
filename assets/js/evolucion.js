@@ -1,4 +1,5 @@
 import { crearEstadoCarga } from "./estado-carga.js";
+import { crearEstadoVacio } from "./estado-vacio.js";
 import {
   obtenerAparicionesPorEntradas,
   obtenerEntradasPorPeriodo,
@@ -82,10 +83,13 @@ const prepararResumen = (panel) => {
 
   return {
     mostrar: ({ diasRegistrados, diasConDuplicados, medias }, diasSemana) => {
-      recuento.textContent = `${diasRegistrados} de ${diasSemana} días registrados`;
+      recuento.textContent = diasRegistrados
+        ? `${diasRegistrados} de ${diasSemana} días registrados`
+        : "";
       aviso.hidden = diasConDuplicados === 0;
-      mensaje.textContent =
-        diasConDuplicados === 1
+      mensaje.textContent = aviso.hidden
+        ? ""
+        : diasConDuplicados === 1
           ? "Hay registros duplicados en 1 día. Ese día cuenta como registrado, pero sus valores no se incluyen en las medias."
           : `Hay registros duplicados en ${diasConDuplicados} días. Esos días cuentan como registrados, pero sus valores no se incluyen en las medias.`;
 
@@ -284,6 +288,18 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
   const ayudaTabla = panel.querySelector(".evolucion__ayuda-tabla");
   const mostrarResumen = prepararResumen(panel);
   const estadoDatos = panel.querySelector(".evolucion__estado-datos");
+  const enlaceRegistro = document.createElement("a");
+  enlaceRegistro.href = "#/nuevo-registro";
+  enlaceRegistro.className = "enlace-texto";
+  enlaceRegistro.textContent = "Ir a Nuevo registro";
+  const semanaVacia = crearEstadoVacio(
+    "Puedes registrar un día desde el formulario.",
+    {
+      accion: enlaceRegistro,
+    }
+  );
+  semanaVacia.hidden = true;
+  estadoDatos.after(semanaVacia);
   const cargaSemana = crearEstadoCarga(estadoDatos, contenedorTabla, {
     signal,
   });
@@ -361,12 +377,15 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
   const mostrarModelo = (modelo, dias) => {
     mostrarResumen.mostrar(modelo.resumen, dias.length);
     mostrarDetalleDiario(tabla, dias, modelo);
-    grafica.actualizar(modelo, dias);
+    if (modelo.resumen.diasRegistrados) grafica.actualizar(modelo, dias);
+    else grafica.bloquear("No hay registros en esta semana.");
     contenedorTabla.scrollLeft = 0;
     actualizarDesplazamiento();
   };
 
   const limpiarDatosVisibles = () => {
+    if (semanaVacia.contains(document.activeElement)) anterior.focus();
+    semanaVacia.hidden = true;
     mostrarResumen.limpiar();
     tabla.tBodies[0].replaceChildren();
   };
@@ -421,7 +440,10 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
         fechas: dias.map(claveFechaLocal),
         hoy: hoyLocal,
       });
-      estadoDatos.textContent = "";
+      semanaVacia.hidden = modelo.resumen.diasRegistrados !== 0;
+      estadoDatos.textContent = semanaVacia.hidden
+        ? ""
+        : "No hay registros en esta semana.";
       mostrarModelo(modelo, dias);
     } catch (error) {
       if (!esIntentoValido(miIntento, usuarioId)) return;

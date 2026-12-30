@@ -229,10 +229,10 @@ export const validarVecesAlDia = (valor) => {
   return null;
 };
 
-const esFechaValida = (valor) => {
+export const esFechaValida = (valor) => {
   const patronFecha = /^\d{4}-\d{2}-\d{2}$/;
 
-  if (!patronFecha.test(valor)) return false;
+  if (typeof valor !== "string" || !patronFecha.test(valor)) return false;
 
   const [anio, mes, dia] = valor.split("-").map(Number);
   const fecha = new Date(anio, mes - 1, dia);

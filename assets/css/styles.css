@@ -2073,6 +2073,13 @@
     color: var(--text-secondary);
     font-size: 0.86rem;
   }
+  .estado-vacio__texto {
+    margin: 0;
+  }
+  .estado-vacio__accion {
+    margin-block-start: var(--space-3);
+    max-inline-size: 100%;
+  }
   .panel-vacio {
     display: grid;
     justify-items: start;

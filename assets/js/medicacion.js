@@ -2,6 +2,7 @@
 
 import { obtenerTodos, crearComprobandoId } from "./almacen.js";
 import { crearEstadoCarga } from "./estado-carga.js";
+import { crearEstadoVacio } from "./estado-vacio.js";
 import { MENSAJE_COMPROBAR_ENVIO, mensajeError } from "./peticiones.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
 import {
@@ -424,8 +425,22 @@ export const montarMedicacion = async (
     });
 
     if (vigentes.length === 0) {
+      const accion = crearElemento(
+        "button",
+        "boton boton--principal",
+        "Configurar un tratamiento"
+      );
+      accion.type = "button";
+      accion.addEventListener("click", () => campoMedicamento.control.focus(), {
+        signal,
+      });
       listado.append(
-        crearElemento("p", "estado-vacio", "No tienes tratamientos vigentes")
+        crearEstadoVacio(
+          tratamientosRegistrados.length
+            ? "No tienes tratamientos vigentes"
+            : "Todavía no hay tratamientos registrados.",
+          { accion }
+        )
       );
       return;
     }
