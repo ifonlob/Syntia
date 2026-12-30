@@ -351,3 +351,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Copiar y restaurar el archivo habitual puede perder datos si se interrumpe el proceso; usar otro archivo de disco exige una limpieza posterior. Un objeto en memoria descarta los cambios al terminar.
 - Consecuencias y limitaciones: Las escrituras de demostración persisten solo durante el proceso. Se conservan el middleware de integridad y los filtros de la interfaz; la sesión sigue siendo simulada.
 - Ayuda de la IA: Revisó el contrato, implementó la semilla y el arranque, y verificó los escenarios de error y aislamiento con Playwright y `json-server`.
+
+## 2026-12-30 · #61 · Persistencia real y matriz de acceso como regresiones
+
+- Elección: Añadir pruebas de acceso directo, sesión corrupta, recarga, filtros de fecha/orden, paginación completa, consola limpia y escritura por UI contra `json-server` real con reinicio.
+- Motivo del incremento: La batería interceptaba casi toda la API; el doble ya había ocultado comportamientos reales de `json-server` en H5-02.
+- Alternativas consideradas: Reintentar ante `ERR_NETWORK_CHANGED` ocultaría su causa sin confirmarla. Extender la aserción de consola a toda la suite mezclaría errores intencionales ya clasificados.
+- Consecuencias y limitaciones: La prueba real usa una copia temporal desechable y no toca el `db.json` de trabajo. El error de red del servidor estático local queda documentado sin cambios de recuperación.
+- Ayuda de la IA: Contrastó requisitos y cobertura, ejecutó sondas de auditoría y añadió las regresiones de los huecos confirmados.
