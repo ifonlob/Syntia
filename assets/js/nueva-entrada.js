@@ -968,12 +968,16 @@ export const montarNuevaEntrada = async (
     );
     if (!medicamento || tarjetasPuntuales.has(String(medicamento.id))) return;
 
-    crearTarjetaPuntual(medicamento);
+    const teniaFoco = document.activeElement === selectorPuntual;
+    const tarjeta = crearTarjetaPuntual(medicamento);
     medicacionModificada = true;
     actualizarSelectorPuntual();
     actualizarErroresTomas();
     actualizarSesion();
     avisoPuntual.textContent = `${medicamento.nombre} añadido a la entrada.`;
+    if (teniaFoco && selectorPuntual.disabled) {
+      tarjeta.querySelector('input[type="time"]').focus();
+    }
   });
 
   const actualizarSelectorSintomas = () => {
@@ -1058,8 +1062,10 @@ export const montarNuevaEntrada = async (
       (item) => String(item.id) === selectorSintomas.value
     );
     if (!sintoma) return;
-    anadirSintomaSeleccionado(sintoma);
+    const teniaFoco = document.activeElement === selectorSintomas;
+    const intensidad = anadirSintomaSeleccionado(sintoma);
     avisoSintomas.textContent = `${sintoma.nombre} añadido a la entrada.`;
+    if (teniaFoco && selectorSintomas.disabled) intensidad?.focus();
   });
 
   const valorNumerico = (campo) =>
@@ -1264,21 +1270,28 @@ export const montarNuevaEntrada = async (
     });
   });
 
-  botonComprobarAlta.addEventListener("click", async () => {
-    if (!formularioDisponible() || !altaNoConfirmada()) return;
-    const vigencia = comprobarVigencia();
+  const consultarYEnfocarResumen = async (vigencia) => {
     const fechaConsultada = fecha.value;
-    enfocarEstadoDeFormulario(formulario, estado);
-    await buscarEntradaExistente();
+    const consulta = buscarEntradaExistente();
+    const secuencia = secuenciaBusqueda;
+    await consulta;
     if (
       vigencia() &&
+      secuencia === secuenciaBusqueda &&
       fecha.value === fechaConsultada &&
       !resumen.hidden &&
-      !buscando
+      !buscando &&
+      document.activeElement === estado
     ) {
       tituloResumen.tabIndex = -1;
       tituloResumen.focus();
     }
+  };
+
+  botonComprobarAlta.addEventListener("click", () => {
+    if (!formularioDisponible() || !altaNoConfirmada()) return;
+    enfocarEstadoDeFormulario(formulario, estado);
+    void consultarYEnfocarResumen(comprobarVigencia());
   });
 
   botonCancelarEdicion.addEventListener("click", () => {
@@ -1600,12 +1613,7 @@ export const montarNuevaEntrada = async (
       enviando = false;
       if (!vigencia()) void reanudarVista();
       else if (volverABuscar) {
-        void buscarEntradaExistente().then(() => {
-          if (vigencia() && fecha.value === fechaIntento && !resumen.hidden) {
-            tituloResumen.tabIndex = -1;
-            tituloResumen.focus();
-          }
-        });
+        void consultarYEnfocarResumen(vigencia);
       } else actualizarSesion();
     }
   });

@@ -156,7 +156,7 @@ export const montarPerfil = async (
         estadoPerfil.textContent =
           "No se ha podido completar la eliminación. Puede que ya se haya eliminado parte de tu información; no se ha restaurado nada. Puedes intentarlo de nuevo.";
         botonDeBorrado.disabled = false;
-        botonDeBorrado.focus();
+        if (document.activeElement === estadoPerfil) botonDeBorrado.focus();
       } finally {
         terminarBorrado();
         document.removeEventListener(EVENTO_SESION, invalidarSiCambiaSesion);

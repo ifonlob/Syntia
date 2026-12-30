@@ -225,6 +225,9 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
   };
 
   const actualizarControles = () => {
+    if (totalPaginas === 0 && paginacion.contains(document.activeElement)) {
+      campoTexto.focus();
+    }
     paginacion.hidden = totalPaginas === 0;
     indicadorPagina.textContent = paginacion.hidden
       ? ""
@@ -379,7 +382,6 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
           : total === 1
             ? "1 registro"
             : `${total} registros`;
-      if (cambioPagina && !paginacion.hidden) indicadorPagina.focus();
     } catch (error) {
       if (!peticionVigente()) return;
 
@@ -400,10 +402,6 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
       if (!cambioPagina) {
         botonAnterior.disabled = true;
         botonSiguiente.disabled = true;
-      }
-      if (cambioPagina) {
-        if (!paginacion.hidden) indicadorPagina.focus();
-        else botonReintentar.focus();
       }
       botonReintentar.onclick = () => {
         titulo.tabIndex = -1;
@@ -432,6 +430,12 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
       resultados.replaceChildren();
     }
     botonReintentar.hidden = true;
+    if (
+      document.activeElement === botonAnterior ||
+      document.activeElement === botonSiguiente
+    ) {
+      indicadorPagina.focus();
+    }
     botonAnterior.disabled = true;
     botonSiguiente.disabled = true;
 
@@ -457,7 +461,11 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     clearTimeout(temporizadorBusqueda);
     ultimaPeticion++;
 
+    const focoAnterior = document.activeElement;
+    const recuperarFoco =
+      dialogo.contains(focoAnterior) || resultados.contains(focoAnterior);
     if (dialogo.open) dialogo.close();
+    if (propietario && recuperarFoco) campoTexto.focus();
     dialogo
       .querySelectorAll(
         "#fecha-detalle, .dialogo-detalles__valor, .dialogo-detalles__lista, #nota-personal-detalle"

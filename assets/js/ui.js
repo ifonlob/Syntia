@@ -317,13 +317,15 @@ export const cargarHistorial = (
     if (!entradaSeleccionada) return;
 
     const detalle = ++ultimoDetalle;
+    const focoAlPedir = document.activeElement;
     boton.setAttribute("aria-busy", "true");
     const disponible = await comprobarDetalle(entradaSeleccionada, boton);
     boton.removeAttribute("aria-busy");
     if (
       !disponible ||
       detalle !== ultimoDetalle ||
-      !historialListado.isConnected
+      !historialListado.isConnected ||
+      document.activeElement !== focoAlPedir
     ) {
       return;
     }

@@ -319,3 +319,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Cambiar toda la superficie de navegación afectaría a otros pares ya medidos. Forzar la paleta propia en alto contraste anularía la elección del sistema.
 - Consecuencias y limitaciones: Se conserva `aria-current`, el diseño en oscuro y la arquitectura de la SPA. La prueba mide el par realmente usado en la marca; no inspecciona todos los píxeles de la pantalla.
 - Ayuda de la IA: Contrastó las pruebas existentes con los estados nuevos y reprodujo ambos fallos antes de corregirlos.
+
+## 2026-12-30 · #55 · El resultado asíncrono respeta el foco que ya se movió
+
+- Elección: Comprobar el foco al iniciar y al terminar la navegación o la comprobación de detalle. En paginación, mover el foco al indicador antes de deshabilitar el botón.
+- Motivo del incremento: Una consulta tardía podía interrumpir la tabulación o dejar el foco en el documento durante la espera.
+- Alternativas consideradas: Enfocar siempre al recibir la respuesta roba el foco después de una acción del usuario. Suprimir todo traslado dejaría sin destino a quien activó la navegación o abrió un detalle y siguió esperando.
+- Consecuencias y limitaciones: El error de navegación usa el aviso de estado ya montado cuando no recibe foco. Las guardas de vista, sesión y escritura continúan independientes de la decisión de foco.
+- Ayuda de la IA: Reprodujo las pérdidas con peticiones retenidas y comprobó los destinos junto a los recorridos de teclado previos.
