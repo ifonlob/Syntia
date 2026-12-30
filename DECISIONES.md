@@ -311,3 +311,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Mantener mensajes aislados repetiría marcado y estilos. Un gestor global de estados asumiría contratos y acciones distintos de cada vista.
 - Consecuencias y limitaciones: El componente no valida respuestas ni controla peticiones. El catálogo inicial sigue siendo la fuente de categorías en Síntomas y la tabla sigue disponible aunque no haya gráfica.
 - Ayuda de la IA: Inventarió las vistas, reprodujo defectos con Playwright, implementó el componente y contrastó los resultados con la auditoría independiente.
+
+## 2026-12-30 · #54 · Marcas de navegación distinguibles en ambos temas
+
+- Elección: Reutilizar el acento existente para la franja de navegación en claro y subrayar la página actual con colores forzados.
+- Motivo del incremento: La franja distinguía el enlace activo con una forma, pero su contraste sobre el fondo activo quedaba por debajo de 3:1. En colores forzados el navegador elimina la sombra que dibuja la forma.
+- Alternativas consideradas: Cambiar toda la superficie de navegación afectaría a otros pares ya medidos. Forzar la paleta propia en alto contraste anularía la elección del sistema.
+- Consecuencias y limitaciones: Se conserva `aria-current`, el diseño en oscuro y la arquitectura de la SPA. La prueba mide el par realmente usado en la marca; no inspecciona todos los píxeles de la pantalla.
+- Ayuda de la IA: Contrastó las pruebas existentes con los estados nuevos y reprodujo ambos fallos antes de corregirlos.
