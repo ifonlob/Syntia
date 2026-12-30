@@ -327,3 +327,19 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Enfocar siempre al recibir la respuesta roba el foco después de una acción del usuario. Suprimir todo traslado dejaría sin destino a quien activó la navegación o abrió un detalle y siguió esperando.
 - Consecuencias y limitaciones: El error de navegación usa el aviso de estado ya montado cuando no recibe foco. Las guardas de vista, sesión y escritura continúan independientes de la decisión de foco.
 - Ayuda de la IA: Reprodujo las pérdidas con peticiones retenidas y comprobó los destinos junto a los recorridos de teclado previos.
+
+## 2026-12-30 · #56 · Sin desplazamiento al hover con movimiento reducido
+
+- Elección: Anular el `transform` de hover y activo en una única regla de la capa de componentes cuando se solicita movimiento reducido.
+- Motivo del incremento: Las duraciones ya eran cero mediante tokens, pero el desplazamiento instantáneo seguía aplicándose al pasar el puntero.
+- Alternativas consideradas: Reescribir cada bloque de hover duplicaría condiciones; situar la regla en la capa genérica perdía frente a las reglas de componentes, como demostró la regresión.
+- Consecuencias y limitaciones: Se conservan cambios de color, borde y sombra al hover. La regla no altera animaciones, ya limitadas a `no-preference`, ni la identidad visual.
+- Ayuda de la IA: Exploró orientación y anchos, midió duraciones y transformaciones computadas y reprodujo el desplazamiento antes de corregirlo.
+
+## 2026-12-30 · #56 · El modal desplaza solo su contenido
+
+- Elección: Convertir el diálogo abierto en columna flex, fijar su cabecera fuera del área desplazable y reservar margen de scroll en los campos de formulario.
+- Motivo del incremento: Al desplazar todo el diálogo desaparecía el botón de cerrar y el contorno de la región enfocada quedaba recortado. Al tabular hasta el borde inferior se perdía el contorno del campo.
+- Alternativas consideradas: Cabecera `position: sticky` seguiría dependiendo del scroll del diálogo. Reservar margen en todos los controles interfería con la barra lateral durante el recorrido de zoom.
+- Consecuencias y limitaciones: La región de contenido conserva su nombre, tabulador y desplazamiento interno. El margen no garantiza el perímetro completo si otro elemento superior lo tapa; las pruebas de zoom siguen cubriendo foco no oculto.
+- Ayuda de la IA: Reprodujo el recorte y la desaparición del cierre con Chromium y contrastó la corrección con los recorridos previos de teclado.
