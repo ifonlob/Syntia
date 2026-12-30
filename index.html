@@ -528,7 +528,7 @@
       id="dialogo-detalles"
       aria-labelledby="dialogo-detalles-titulo"
     >
-      <header class="dialogo-detalles__cabecera">
+      <div class="dialogo-detalles__cabecera">
         <section class="dialogo-detalles__identificacion">
           <h2 class="dialogo-detalles__titulo" id="dialogo-detalles-titulo">
             Detalles del registro
@@ -544,7 +544,7 @@
         >
           <span aria-hidden="true">&times;</span>
         </button>
-      </header>
+      </div>
 
       <div
         class="dialogo-detalles__contenido"
@@ -913,6 +913,7 @@
                 <p
                   class="campo-registro__error campo-registro__error--condiciones"
                   id="error-condiciones"
+                  aria-live="polite"
                 ></p>
               </section>
             </fieldset>
@@ -1051,7 +1052,8 @@
 
               <section class="campo-contacto">
                 <label class="campo-contacto__etiqueta" for="telefono-contacto">
-                  Teléfono <span class="campo-contacto__opcional">(opcional)</span>
+                  Teléfono
+                  <span class="campo-contacto__opcional" id="telefono-opcional">(opcional)</span>
                 </label>
                 <input
                   class="campo-contacto__control"

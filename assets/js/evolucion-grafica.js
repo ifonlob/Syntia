@@ -193,7 +193,8 @@ export const prepararGraficaEvolucion = (
 
   let grafica;
   let datos;
-  let mensajeCarga = "Cargando la gráfica…";
+  let mensajeCarga = null;
+  let errorCarga = false;
   let mensajeExterno = null;
   let lecturaDescartada = false;
 
@@ -232,7 +233,8 @@ export const prepararGraficaEvolucion = (
     }
 
     // Los datos de la semana ya disponen de su propio aviso.
-    estado.textContent = mensajeExterno ? mensajeCarga : mensaje;
+    estado.textContent = mensajeExterno ? "" : mensaje;
+    reintentar.hidden = Boolean(mensajeExterno) || !errorCarga;
     visualizacion.hidden = Boolean(mensaje);
     if (mensaje) ocultarLectura();
     if (grafica) {
@@ -272,7 +274,7 @@ export const prepararGraficaEvolucion = (
 
   const montar = async () => {
     if (!reintentar.hidden) controles[0].focus();
-    reintentar.hidden = true;
+    errorCarga = false;
     mensajeCarga = "Cargando la gráfica…";
     actualizarVisibilidad();
     const terminarCarga = cargaGrafica.iniciar(mensajeCarga);
@@ -297,8 +299,8 @@ export const prepararGraficaEvolucion = (
         error.name === "TimeoutError"
           ? "No se pudo cargar la gráfica a tiempo. Puedes consultar la tabla."
           : "No se pudo cargar la gráfica. Puedes consultar la tabla.";
+      errorCarga = true;
       actualizarVisibilidad();
-      reintentar.hidden = false;
     } finally {
       terminarCarga();
     }
@@ -347,7 +349,6 @@ export const prepararGraficaEvolucion = (
   );
 
   return {
-    montar,
     bloquear: (mensaje) => {
       mensajeExterno = mensaje;
       actualizarVisibilidad();
@@ -361,7 +362,8 @@ export const prepararGraficaEvolucion = (
           dias.map((dia) => dia.indicadores[clave].valor)
         ),
       };
-      actualizarDatos();
+      if (mensajeCarga === null) void montar();
+      else actualizarDatos();
     },
   };
 };

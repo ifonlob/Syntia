@@ -27,6 +27,12 @@ El umbral usado es 4,5:1 para texto normal, 3:1 para texto grande y para la señ
 
 El artefacto de H5-07 conserva las 42 ejecuciones de axe de la base: cero infracciones y 14 ejecuciones con `color-contrast` para revisión. Los 90 pares ya medidos en los degradados muestran mínimos de 4,63:1 y 4,58:1 para texto y de 3,16:1 y 4,46:1 para componentes, en claro y oscuro respectivamente. En la revisión manual de estilos computados se compusieron las paradas sobre los fondos para muestras adicionales: enlace del último registro 6,02:1 / 5,27:1, texto de sesión en Contacto 10,70:1 / 13,15:1, enlace de registro en Login 6,64:1 / 6,85:1 y enlace de ayuda en Registro 6,02:1 / 5,27:1. Son pares muestreados, incluido el peor fondo compuesto de cada muestra; los avisos de revisión se conservan en los artefactos.
 
+## Auditoría independiente y regresiones
+
+La auditoría en Chromium examinó formularios, errores, modal y gráfica con una API ficticia. La ayuda «Ej.: cansancio» del buscador usaba un gris de agente de usuario: **4,61:1 en claro y 3,15:1 en oscuro**; ahora usa el token de texto auxiliar y se comprueba en reposo, hover y foco. Se añadió contorno a los reintentos de Evolución: la silueta previa llegaba a **1,09:1** en claro. Las series y etiquetas de la gráfica conservan sus pares medidos. Las líneas de rejilla son auxiliares: las marcas, series, valores de ejes y tabla contienen la información.
+
+Playwright y el árbol de Chromium reprodujeron un teléfono simultáneamente opcional y obligatorio, una dosis de solo lectura anunciada como obligatoria y un `banner` dentro del diálogo. Se corrigieron los atributos nativos y el contenedor interno del modal. El error de condiciones de Registro ahora actualiza una región `polite` asociada al campo; el test confirma la descripción y el atributo, no el audio. Evolución solo solicita Chart.js después de obtener registros y oculta su aviso de error mientras no esté disponible la tabla de la semana: un fallo simultáneo ya no ofrece consultar una tabla sin filas. Se conserva la regresión de H5-06 que verifica la tabla y el reintento tras el timeout de Chart.js.
+
 ## Límites
 
 La suite automatizada y los árboles no equivalen a conformidad completa ni a una prueba auditiva. Orca 50.3 y Firefox están instalados, pero no se dispone del entorno aislado Xvfb/GeckoDriver usado en H5-02. El informe anterior conserva la evidencia de audición de esa versión; no se atribuye esa locución a este SHA.

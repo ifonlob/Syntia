@@ -30,6 +30,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   const campoNombre = formulario.elements.namedItem("nombre");
   const campoEmail = formulario.elements.namedItem("email");
   const campoTelefono = formulario.elements.namedItem("telefono");
+  const telefonoOpcional = formulario.querySelector("#telefono-opcional");
   const casillaPrefiereLlamada =
     formulario.elements.namedItem("prefiereLlamada");
   const campoMensaje = formulario.elements.namedItem("mensaje");
@@ -140,6 +141,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
 
   const actualizarBotonEnvio = () => {
     campoTelefono.required = casillaPrefiereLlamada.checked;
+    telefonoOpcional.hidden = campoTelefono.required;
     botonEnviar.disabled = enviando || campos.some(obtenerErrorCampo);
   };
 

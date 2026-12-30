@@ -1767,6 +1767,7 @@
   .evolucion__reintentar,
   .evolucion__reintentar-datos {
     justify-self: start;
+    border-color: var(--border-default);
   }
 
   .evolucion__detalle {
@@ -2070,6 +2071,10 @@
     background: var(--surface-card);
     color: var(--text-primary);
     font: inherit;
+  }
+  .historial__filtros input::placeholder {
+    color: var(--field-placeholder);
+    opacity: 1;
   }
   .estado-vacio {
     padding: var(--space-4);
