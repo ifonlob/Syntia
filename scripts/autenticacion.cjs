@@ -92,20 +92,34 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
     );
     if (!hostValido) return res.status(403).json({});
     const origen = req.headers.origin;
-    if (origen && origen !== `http://${req.headers.host}`)
-      return res.status(403).json({});
+    if (origen) {
+      let urlOrigen;
+      try {
+        urlOrigen = new URL(origen);
+      } catch {
+        return res.status(403).json({});
+      }
+      const puertoReal = String(req.socket.localPort ?? "");
+      if (
+        !["localhost", "127.0.0.1"].includes(urlOrigen.hostname) ||
+        urlOrigen.port !== puertoReal
+      )
+        return res.status(403).json({});
+    }
     const segura = req.protocol === "https" ? "; Secure" : "";
     const db = obtenerDb();
     const usuarios = db.get("usuarios");
 
     if (req.method === "POST" && req.path === "/registro") {
       if (!datosRegistroValidos(req.body)) return res.status(422).json({});
-      const { nombreUsuario, email, password, fechaNacimiento } = req.body;
+      const { email, password, fechaNacimiento } = req.body;
+      const nombreUsuario = req.body.nombreUsuario.trim();
       const ocupada = usuarios
         .some(
           (usuario) =>
             usuario.email?.toLowerCase() === email.toLowerCase() ||
-            usuario.nombreUsuario?.toLowerCase() === nombreUsuario.toLowerCase()
+            usuario.nombreUsuario?.trim().toLowerCase() ===
+              nombreUsuario.toLowerCase()
         )
         .value();
       if (ocupada) return res.status(409).json({});
@@ -127,7 +141,12 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
       const { email, password } = req.body ?? {};
       const usuario =
         typeof email === "string"
-          ? usuarios.find({ email }).value()
+          ? usuarios
+              .find(
+                (candidato) =>
+                  candidato.email?.toLowerCase() === email.toLowerCase()
+              )
+              .value()
           : undefined;
       const credencial = usuario ? credenciales.get(usuario.id) : undefined;
       let correcta = false;
@@ -217,10 +236,10 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
               usuario.id !== sesion.usuarioId &&
               ((req.body?.email &&
                 usuario.email?.toLowerCase() ===
-                  String(req.body.email).toLowerCase()) ||
+                  String(req.body.email).trim().toLowerCase()) ||
                 (req.body?.nombreUsuario &&
-                  usuario.nombreUsuario?.toLowerCase() ===
-                    String(req.body.nombreUsuario).toLowerCase()))
+                  usuario.nombreUsuario?.trim().toLowerCase() ===
+                    String(req.body.nombreUsuario).trim().toLowerCase()))
           )
           .value();
         if (ajeno) return res.status(409).json({});

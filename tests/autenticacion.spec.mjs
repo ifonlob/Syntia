@@ -1,3 +1,4 @@
+import { request } from "node:http";
 import { test, expect } from "@playwright/test";
 import demo from "../scripts/demostracion.cjs";
 
@@ -496,6 +497,60 @@ test("Auditoría: HEAD de lista solo cuenta lo propio y la sesión huérfana dej
         })
       ).status
     ).toBe(401);
+  });
+});
+
+test("Auditoría 2: nombre con espacios, login en mayúsculas y puerto real del origen", async () => {
+  await conDemo(async (origen) => {
+    const duplicado = await enviar(origen, "/api/auth/registro", {
+      ...cuenta,
+      nombreUsuario: "Demo Alba ",
+      email: "otra2@example.test",
+    });
+    expect(duplicado.status).toBe(409);
+
+    const loginMayusculas = await enviar(origen, "/api/auth/login", {
+      email: "ALBA@example.test",
+      password: "Demo-Alba-21",
+    });
+    expect(loginMayusculas.status).toBe(200);
+    const cookie = loginMayusculas.headers.get("set-cookie").split(";")[0];
+
+    const parche = await fetch(`${origen}/api/usuarios/demo-alba`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ nombreUsuario: "Demo Bruno " }),
+    });
+    expect(parche.status).toBe(409);
+
+    const puerto = new URL(origen).port;
+    const falso = await new Promise((resolver, rechazar) => {
+      const peticion = request(
+        {
+          host: "127.0.0.1",
+          port: puerto,
+          path: "/api/auth/login",
+          method: "POST",
+          headers: {
+            Host: "localhost:9999",
+            Origin: "http://localhost:9999",
+            "Content-Type": "application/json",
+          },
+        },
+        (respuesta) => {
+          respuesta.resume();
+          respuesta.on("end", () => resolver(respuesta.statusCode));
+        }
+      );
+      peticion.on("error", rechazar);
+      peticion.end(
+        JSON.stringify({
+          email: "alba@example.test",
+          password: "Demo-Alba-21",
+        })
+      );
+    });
+    expect(falso).toBe(403);
   });
 });
 
