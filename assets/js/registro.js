@@ -17,6 +17,7 @@ import {
   EVENTO_SESION,
   iniciarSesion,
   obtenerSesion,
+  permitirFlujoLegado,
   urlApi,
 } from "./sesion.js";
 import {
@@ -300,7 +301,7 @@ const montarFormularioRegistro = async (
             }),
             signal,
           });
-          if (respuesta.status === 404) {
+          if (respuesta.status === 404 && permitirFlujoLegado()) {
             // Sin endpoint de autenticación (desarrollo local), flujo anterior.
             altaPendiente ??= {
               ...datosPerfil,

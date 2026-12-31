@@ -299,6 +299,122 @@ test("Demo: las cuentas semilla pueden iniciar sesión con su contraseña fictic
   });
 });
 
+test("SPA: el login con contraseña vacía no alcanza el flujo heredado en la demo", async ({
+  page,
+}) => {
+  await conDemo(async (origen) => {
+    const usuariosPedidas = [];
+    page.on("request", (peticion) => {
+      if (peticion.url().includes("/api/usuarios"))
+        usuariosPedidas.push(peticion.url());
+    });
+    await page.goto(`${origen}/#/login`);
+    await page.getByLabel("Nombre de usuario").fill("Demo Alba");
+    await page.getByLabel("Correo electrónico").fill("alba@example.test");
+    await page.getByRole("button", { name: "Iniciar sesión" }).click();
+    await expect(page.locator("#estado-login")).toContainText("contraseña", {
+      timeout: 3000,
+    });
+    expect(page.url()).toContain("#/login");
+    expect(usuariosPedidas).toEqual([]);
+    expect(
+      await page.evaluate(() => sessionStorage.getItem("usuarioActivo"))
+    ).toBeNull();
+  });
+});
+
+test("Fallback: con cookie inexistente, válida, inválida o revocada, GET /usuarios nunca autentica", async () => {
+  await conDemo(async (origen) => {
+    const ruta =
+      "/api/usuarios?nombreUsuario=Demo+Alba&email=alba%40example.test";
+    const login = await enviar(origen, "/api/auth/login", {
+      email: "alba@example.test",
+      password: "Demo-Alba-21",
+    });
+    const valida = login.headers.get("set-cookie").split(";")[0];
+    for (const [nombre, cookie] of [
+      ["sin cookie", undefined],
+      ["válida (listado bloqueado)", valida],
+      ["inválida", "syntia_sesion=no-reconocida"],
+    ]) {
+      const respuesta = await fetch(origen + ruta, {
+        headers: cookie ? { Cookie: cookie } : {},
+      });
+      expect(respuesta.status, nombre).toBe(
+        nombre.startsWith("válida") ? 403 : 401
+      );
+      expect(respuesta.headers.get("set-cookie") ?? "", nombre).not.toContain(
+        "syntia_sesion="
+      );
+    }
+    const salida = await fetch(`${origen}/api/auth/logout`, {
+      method: "POST",
+      headers: { Cookie: valida },
+    });
+    expect(salida.status).toBe(200);
+    for (const nombre of ["revocada"]) {
+      const respuesta = await fetch(origen + ruta, {
+        headers: { Cookie: valida },
+      });
+      expect(respuesta.status, nombre).toBe(401);
+      expect(respuesta.headers.get("set-cookie") ?? "", nombre).not.toContain(
+        "syntia_sesion="
+      );
+    }
+  });
+});
+
+test("CSRF: un Origin ajeno no puede login, logout ni escribir aunque presente la cookie", async () => {
+  await conDemo(async (origen) => {
+    const loginAjeno = await fetch(`${origen}/api/auth/login`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Origin: "https://evil.example",
+      },
+      body: JSON.stringify({
+        email: "alba@example.test",
+        password: "Demo-Alba-21",
+      }),
+    });
+    expect(loginAjeno.status).toBe(403);
+    expect(loginAjeno.headers.get("set-cookie") ?? "").not.toContain(
+      "syntia_sesion="
+    );
+
+    const login = await enviar(origen, "/api/auth/login", {
+      email: "alba@example.test",
+      password: "Demo-Alba-21",
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+
+    const escrituraAjena = await fetch(`${origen}/api/entradasDiarias`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Cookie: cookie,
+        Origin: "https://evil.example",
+      },
+      body: JSON.stringify({
+        id: "csrf-entrada",
+        usuarioId: "demo-alba",
+        fecha: "2020-01-01",
+      }),
+    });
+    expect(escrituraAjena.status).toBe(403);
+
+    const logoutAjeno = await fetch(`${origen}/api/auth/logout`, {
+      method: "POST",
+      headers: { Cookie: cookie, Origin: "https://evil.example" },
+    });
+    expect(logoutAjeno.status).toBe(403);
+    const me = await fetch(`${origen}/api/auth/me`, {
+      headers: { Cookie: cookie },
+    });
+    expect(me.status).toBe(200);
+  });
+});
+
 test("Auth: el registro rechaza datos incompletos sin crear la cuenta", async () => {
   await conDemo(async (origen) => {
     for (const dato of [

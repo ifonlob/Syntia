@@ -8,6 +8,7 @@ import {
   EVENTO_SESION,
   iniciarSesion,
   obtenerSesion,
+  permitirFlujoLegado,
   urlApi,
 } from "./sesion.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
@@ -150,6 +151,14 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
       actualizarBloqueo(null);
 
       try {
+        if (!campoPassword?.value && !permitirFlujoLegado()) {
+          mostrarAviso(
+            estadoLogin,
+            "error",
+            "Introduce la contraseña de tu cuenta."
+          );
+          return;
+        }
         if (campoPassword?.value) {
           const respuesta = await fetch(`${urlApi()}/auth/login`, {
             method: "POST",
@@ -162,7 +171,7 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
             }),
             signal,
           });
-          if (respuesta.status !== 404) {
+          if (respuesta.status !== 404 || !permitirFlujoLegado()) {
             if (!respuesta.ok) {
               mostrarAviso(
                 estadoLogin,

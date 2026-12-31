@@ -10,6 +10,12 @@ export const urlApi = () =>
     ? new URL("/api", window.location.origin).href
     : "http://localhost:3000";
 
+// El flujo heredado solo existe contra la API de desarrollo sin
+// autenticación; en la demo (meta /api) nunca se alcanza.
+export const permitirFlujoLegado = () =>
+  globalThis.document?.querySelector('meta[name="syntia-api"]')?.content !==
+  "/api";
+
 export const EVENTO_SESION = "cambio-sesion";
 export const ANTES_DE_CERRAR = "antes-de-cerrar-sesion";
 

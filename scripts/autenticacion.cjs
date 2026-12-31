@@ -81,6 +81,11 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
   };
 
   const rutas = async (req, res) => {
+    // Defensa CSRF: un navegador siempre envía Origin en estas peticiones;
+    // solo se acepta el propio origen del servidor.
+    const origen = req.headers.origin;
+    if (origen && origen !== `http://${req.headers.host}`)
+      return res.status(403).json({});
     const db = obtenerDb();
     const usuarios = db.get("usuarios");
 
