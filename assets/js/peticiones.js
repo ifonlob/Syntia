@@ -373,5 +373,24 @@ export const obtenerTexto = async (url, { signal, timeoutMs } = {}) => {
   return texto;
 };
 
+// PATCH y DELETE no usan el diario de altas, pero perder la conexión
+// tampoco permite asegurar que el servidor descartara la escritura.
+export const escrituraPuedeLlegarTarde = ({ metodo, codigo, status }) =>
+  status === 202 ||
+  (["PATCH", "DELETE", "PUT"].includes(metodo) &&
+    (["red", "cancelada", "tiempo-espera", "respuesta-invalida"].includes(
+      codigo
+    ) ||
+      status >= 500));
+
+export const avisoEscrituraPendiente = (error) => {
+  if (error.codigo === "respuesta-invalida") return error.message;
+  const causa =
+    error.status === 503 || error.status === 502
+      ? "El servidor no está disponible en este momento. "
+      : "";
+  return causa + MENSAJE_RESULTADO_INCIERTO;
+};
+
 export const mensajeError = (error, porDefecto) =>
   error instanceof ErrorPeticion ? error.message : porDefecto;

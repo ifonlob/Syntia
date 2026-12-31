@@ -1,5 +1,6 @@
 "use strict";
 
+import { mostrarAviso } from "./aviso.js";
 import { obtenerTodos, crearComprobandoId } from "./almacen.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 import { crearEstadoVacio } from "./estado-vacio.js";
@@ -216,18 +217,22 @@ const crearFormularioMedicamento = (alGuardar, signal) => {
       formulario.reset();
       camposTocados.clear();
       campos.forEach((campo) => mostrarError(campo, null));
-      estado.textContent = "Medicamento guardado correctamente.";
+      mostrarAviso(estado, "success", "Medicamento guardado correctamente.");
     } catch (error) {
       if (signal?.aborted) return;
       verificarMedicamento = Boolean(error.resultadoIncierto);
       if (!verificarMedicamento) medicamentoPendiente = null;
       console.error("No se pudo guardar el medicamento:", error);
-      estado.textContent = verificarMedicamento
-        ? MENSAJE_COMPROBAR_ENVIO
-        : mensajeError(
-            error,
-            "No se ha podido guardar el medicamento. Inténtalo de nuevo."
-          );
+      mostrarAviso(
+        estado,
+        verificarMedicamento ? "warning" : "error",
+        verificarMedicamento
+          ? MENSAJE_COMPROBAR_ENVIO
+          : mensajeError(
+              error,
+              "No se ha podido guardar el medicamento. Inténtalo de nuevo."
+            )
+      );
     } finally {
       terminarCarga();
       enviando = false;
@@ -786,7 +791,11 @@ export const montarMedicacion = async (
         actualizarCamposHoras();
         camposTocados.clear();
         obtenerCampos().forEach((campo) => mostrarError(campo, null));
-        estadoFormulario.textContent = "Tratamiento guardado correctamente.";
+        mostrarAviso(
+          estadoFormulario,
+          "success",
+          "Tratamiento guardado correctamente."
+        );
       } catch (error) {
         if (signal?.aborted) return;
         verificarTratamiento =
@@ -800,14 +809,19 @@ export const montarMedicacion = async (
         const avisoParcial = medicamentoCreado
           ? "El medicamento se ha creado. "
           : "";
-        estadoFormulario.textContent =
+        mostrarAviso(
+          estadoFormulario,
+          verificarTratamiento || verificarMedicamentoNuevo || medicamentoCreado
+            ? "warning"
+            : "error",
           verificarTratamiento || verificarMedicamentoNuevo
             ? MENSAJE_COMPROBAR_ENVIO
             : avisoParcial +
-              mensajeError(
-                error,
-                "No se ha podido guardar el tratamiento. Inténtalo de nuevo."
-              );
+                mensajeError(
+                  error,
+                  "No se ha podido guardar el tratamiento. Inténtalo de nuevo."
+                )
+        );
       } finally {
         terminarCarga();
         enviando = false;

@@ -1,5 +1,6 @@
 "use strict";
 
+import { mostrarAviso } from "./aviso.js";
 import { obtenerPorId, eliminarCuenta } from "./almacen.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 import { cerrarSesion, EVENTO_SESION, obtenerSesion } from "./sesion.js";
@@ -55,8 +56,11 @@ export const montarPerfil = async (
 
     if (!usuarioId) {
       cargaPerfil.limpiar();
-      estadoSeccion.textContent =
-        "Inicia sesión para consultar, editar o eliminar tu perfil.";
+      mostrarAviso(
+        estadoSeccion,
+        "warning",
+        "Inicia sesión para consultar, editar o eliminar tu perfil."
+      );
       return;
     }
 
@@ -68,13 +72,16 @@ export const montarPerfil = async (
       if (!vigente()) return;
 
       console.error("No se pudo cargar el perfil:", error);
-      estadoSeccion.textContent =
+      mostrarAviso(
+        estadoSeccion,
+        "error",
         error.status === 404
           ? "No se ha encontrado la información de tu perfil."
           : mensajeError(
               error,
               "No se pudo cargar el perfil. Vuelve a intentarlo."
-            );
+            )
+      );
       const reintentar = document.createElement("button");
       reintentar.className = "boton boton--principal";
       reintentar.textContent = "Reintentar";
@@ -145,7 +152,7 @@ export const montarPerfil = async (
         if (error.cuentaInexistente) {
           const mensaje =
             "Tu cuenta ya no existe, pero no se ha podido confirmar la eliminación completa de tus datos.";
-          estadoPerfil.textContent = mensaje;
+          mostrarAviso(estadoPerfil, "warning", mensaje);
           window.alert(mensaje);
           if (!intentoValido()) return;
           cerrarSesion();
@@ -153,8 +160,11 @@ export const montarPerfil = async (
           return;
         }
 
-        estadoPerfil.textContent =
-          "No se ha podido completar la eliminación. Puede que ya se haya eliminado parte de tu información; no se ha restaurado nada. Puedes intentarlo de nuevo.";
+        mostrarAviso(
+          estadoPerfil,
+          "warning",
+          "No se ha podido completar la eliminación. Puede que ya se haya eliminado parte de tu información; no se ha restaurado nada. Puedes intentarlo de nuevo."
+        );
         botonDeBorrado.disabled = false;
         if (document.activeElement === estadoPerfil) botonDeBorrado.focus();
       } finally {

@@ -1,3 +1,4 @@
+import { mostrarAviso } from "./aviso.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 import {
   crearEntradaConSintomas,
@@ -412,15 +413,13 @@ export const montarNuevaEntrada = async (
     }
   };
 
-  const mostrarEstado = (mensaje, error = false) => {
-    estado.textContent = mensaje;
-    estado.dataset.error = String(error);
-  };
+  const mostrarEstado = (mensaje, tipo = "info") =>
+    mostrarAviso(estado, tipo, mensaje);
 
   const mostrarAltaNoConfirmada = (detalle = "") => {
     mostrarEstado(
       `No se pudo confirmar el resultado del envío. La entrada aún podría aparecer. Pulsa Comprobar fecha para consultar si existe.${detalle}`,
-      true
+      "warning"
     );
   };
 
@@ -429,7 +428,7 @@ export const montarNuevaEntrada = async (
     const borrador = editando ? " Se conserva el formulario." : "";
     mostrarEstado(
       `No se pudo confirmar la restauración. Hay una escritura sin confirmar que aún podría aplicarse.${borrador} Consulta la entrada en Historial antes de volver a editarla.`,
-      true
+      "warning"
     );
   };
 
@@ -452,10 +451,13 @@ export const montarNuevaEntrada = async (
     if (!entradaExistente) return;
     const { entrada, apariciones, tomas } = entradaExistente;
     tituloResumen.textContent = "Entrada existente";
-    avisoResumen.textContent =
+    mostrarAviso(
+      avisoResumen,
+      "warning",
       fechaBorradorEnConflicto === entrada.fecha
         ? "Ya existe una entrada para este día. Tu borrador se conserva. Revisa la entrada antes de editarla o elige otra fecha."
-        : "Ya existe una entrada para este día. Puedes editarla o elegir otra fecha.";
+        : "Ya existe una entrada para este día. Puedes editarla o elegir otra fecha."
+    );
     datosResumen.replaceChildren(
       ...[
         `Fecha: ${entrada.fecha}`,
@@ -503,8 +505,11 @@ export const montarNuevaEntrada = async (
 
   const mostrarResumenMultiple = () => {
     tituloResumen.textContent = "Varias entradas para este día";
-    avisoResumen.textContent =
-      "Hay más de una entrada para esta fecha. No se creará ni editará ninguna desde este formulario.";
+    mostrarAviso(
+      avisoResumen,
+      "warning",
+      "Hay más de una entrada para esta fecha. No se creará ni editará ninguna desde este formulario."
+    );
     limpiarResumen();
     resumen.hidden = false;
     botonHistorial.hidden = false;
@@ -644,7 +649,10 @@ export const montarNuevaEntrada = async (
       estadoBusqueda = "error";
       entradaExistente = null;
       terminarCarga();
-      mostrarEstado(mostrarResumenError(fechaConsultada, existeEntrada), true);
+      mostrarEstado(
+        mostrarResumenError(fechaConsultada, existeEntrada),
+        altaNoConfirmada() ? "warning" : "error"
+      );
       actualizarSesion();
       return false;
     } finally {
@@ -1309,7 +1317,7 @@ export const montarNuevaEntrada = async (
         recuperacionPendiente().tipo === "alta"
           ? "Hay una limpieza pendiente de esta cuenta. Pulsa Reintentar limpieza."
           : "Hay una restauración pendiente de esta cuenta. Pulsa Reintentar restauración.",
-        true
+        "warning"
       );
     } else if (restauracionNoConfirmada()) {
       mostrarRestauracionNoConfirmada();
@@ -1406,7 +1414,7 @@ export const montarNuevaEntrada = async (
         const operacion = esAlta ? "limpieza" : "restauración";
         mostrarEstado(
           `La ${operacion} sigue pendiente. Puede haber cambios parciales.${avisoEsperaRecuperacion(error)} No cierres esta vista y vuelve a pulsar Reintentar ${operacion}.`,
-          true
+          "warning"
         );
       }
     } finally {
@@ -1428,7 +1436,8 @@ export const montarNuevaEntrada = async (
               ? "Limpieza completada. Ya puedes volver a registrar una entrada."
               : editando
                 ? "La entrada se ha restaurado a su estado anterior. Se conserva el formulario."
-                : "La entrada se ha restaurado a su estado anterior."
+                : "La entrada se ha restaurado a su estado anterior.",
+            "success"
           );
       }
     }
@@ -1549,7 +1558,8 @@ export const montarNuevaEntrada = async (
       mostrarEstado(
         esEdicion
           ? "Cambios guardados correctamente."
-          : "Entrada guardada correctamente."
+          : "Entrada guardada correctamente.",
+        "success"
       );
       botonHistorial.hidden = false;
     } catch (error) {
@@ -1591,7 +1601,7 @@ export const montarNuevaEntrada = async (
             error.intentoPendiente
               ? `No se pudo terminar la limpieza. Puede haber datos parciales.${avisoEsperaRecuperacion(error.errorLimpieza)} No cierres esta vista y pulsa Reintentar limpieza.`
               : `No se ha podido guardar la entrada. Se completó la limpieza y se conserva el formulario.${aviso}`,
-            true
+            error.intentoPendiente ? "warning" : "error"
           );
         }
         return;
@@ -1606,7 +1616,7 @@ export const montarNuevaEntrada = async (
           : error.propiedadNoConfirmada
             ? "No se pudo confirmar que la entrada siga siendo tuya. No se han guardado cambios."
             : `No se han podido guardar los cambios. La entrada se ha restaurado y se conserva el formulario.${aviso}`,
-        true
+        error.intentoPendiente ? "warning" : "error"
       );
     } finally {
       terminarCarga();

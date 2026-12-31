@@ -1,3 +1,4 @@
+import { mostrarAviso } from "./aviso.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 import { crearEstadoVacio } from "./estado-vacio.js";
 import {
@@ -407,7 +408,11 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
     if (!usuarioId) {
       cargaSemana.limpiar();
       limpiarDatosVisibles();
-      estadoDatos.textContent = "Inicia sesión para consultar tu evolución.";
+      mostrarAviso(
+        estadoDatos,
+        "warning",
+        "Inicia sesión para consultar tu evolución."
+      );
       reintentarDatos.hidden = true;
       grafica.bloquear("Inicia sesión para consultar tu evolución.");
       return;
@@ -441,18 +446,24 @@ export const montarEvolucion = (contenedor, { signal: signalExterna } = {}) => {
         hoy: hoyLocal,
       });
       semanaVacia.hidden = modelo.resumen.diasRegistrados !== 0;
-      estadoDatos.textContent = semanaVacia.hidden
-        ? ""
-        : "No hay registros en esta semana.";
+      mostrarAviso(
+        estadoDatos,
+        "info",
+        semanaVacia.hidden ? "" : "No hay registros en esta semana."
+      );
       mostrarModelo(modelo, dias);
     } catch (error) {
       if (!esIntentoValido(miIntento, usuarioId)) return;
       console.error("No se pudieron cargar los registros de evolución:", error);
       limpiarDatosVisibles();
-      estadoDatos.textContent = `${mensajeError(
-        error,
-        "No se pudieron cargar tus registros. Vuelve a intentarlo."
-      )} Tus datos no se han modificado.`;
+      mostrarAviso(
+        estadoDatos,
+        "error",
+        `${mensajeError(
+          error,
+          "No se pudieron cargar tus registros. Vuelve a intentarlo."
+        )} Tus datos no se han modificado.`
+      );
       reintentarDatos.hidden = false;
       grafica.bloquear("No se pudieron cargar tus registros.");
     } finally {

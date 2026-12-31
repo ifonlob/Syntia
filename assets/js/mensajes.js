@@ -1,8 +1,13 @@
 "use strict";
 
+import { mostrarAviso } from "./aviso.js";
 import { obtenerTodos, borrar } from "./almacen.js";
 import { crearEstadoCarga } from "./estado-carga.js";
-import { mensajeError } from "./peticiones.js";
+import {
+  escrituraPuedeLlegarTarde,
+  avisoEscrituraPendiente,
+  mensajeError,
+} from "./peticiones.js";
 import { cargarMensajes, hacerAnunciable } from "./ui.js";
 import { obtenerSesion } from "./sesion.js";
 
@@ -61,13 +66,19 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
         await borrar("mensajes", id);
       } catch (error) {
         if (signal?.aborted) return;
-        estadoSeccion.textContent =
-          error.status === 404
-            ? "El mensaje ya no existe. Recarga la página para actualizar el listado."
-            : mensajeError(
-                error,
-                "No se ha podido borrar el mensaje. Inténtalo de nuevo."
-              );
+        const pendiente = escrituraPuedeLlegarTarde(error);
+        mostrarAviso(
+          estadoSeccion,
+          pendiente ? "warning" : "error",
+          pendiente
+            ? avisoEscrituraPendiente(error)
+            : error.status === 404
+              ? "El mensaje ya no existe. Recarga la página para actualizar el listado."
+              : mensajeError(
+                  error,
+                  "No se ha podido borrar el mensaje. Inténtalo de nuevo."
+                )
+        );
         botonesBorrar.forEach((boton) => (boton.disabled = false));
         if (document.activeElement === estadoSeccion) botonBorrar.focus();
         return;
@@ -78,7 +89,7 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
       if (signal?.aborted) return;
       mensajes = mensajes.filter((mensaje) => String(mensaje.id) !== id);
       cargarMensajes(listado, mensajes);
-      estadoSeccion.textContent = "Mensaje borrado.";
+      mostrarAviso(estadoSeccion, "success", "Mensaje borrado.");
       if (document.activeElement === estadoSeccion) {
         const restantes = listado.querySelectorAll(selectorBorrar);
         const vecino = restantes[Math.min(indice, restantes.length - 1)];

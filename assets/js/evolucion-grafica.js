@@ -1,3 +1,4 @@
+import { mostrarAviso } from "./aviso.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 import { TIEMPO_ESPERADO_MS } from "./peticiones.js";
 
@@ -233,7 +234,11 @@ export const prepararGraficaEvolucion = (
     }
 
     // Los datos de la semana ya disponen de su propio aviso.
-    estado.textContent = mensajeExterno ? "" : mensaje;
+    mostrarAviso(
+      estado,
+      errorCarga ? "error" : "info",
+      mensajeExterno ? "" : mensaje
+    );
     reintentar.hidden = Boolean(mensajeExterno) || !errorCarga;
     visualizacion.hidden = Boolean(mensaje);
     if (mensaje) ocultarLectura();

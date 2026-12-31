@@ -1,5 +1,6 @@
 "use strict";
 
+import { mostrarAviso } from "./aviso.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 
 import {
@@ -13,7 +14,12 @@ import {
 
 import { crearComprobandoId, obtenerPorId, actualizar } from "./almacen.js";
 import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
-import { MENSAJE_COMPROBAR_ENVIO, mensajeError } from "./peticiones.js";
+import {
+  escrituraPuedeLlegarTarde,
+  avisoEscrituraPendiente,
+  MENSAJE_COMPROBAR_ENVIO,
+  mensajeError,
+} from "./peticiones.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
 
 const montarFormularioRegistro = async (
@@ -60,7 +66,11 @@ const montarFormularioRegistro = async (
     cargaRegistro.limpiar();
     formulario.reset();
     bloquearFormulario(true);
-    estadoRegistro.textContent = "Inicia sesión para editar tu perfil.";
+    mostrarAviso(
+      estadoRegistro,
+      "warning",
+      "Inicia sesión para editar tu perfil."
+    );
     return false;
   };
 
@@ -84,8 +94,11 @@ const montarFormularioRegistro = async (
     } catch (error) {
       if (signal?.aborted || !comprobarSesionEdicion()) return;
       if (error.status !== 404) throw error;
-      estadoRegistro.textContent =
-        "No se ha encontrado el usuario que quieres editar.";
+      mostrarAviso(
+        estadoRegistro,
+        "error",
+        "No se ha encontrado el usuario que quieres editar."
+      );
       return;
     } finally {
       terminarCarga();
@@ -287,14 +300,22 @@ const montarFormularioRegistro = async (
         verificarAlta = !modoEdicion && Boolean(error.resultadoIncierto);
         if (!verificarAlta) altaPendiente = null;
         console.error("No se pudo guardar el perfil:", error);
-        estadoRegistro.textContent = verificarAlta
-          ? MENSAJE_COMPROBAR_ENVIO
-          : mensajeError(
-              error,
-              modoEdicion
-                ? "No se han podido guardar los cambios. Inténtalo de nuevo."
-                : "No se ha podido crear la cuenta. Inténtalo de nuevo."
-            );
+        const edicionPendiente =
+          modoEdicion && escrituraPuedeLlegarTarde(error);
+        mostrarAviso(
+          estadoRegistro,
+          verificarAlta || edicionPendiente ? "warning" : "error",
+          edicionPendiente
+            ? avisoEscrituraPendiente(error)
+            : verificarAlta
+              ? MENSAJE_COMPROBAR_ENVIO
+              : mensajeError(
+                  error,
+                  modoEdicion
+                    ? "No se han podido guardar los cambios. Inténtalo de nuevo."
+                    : "No se ha podido crear la cuenta. Inténtalo de nuevo."
+                )
+        );
         bloquearFormulario(false);
         actualizarBotonEnvio();
         return;
@@ -309,8 +330,11 @@ const montarFormularioRegistro = async (
         iniciarSesion(usuarioGuardado);
       } catch (error) {
         console.error("No se pudo guardar la sesión:", error);
-        estadoRegistro.textContent =
-          "Los datos se han guardado, pero no se pudo actualizar la sesión. Puedes volver a intentarlo.";
+        mostrarAviso(
+          estadoRegistro,
+          "warning",
+          "Los datos se han guardado, pero no se pudo actualizar la sesión. Puedes volver a intentarlo."
+        );
         verificarAlta = !modoEdicion;
         bloquearFormulario(false);
         actualizarBotonEnvio();
@@ -320,9 +344,13 @@ const montarFormularioRegistro = async (
       if (!modoEdicion) limpiarFormulario();
       altaPendiente = null;
       verificarAlta = false;
-      estadoRegistro.textContent = modoEdicion
-        ? "Tu perfil se ha actualizado correctamente. Redirigiendo..."
-        : "Tu cuenta se ha creado correctamente. Redirigiendo...";
+      mostrarAviso(
+        estadoRegistro,
+        "success",
+        modoEdicion
+          ? "Tu perfil se ha actualizado correctamente. Redirigiendo..."
+          : "Tu cuenta se ha creado correctamente. Redirigiendo..."
+      );
 
       const temporizador = setTimeout(() => {
         if (obtenerSesion()?.id !== String(usuarioGuardado.id)) return;

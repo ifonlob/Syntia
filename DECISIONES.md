@@ -375,3 +375,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Un solo README con todos los resultados reduciría saltos pero mezclaría instrucciones duraderas con hashes y verificaciones de cada PR. Interpretar las referencias a la Parte 3 como si fueran el enunciado impediría comprobar requisitos que no están disponibles.
 - Consecuencias y limitaciones: Las cuestiones de Langfuse y de la Parte 3 quedan explícitamente abiertas. El SHA verificado de H5-14 y el resultado de su CI se registran en su PR para que el informe versionado no tenga que referenciar su propio commit.
 - Ayuda de la IA: Contrastó las instrucciones con scripts y código, corrigió el alcance atribuido a la regresión de consola y reunió las evidencias del hito.
+
+## 2026-12-31 · #68 · Clasificación de los avisos según el resultado
+
+- Elección: La vista pasa el tipo y el texto a `mostrarAviso`. El CSS usa `data-aviso` y los tokens de estado. La carga conserva su finalizador y el spinner. La presentación de una escritura pendiente comparte el criterio de llegada tardía de las compensaciones.
+- Motivo expresado por la estudiante: Distinguir errores, información, incertidumbre y confirmaciones sin depender solo del color ni mostrar éxito prematuramente.
+- Alternativas consideradas: Clasificar por palabras depende de la redacción; asignar colores dentro de cada vista duplica las reglas para cada tema.
+- Consecuencias y limitaciones: La vista debe elegir explícitamente la categoría. El navegador controla el aspecto de las confirmaciones nativas. La incertidumbre de una escritura no se resuelve por cambiar el aviso ni se reenvía automáticamente.
+- Ayuda de la IA: Reprodujo los fallos, adaptó componentes, contrastó la demo y añadió pruebas, capturas e informe.

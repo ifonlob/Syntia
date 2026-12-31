@@ -1,5 +1,6 @@
 import {
   ErrorPeticion,
+  escrituraPuedeLlegarTarde,
   leerJson,
   solicitarRespuesta,
   liberarRespuesta,
@@ -583,16 +584,6 @@ export const eliminarCuenta = async (usuarioId, sesionValida) => {
     throw error;
   }
 };
-
-// Una pasarela puede responder antes de que el servidor termine la escritura.
-const escrituraPuedeLlegarTarde = (error) =>
-  error.status === 202 ||
-  (["PATCH", "PUT", "DELETE"].includes(error.metodo) &&
-    (error.codigo === "red" ||
-      error.codigo === "cancelada" ||
-      error.codigo === "tiempo-espera" ||
-      error.codigo === "respuesta-invalida" ||
-      error.status >= 500));
 
 // Conserva las operaciones fallidas y recuerda si una compensación no es definitiva.
 export const restaurarIntentoEdicion = async (intento, sesionValida) => {
