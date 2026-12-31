@@ -1,0 +1,190 @@
+{
+  "consola": [
+    {
+      "tipo": "error",
+      "texto": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)"
+    },
+    {
+      "tipo": "error",
+      "texto": "No se pudo cargar el historial: ErrorPeticion: El servidor no está disponible en este momento. Vuelve a intentarlo.\n    at errorHttp (http://127.0.0.1:36997/assets/js/peticiones.js:106:10)\n    at solicitarRespuesta (http://127.0.0.1:36997/assets/js/peticiones.js:287:11)\n    at async obtenerPagina (http://127.0.0.1:36997/assets/js/almacen.js:72:21)\n    at async actualizarListado (http://127.0.0.1:36997/assets/js/historial.js:281:35)\n    at async Object.montarHistorial [as montar] (http://127.0.0.1:36997/assets/js/historial.js:521:3)\n    at async resolverRuta (http://127.0.0.1:36997/assets/js/router.js:277:13)"
+    }
+  ],
+  "red": [
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/usuarios?nombreUsuario=Demo+Alba&email=alba%40example.test",
+      "inicio": 11074.143985,
+      "estado": 200,
+      "duracionMs": 13
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/entradasDiarias?usuarioId=demo-alba&fecha_lte=2026-12-30&_sort=fecha%2Cid&_order=desc%2Casc&usuarioId_ne=",
+      "inicio": 11074.160601,
+      "estado": 200,
+      "duracionMs": 5
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/aparicionesSintomas?entradaId=demo-alba-entrada-1",
+      "inicio": 11074.168489,
+      "estado": 200,
+      "duracionMs": 4
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/entradasDiarias?usuarioId=demo-alba&fecha=2026-12-30&usuarioId_ne=",
+      "inicio": 11074.260937,
+      "estado": 200,
+      "duracionMs": 10
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/definicionesSintomas",
+      "inicio": 11074.271726,
+      "estado": 200,
+      "duracionMs": 4
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/tratamientos",
+      "inicio": 11074.271981,
+      "estado": 200,
+      "duracionMs": 4
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/medicamentos",
+      "inicio": 11074.272188,
+      "estado": 200,
+      "duracionMs": 4
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/entradasDiarias?usuarioId=demo-alba&fecha=2026-12-30&usuarioId_ne=",
+      "inicio": 11074.335016,
+      "estado": 200,
+      "duracionMs": 6
+    },
+    {
+      "metodo": "POST",
+      "url": "http://127.0.0.1:36997/api/entradasDiarias",
+      "inicio": 11074.34219,
+      "estado": 201,
+      "duracionMs": 12
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/entradasDiarias?usuarioId=demo-alba&_sort=fecha%2Cid&_order=desc%2Casc&_page=1&_limit=10&usuarioId_ne=",
+      "inicio": 11074.370006,
+      "estado": 503,
+      "duracionMs": 5
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/entradasDiarias?usuarioId=demo-alba&_sort=fecha%2Cid&_order=desc%2Casc&_page=1&_limit=10&usuarioId_ne=",
+      "inicio": 11074.445299,
+      "estado": 200,
+      "duracionMs": 12
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/definicionesSintomas",
+      "inicio": 11074.459301,
+      "estado": 200,
+      "duracionMs": 5
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/medicamentos",
+      "inicio": 11074.459455,
+      "estado": 200,
+      "duracionMs": 6
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/aparicionesSintomas?entradaId=entrada-ee5d7243-1be6-491b-9650-07f39b89b94b&entradaId=demo-alba-entrada-1&entradaId=demo-alba-entrada-2&entradaId=demo-alba-entrada-3&entradaId=demo-alba-entrada-4&entradaId=demo-alba-entrada-5&entradaId=demo-alba-entrada-6&entradaId=demo-alba-entrada-7&entradaId=demo-alba-entrada-8&entradaId=demo-alba-entrada-9",
+      "inicio": 11074.459599,
+      "estado": 200,
+      "duracionMs": 6
+    },
+    {
+      "metodo": "GET",
+      "url": "http://127.0.0.1:36997/api/tomasMedicacion?entradaId=entrada-ee5d7243-1be6-491b-9650-07f39b89b94b&entradaId=demo-alba-entrada-1&entradaId=demo-alba-entrada-2&entradaId=demo-alba-entrada-3&entradaId=demo-alba-entrada-4&entradaId=demo-alba-entrada-5&entradaId=demo-alba-entrada-6&entradaId=demo-alba-entrada-7&entradaId=demo-alba-entrada-8&entradaId=demo-alba-entrada-9",
+      "inicio": 11074.459702,
+      "estado": 200,
+      "duracionMs": 6
+    }
+  ],
+  "sources": {
+    "funcion": "solicitarRespuesta",
+    "archivo": "peticiones.js",
+    "linea": 251,
+    "pila": [
+      {
+        "funcion": "solicitarRespuesta",
+        "archivo": "peticiones.js",
+        "linea": 251
+      },
+      {
+        "funcion": "solicitar",
+        "archivo": "almacen.js",
+        "linea": 40
+      },
+      {
+        "funcion": "obtenerTodos",
+        "archivo": "almacen.js",
+        "linea": 67
+      },
+      {
+        "funcion": "formulario.addEventListener.signal.signal",
+        "archivo": "login.js",
+        "linea": 138
+      }
+    ],
+    "variableUrl": "http://127.0.0.1:36997/api/usuarios?nombreUsuario=Demo+Alba&email=alba%40example.test",
+    "paso": {
+      "funcion": "solicitarRespuesta",
+      "archivo": "peticiones.js",
+      "linea": 252,
+      "motivo": "step"
+    }
+  },
+  "aplicacion": {
+    "sessionStorage": {
+      "clave": "{\"id\":\"demo-alba\",\"nombreUsuario\":\"Demo Alba\"}",
+      "claves": [
+        "usuarioActivo"
+      ]
+    },
+    "trasSalir": {
+      "clave": null,
+      "claves": []
+    }
+  },
+  "escritura": {
+    "estado": 201,
+    "payload": {
+      "horasSueno": 7,
+      "nivelEnergia": 6,
+      "nivelEstres": 4,
+      "notas": "",
+      "fecha": "2026-12-30",
+      "creadoEn": "2026-12-30T11:00:00.000Z",
+      "actualizadoEn": "2026-12-30T11:00:00.000Z",
+      "usuarioId": "demo-alba",
+      "id": "entrada-ee5d7243-1be6-491b-9650-07f39b89b94b"
+    },
+    "respuesta": {
+      "horasSueno": 7,
+      "nivelEnergia": 6,
+      "nivelEstres": 4,
+      "notas": "",
+      "fecha": "2026-12-30",
+      "creadoEn": "2026-12-30T11:00:00.000Z",
+      "actualizadoEn": "2026-12-30T11:00:00.000Z",
+      "usuarioId": "demo-alba",
+      "id": "entrada-ee5d7243-1be6-491b-9650-07f39b89b94b"
+    }
+  }
+}

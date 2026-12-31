@@ -8,3 +8,5 @@ package-lock.json
 *.min.css
 playwright-report/
 test-results/
+# Evidencias generadas por tests/devtools.spec.mjs; no reformatear entre ejecuciones.
+docs/evidencias-h5-13/devtools.json
