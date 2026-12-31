@@ -8,6 +8,7 @@ import { preparar } from "./datos.mjs";
 const requireCjs = createRequire(import.meta.url);
 const jsonServer = requireCjs("json-server");
 const protegerRegistros = requireCjs("../borrado-registros.cjs");
+const crearAutenticacion = requireCjs("../scripts/autenticacion.cjs");
 
 const privadas = [
   "inicio",
@@ -207,7 +208,23 @@ test("Una escritura por UI persiste en disco tras reiniciar json-server real", a
       app.get("/assets/*", (req, res) =>
         res.sendFile(req.params[0], { root: "assets", dotfiles: "deny" })
       );
-      app.use("/api", jsonServer.bodyParser, protegerRegistros, api);
+      const autenticacion = crearAutenticacion(
+        () => api.db,
+        [{ usuarioId: "real", password: "Ficticio-21" }]
+      );
+      app.use(
+        "/api/auth",
+        jsonServer.bodyParser,
+        requireCjs("../scripts/error-json.cjs"),
+        autenticacion
+      );
+      app.use(
+        "/api",
+        jsonServer.bodyParser,
+        autenticacion.proteger,
+        protegerRegistros,
+        api
+      );
       const servidor = app.listen(0, "127.0.0.1");
       servidor.once("error", rechazar);
       servidor.once("listening", () => resolver(servidor));
@@ -221,6 +238,7 @@ test("Una escritura por UI persiste en disco tras reiniciar json-server real", a
     await page.goto(`${origen}/#/login`);
     await page.getByLabel("Nombre de usuario").fill("Prueba Real");
     await page.getByLabel("Correo electrónico").fill("real@example.test");
+    await page.getByLabel("Contraseña").fill("Ficticio-21");
     await page.getByRole("button", { name: "Iniciar sesión" }).press("Enter");
     await expect(page).toHaveURL(/#\/inicio$/);
   };
