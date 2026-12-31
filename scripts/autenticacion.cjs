@@ -132,6 +132,16 @@ module.exports = (obtenerDb) => {
       return res.status(200).json(publica(usuario));
     }
 
+    if (req.method === "POST" && req.path === "/logout") {
+      if (!sesionActual(req)) return res.status(401).json({});
+      sesiones.delete(leerCookieSesion(req));
+      res.set(
+        "Set-Cookie",
+        "syntia_sesion=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0"
+      );
+      return res.status(200).json({});
+    }
+
     if (req.method === "GET" && req.path === "/me") {
       const sesion = sesionActual(req);
       const usuario = sesion

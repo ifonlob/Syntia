@@ -103,6 +103,49 @@ test("Auth: el login correcto emite cookie HttpOnly y /me devuelve solo la ident
   });
 });
 
+test("Auth: el logout revoca solo esa sesión y limpia la cookie", async () => {
+  await conDemo(async (origen) => {
+    expect((await enviar(origen, "/api/auth/registro", cuenta)).status).toBe(
+      201
+    );
+    const login = async () =>
+      (
+        await enviar(origen, "/api/auth/login", {
+          email: cuenta.email,
+          password: cuenta.password,
+        })
+      ).headers
+        .get("set-cookie")
+        .split(";")[0];
+    const primera = await login();
+    const segunda = await login();
+    expect(segunda).not.toBe(primera);
+
+    const sinSesion = await fetch(`${origen}/api/auth/logout`, {
+      method: "POST",
+    });
+    expect(sinSesion.status).toBe(401);
+
+    const salida = await fetch(`${origen}/api/auth/logout`, {
+      method: "POST",
+      headers: { Cookie: primera },
+    });
+    expect(salida.status).toBe(200);
+    expect(await salida.json()).toEqual({});
+    expect(salida.headers.get("set-cookie") ?? "").toContain("Max-Age=0");
+
+    const reutilizada = await fetch(`${origen}/api/auth/me`, {
+      headers: { Cookie: primera },
+    });
+    expect(reutilizada.status).toBe(401);
+
+    const otraSesion = await fetch(`${origen}/api/auth/me`, {
+      headers: { Cookie: segunda },
+    });
+    expect(otraSesion.status).toBe(200);
+  });
+});
+
 test("Auth: el registro rechaza datos incompletos sin crear la cuenta", async () => {
   await conDemo(async (origen) => {
     for (const dato of [
