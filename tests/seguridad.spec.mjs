@@ -10,6 +10,26 @@ import { preparar } from "./datos.mjs";
 
 const texto = `Peña & O'Neil «<b>día</b>»`;
 
+test("Demo: los errores de recursos son genéricos y no filtran rutas ni trazas", async () => {
+  await conDemo(async (origen) => {
+    for (const ruta of ["/assets/%2e%2e%2fdb.json", "/ruta-inexistente"]) {
+      const respuesta = await fetch(origen + ruta);
+      const cuerpo = await respuesta.text();
+      expect(respuesta.status, ruta).toBeGreaterThanOrEqual(400);
+      expect(respuesta.status, ruta).toBeLessThan(500);
+      expect(respuesta.headers.get("content-type"), ruta).toContain(
+        "application/json"
+      );
+      expect(JSON.parse(cuerpo), ruta).toEqual({});
+      expect(cuerpo, ruta).not.toContain("node_modules");
+      expect(cuerpo, ruta).not.toMatch(/\n\s+at\s/);
+      expect(cuerpo, ruta).not.toContain("/tmp/opencode");
+    }
+    const valido = await fetch(`${origen}/assets/css/styles.css`);
+    expect(valido.status).toBe(200);
+  });
+});
+
 test("Sesión: los mensajes sin propietario no corresponden a un ID textual", async ({
   page,
 }) => {

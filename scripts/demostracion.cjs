@@ -203,6 +203,9 @@ const arrancarDemostracion = async ({
     require("./error-json.cjs"),
     api
   );
+  // Fuera de /api también se evita el HTML de diagnóstico por defecto.
+  servidor.use((_req, res) => res.status(404).json({}));
+  servidor.use(require("./error-json.cjs"));
   return new Promise((resolver, rechazar) => {
     const http = servidor.listen(puerto, "127.0.0.1");
     http.once("error", rechazar);
