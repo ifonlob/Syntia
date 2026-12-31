@@ -10,6 +10,7 @@ import {
   validarNombreMedicamento,
   validarDosisMedicamento,
   validarVecesAlDia,
+  MAX_HORAS_PAUTA,
   validarHoraToma,
   validarFechaInicioTratamiento,
   validarVigenciaTratamiento,
@@ -321,6 +322,7 @@ export const montarMedicacion = async (
     tipo: "number",
   });
   campoVeces.control.min = "1";
+  campoVeces.control.max = String(MAX_HORAS_PAUTA);
   campoVeces.control.step = "1";
   campoVeces.control.inputMode = "numeric";
 

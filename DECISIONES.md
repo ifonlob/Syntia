@@ -383,3 +383,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Clasificar por palabras depende de la redacción; asignar colores dentro de cada vista duplica las reglas para cada tema.
 - Consecuencias y limitaciones: La vista debe elegir explícitamente la categoría. El navegador controla el aspecto de las confirmaciones nativas. La incertidumbre de una escritura no se resuelve por cambiar el aviso ni se reenvía automáticamente.
 - Ayuda de la IA: Reprodujo los fallos, adaptó componentes, contrastó la demo y añadió pruebas, capturas e informe.
+
+## 2026-12-31 · #70 · Límites de la demo local y validación de la API
+
+- Elección: Validar las referencias y los tipos antes de renderizar y de escribir. Limitar a 96 los controles horarios por pauta. Servir la demo en el mismo origen con CSP y permitir en desarrollo el frontal local del puerto 5500. Conservar los formatos mínimos históricos y la sesión simulada.
+- Motivo expresado por la estudiante: Conservar la arquitectura, los datos personales fuera del entorno de prueba, las 244 pruebas y los caracteres legítimos, distinguiendo el filtrado de la autorización real.
+- Alternativas consideradas: Filtrar solo en la interfaz deja escrituras sin validar. Cambiar a autenticación y almacenamiento transaccional exige otra decisión y autorización.
+- Consecuencias y limitaciones: El límite de controles es técnico. Las cookies antiguas de cuenta no se importan. El servicio local y sus catálogos siguen siendo compartidos; solo se admiten datos ficticios.
+- Ayuda de la IA: Eligió los límites técnicos en el alcance del objetivo, revisó el código, reprodujo fallos, implementó los controles y preparó las pruebas y el informe.

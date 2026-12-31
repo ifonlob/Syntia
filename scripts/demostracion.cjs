@@ -1,4 +1,5 @@
 const { readFileSync } = require("node:fs");
+const { randomBytes } = require("node:crypto");
 const { join } = require("node:path");
 const jsonServer = require("json-server");
 const protegerRegistros = require("../borrado-registros.cjs");
@@ -155,10 +156,39 @@ const arrancarDemostracion = async ({
   );
   servidor.disable("x-powered-by");
   servidor.use((_req, res, next) => {
-    res.set("Cache-Control", "no-store");
+    res.set({
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Referrer-Policy": "no-referrer",
+      "Cross-Origin-Resource-Policy": "same-origin",
+      "X-Frame-Options": "DENY",
+    });
     next();
   });
-  servidor.get("/", (_req, res) => res.type("html").send(html));
+  servidor.get("/", (_req, res) => {
+    // El módulo de arranque está en el documento para poder avisar si falla main.js.
+    const nonce = randomBytes(18).toString("base64");
+    res.set(
+      "Content-Security-Policy",
+      [
+        "default-src 'self'",
+        `script-src 'self' 'nonce-${nonce}'`,
+        "connect-src 'self'",
+        "base-uri 'none'",
+        "object-src 'none'",
+        "frame-ancestors 'none'",
+        "form-action 'none'",
+      ].join("; ")
+    );
+    res
+      .type("html")
+      .send(
+        html.replace(
+          '<script type="module">',
+          `<script type="module" nonce="${nonce}">`
+        )
+      );
+  });
   servidor.get("/favicon.ico", (_req, res) => res.sendStatus(204));
   servidor.get("/assets/*", (req, res) => {
     res.sendFile(req.params[0], {
@@ -166,7 +196,16 @@ const arrancarDemostracion = async ({
       dotfiles: "deny",
     });
   });
-  servidor.use("/api", jsonServer.bodyParser, protegerRegistros, api);
+  servidor.use(
+    "/api",
+    jsonServer.bodyParser,
+    protegerRegistros,
+    require("./error-json.cjs"),
+    api
+  );
+  // Fuera de /api también se evita el HTML de diagnóstico por defecto.
+  servidor.use((_req, res) => res.status(404).json({}));
+  servidor.use(require("./error-json.cjs"));
   return new Promise((resolver, rechazar) => {
     const http = servidor.listen(puerto, "127.0.0.1");
     http.once("error", rechazar);

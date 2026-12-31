@@ -51,7 +51,7 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
 
   const usuarioId = obtenerSesion()?.id;
   const nombreCookie = usuarioId
-    ? `syntia_contacto_${encodeURIComponent(usuarioId)}`
+    ? `syntia_cuenta_contacto_${encodeURIComponent(usuarioId)}`
     : "syntia_contacto_invitado";
 
   const obtenerCookie = (nombre) => {
@@ -80,12 +80,18 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
       const datosContacto = JSON.parse(valorCookie);
 
       campoNombre.value =
-        typeof datosContacto.nombre === "string" ? datosContacto.nombre : "";
+        typeof datosContacto.nombre === "string" &&
+        datosContacto.nombre.length <= campoNombre.maxLength
+          ? datosContacto.nombre
+          : "";
 
       campoEmail.value =
-        typeof datosContacto.email === "string" ? datosContacto.email : "";
-    } catch (error) {
-      console.warn("No se pudieron recuperar los datos de contacto:", error);
+        typeof datosContacto.email === "string" &&
+        datosContacto.email.length <= campoEmail.maxLength
+          ? datosContacto.email
+          : "";
+    } catch {
+      console.warn("No se pudieron recuperar los datos de contacto.");
     }
   };
 

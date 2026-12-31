@@ -26,11 +26,11 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
   ]);
   if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
   const entradasDiarias = entradas.filter(
-    (entrada) => String(entrada.usuarioId) === usuarioId
+    (entrada) => String(entrada.usuarioId ?? "") === usuarioId
   );
   const propias = new Set(entradasDiarias.map((entrada) => String(entrada.id)));
   const aparicionesSintomas = apariciones.filter((dato) =>
-    propias.has(String(dato.entradaId))
+    propias.has(String(dato.entradaId ?? ""))
   );
   let sintomas = definiciones;
   let categorias = [];

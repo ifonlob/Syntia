@@ -1,8 +1,11 @@
+const comprobarContrato = require("./scripts/contrato-api.cjs");
+
 const colecciones = {
   aparicionessintomas: "aparicionesSintomas",
   tomasmedicacion: "tomasMedicacion",
   entradasdiarias: "entradasDiarias",
   usuarios: "usuarios",
+  mensajes: "mensajes",
 };
 
 const coleccionesDependientes = [
@@ -12,53 +15,41 @@ const coleccionesDependientes = [
 
 const insertarRegistro = async (req, res, registros) => {
   const registro = await registros.insert(req.body).write();
-  const rutaRegistro = `${req.protocol}://${req.get("host")}${req.originalUrl}/${registro.id}`;
+  const ruta = req.originalUrl.replace(/\/$/, "");
+  const rutaRegistro = `${req.protocol}://${req.get("host")}${ruta}/${encodeURIComponent(registro.id)}`;
   return res
     .set("Access-Control-Expose-Headers", "Location")
     .location(rutaRegistro)
     .status(201)
-    .jsonp(registro);
+    .json(registro);
 };
 
 module.exports = async (req, res, next) => {
-  if (req.method === "POST" && /^\/entradasDiarias\/?$/i.test(req.path)) {
-    const usuarioId = String(req.body?.usuarioId ?? "");
-    const fecha = req.body?.fecha;
-    if (!usuarioId || !fecha) return next();
+  const estado = comprobarContrato(req, res);
+  if (estado) return res.status(estado).json({});
 
+  if (req.method === "POST") {
+    const coleccion = req.path.split("/")[1];
     const entradas = req.app.db.get("entradasDiarias");
-    const ocupada = entradas
-      .some(
-        (entrada) =>
-          String(entrada.usuarioId ?? "") === usuarioId &&
-          entrada.fecha === fecha
-      )
-      .value();
-    if (ocupada) return res.status(409).json({});
+    const { usuarioId, fecha, entradaId } = req.body;
+    if (
+      coleccion === "entradasDiarias" &&
+      entradas
+        .some(
+          (entrada) =>
+            String(entrada.usuarioId ?? "") === String(usuarioId) &&
+            entrada.fecha === fecha
+        )
+        .value()
+    )
+      return res.status(409).json({});
+    if (
+      coleccionesDependientes.includes(coleccion) &&
+      !entradas.getById(entradaId).value()
+    )
+      return res.status(409).json({});
 
-    try {
-      // Comprobar e insertar en el mismo turno evita que ambas altas vean el día libre.
-      return await insertarRegistro(req, res, entradas);
-    } catch (error) {
-      return next(error);
-    }
-  }
-
-  const altaDependiente =
-    req.method === "POST" &&
-    req.path.match(/^\/(aparicionesSintomas|tomasMedicacion)\/?$/i);
-  if (altaDependiente) {
-    const entradaId = String(req.body?.entradaId ?? "");
-    const existeEntrada =
-      entradaId &&
-      req.app.db
-        .get("entradasDiarias")
-        .some((entrada) => String(entrada.id) === entradaId)
-        .value();
-    if (!existeEntrada) return res.status(409).json({});
-
-    // La inserción y la comprobación comparten turno con el borrado de la entrada.
-    const coleccion = colecciones[altaDependiente[1].toLowerCase()];
+    // Comprobar e insertar en el mismo turno; todas las altas codifican Location.
     try {
       return await insertarRegistro(req, res, req.app.db.get(coleccion));
     } catch (error) {
@@ -67,7 +58,7 @@ module.exports = async (req, res, next) => {
   }
 
   const ruta =
-    /^\/(aparicionesSintomas|tomasMedicacion|entradasDiarias|usuarios)\/([^/]+)\/?$/i;
+    /^\/(aparicionesSintomas|tomasMedicacion|entradasDiarias|usuarios|mensajes)\/([^/]+)\/?$/i;
   const coincidencia = req.method === "DELETE" && req.path.match(ruta);
   if (!coincidencia) return next();
 
@@ -81,7 +72,15 @@ module.exports = async (req, res, next) => {
   // El DELETE del router nativo purga también referencias rotas de otras filas.
   const coleccion = colecciones[coincidencia[1].toLowerCase()];
   const registros = req.app.db.get(coleccion);
-  if (!registros.getById(id).value()) return res.status(404).jsonp({});
+  if (!registros.getById(id).value()) return res.status(404).json({});
+  if (
+    coleccion === "usuarios" &&
+    req.app.db
+      .get("entradasDiarias")
+      .some((entrada) => String(entrada.usuarioId ?? "") === id)
+      .value()
+  )
+    return res.status(409).json({});
   if (
     coleccion === "entradasDiarias" &&
     coleccionesDependientes.some((dependiente) =>
@@ -96,7 +95,7 @@ module.exports = async (req, res, next) => {
 
   try {
     await registros.removeById(id).write();
-    return res.jsonp({});
+    return res.json({});
   } catch (error) {
     return next(error);
   }

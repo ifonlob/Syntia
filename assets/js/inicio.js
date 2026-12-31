@@ -136,7 +136,7 @@ export const montarInicio = (signal) => {
       );
       if (!vigente()) return;
       const entradas = datos.filter(
-        (dato) => String(dato.usuarioId) === propietario
+        (dato) => String(dato.usuarioId ?? "") === propietario
       );
       const ultima = entradas[0];
       mostrarSemana(entradas);

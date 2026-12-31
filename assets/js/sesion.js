@@ -1,5 +1,7 @@
 "use strict";
 
+import { esIdValido } from "./validacion.js";
+
 const claveSesion = "usuarioActivo";
 
 export const EVENTO_SESION = "cambio-sesion";
@@ -10,7 +12,14 @@ export const obtenerSesion = () => {
   if (!sesion) return null;
   try {
     const usuario = JSON.parse(sesion);
-    if (typeof usuario?.id === "string" && usuario.id.trim()) return usuario;
+    if (
+      typeof usuario?.id === "string" &&
+      esIdValido(usuario.id) &&
+      (usuario.nombreUsuario === undefined ||
+        typeof usuario.nombreUsuario === "string")
+    ) {
+      return { id: usuario.id, nombreUsuario: usuario.nombreUsuario };
+    }
   } catch {
     // Una sesión incompleta o corrupta no permite abrir vistas privadas.
   }

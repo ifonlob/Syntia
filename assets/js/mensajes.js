@@ -23,7 +23,7 @@ const montarMensajesEn = async (contenedor, { signal, estadoSeccion }) => {
   );
   if (signal?.aborted || obtenerSesion()?.id !== usuarioId) return;
   let mensajes = datos.filter(
-    (mensaje) => String(mensaje.usuarioId) === usuarioId
+    (mensaje) => String(mensaje.usuarioId ?? "") === usuarioId
   );
   const listado = document.createElement("div");
   listado.classList.add("mensajes");
