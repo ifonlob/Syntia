@@ -4,7 +4,12 @@ import { mostrarAviso } from "./aviso.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 
 import { obtenerTodos } from "./almacen.js";
-import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
+import {
+  EVENTO_SESION,
+  iniciarSesion,
+  obtenerSesion,
+  urlApi,
+} from "./sesion.js";
 import { enfocarEstadoDeFormulario } from "./ui.js";
 import { validarEmail, validarNombreUsuario } from "./validacion.js";
 
@@ -13,7 +18,10 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
 
   const campoNombre = formulario.elements.namedItem("nombreUsuario");
   const campoEmail = formulario.elements.namedItem("email");
-  const campos = [campoNombre, campoEmail];
+  const campoPassword = formulario.elements.namedItem("password");
+  const campos = campoPassword
+    ? [campoNombre, campoEmail, campoPassword]
+    : [campoNombre, campoEmail];
   const camposTocados = new Set();
   const grupoAcceso = formulario.querySelector("fieldset");
   const botonEnviar = formulario.querySelector("#boton-enviar-login");
@@ -24,7 +32,9 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
   const obtenerErrorCampo = (campo) =>
     campo === campoNombre
       ? validarNombreUsuario(campo.value)
-      : validarEmail(campo.value);
+      : campo === campoEmail
+        ? validarEmail(campo.value)
+        : null;
 
   const actualizarBotonEnvio = () => {
     botonEnviar.disabled =
@@ -140,6 +150,37 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
       actualizarBloqueo(null);
 
       try {
+        if (campoPassword?.value) {
+          const respuesta = await fetch(`${urlApi()}/auth/login`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "same-origin",
+            referrerPolicy: "no-referrer",
+            body: JSON.stringify({
+              email: campoEmail.value.trim(),
+              password: campoPassword.value,
+            }),
+            signal,
+          });
+          if (respuesta.status !== 404) {
+            if (!respuesta.ok) {
+              mostrarAviso(
+                estadoLogin,
+                "error",
+                "El correo o la contraseña no coinciden con ninguna cuenta."
+              );
+              return;
+            }
+            const usuario = await respuesta.json();
+            iniciarSesion(usuario);
+            if (signal?.aborted) return;
+            formulario.reset();
+            camposTocados.clear();
+            navegar?.("#/inicio");
+            return;
+          }
+          // Sin endpoint de autenticación (desarrollo local), flujo anterior.
+        }
         const [usuario] = await obtenerTodos("usuarios", parametros, {
           signal,
         });

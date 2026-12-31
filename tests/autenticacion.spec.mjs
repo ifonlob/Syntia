@@ -43,7 +43,14 @@ test("Auth: el registro crea la cuenta sin exponer la contraseña ni derivados",
     expect(creada).not.toHaveProperty("passwordHash");
     expect(creada).not.toHaveProperty("sal");
 
-    const volcado = await (await fetch(`${origen}/api/db`)).text();
+    const login = await enviar(origen, "/api/auth/login", {
+      email: cuenta.email,
+      password: cuenta.password,
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    const volcado = await (
+      await fetch(`${origen}/api/db`, { headers: { Cookie: cookie } })
+    ).text();
     expect(volcado).not.toContain(cuenta.password);
 
     const repetido = await enviar(origen, "/api/auth/registro", cuenta);
@@ -167,7 +174,9 @@ test("Autorización: una cuenta no lee ni modifica recursos de otra y el servido
   await conDemo(async (origen) => {
     const a = await registrarYEntrar(origen, "a");
     const b = await registrarYEntrar(origen, "b");
-    const semilla = await (await fetch(`${origen}/api/db`)).json();
+    const semilla = await (
+      await fetch(`${origen}/api/db`, { headers: { Cookie: a.cookie } })
+    ).json();
     const ajena = semilla.entradasDiarias.find(
       ({ usuarioId }) => usuarioId === "demo-bruno"
     );
@@ -231,30 +240,62 @@ test("Autorización: una cuenta no lee ni modifica recursos de otra y el servido
     expect(creada.status).toBe(201);
     expect((await creada.json()).usuarioId).toBe(a.id);
 
+    const loginBruno = await enviar(origen, "/api/auth/login", {
+      email: "bruno@example.test",
+      password: "Demo-Bruno-21",
+    });
     const intacta = await (
-      await fetch(`${origen}/api/entradasDiarias/${ajena.id}`)
+      await fetch(`${origen}/api/entradasDiarias/${ajena.id}`, {
+        headers: {
+          Cookie: loginBruno.headers.get("set-cookie").split(";")[0],
+        },
+      })
     ).json();
     expect(intacta.notas).toBe(ajena.notas);
   });
 });
 
-test("Autorización: cookie no reconocida 401 y acceso legado sin cookie hasta el incremento 4", async () => {
+test("Autorización: sin cookie o con token inválido no hay acceso a recursos protegidos", async () => {
   await conDemo(async (origen) => {
-    expect(
-      (
-        await fetch(`${origen}/api/entradasDiarias`, {
-          headers: { Cookie: "syntia_sesion=no-reconocida" },
-        })
-      ).status
-    ).toBe(401);
-    expect((await fetch(`${origen}/api/entradasDiarias`)).status).toBe(200);
-    expect(
-      (
-        await fetch(`${origen}/api/usuarios`, {
-          headers: { Cookie: "syntia_sesion=no-reconocida" },
-        })
-      ).status
-    ).toBe(401);
+    for (const [ruta, opciones] of [
+      ["/api/entradasDiarias", {}],
+      ["/api/usuarios", {}],
+      ["/api/db", {}],
+      [
+        "/api/entradasDiarias",
+        { headers: { Cookie: "syntia_sesion=no-reconocida" } },
+      ],
+    ]) {
+      expect((await fetch(origen + ruta, opciones)).status, ruta).toBe(401);
+    }
+    const escritura = await enviar(
+      origen,
+      "/api/entradasDiarias",
+      { id: "sin-sesion", usuarioId: "demo-alba", fecha: "2020-01-01" },
+      { headers: {} }
+    );
+    expect(escritura.status).toBe(401);
+
+    const anonimo = await enviar(origen, "/api/mensajes", {
+      id: "mensaje-anonimo",
+      nombre: "Anónimo ficticio",
+      email: "anonimo@example.test",
+      motivo: "otra-consulta",
+      mensaje: "Mensaje ficticio sin sesión para probar el alta pública.",
+    });
+    expect(anonimo.status).toBe(201);
+    expect((await anonimo.json()).usuarioId).toBeUndefined();
+  });
+});
+
+test("Demo: las cuentas semilla pueden iniciar sesión con su contraseña ficticia", async () => {
+  await conDemo(async (origen) => {
+    const login = await enviar(origen, "/api/auth/login", {
+      email: "alba@example.test",
+      password: "Demo-Alba-21",
+    });
+    expect(login.status).toBe(200);
+    expect((await login.json()).id).toBe("demo-alba");
   });
 });
 
@@ -269,7 +310,10 @@ test("Auth: el registro rechaza datos incompletos sin crear la cuenta", async ()
       const respuesta = await enviar(origen, "/api/auth/registro", dato);
       expect(respuesta.status).toBe(422);
     }
-    const usuarios = await (await fetch(`${origen}/api/usuarios`)).json();
-    expect(usuarios.some(({ email }) => email === cuenta.email)).toBe(false);
+    const loginFallido = await enviar(origen, "/api/auth/login", {
+      email: cuenta.email,
+      password: cuenta.password,
+    });
+    expect(loginFallido.status).toBe(401);
   });
 });

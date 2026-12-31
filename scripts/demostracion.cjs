@@ -196,7 +196,14 @@ const arrancarDemostracion = async ({
       dotfiles: "deny",
     });
   });
-  const autenticacion = require("./autenticacion.cjs")(() => api.db);
+  const autenticacion = require("./autenticacion.cjs")(
+    () => api.db,
+    [
+      { usuarioId: "demo-alba", password: "Demo-Alba-21" },
+      { usuarioId: "demo-bruno", password: "Demo-Bruno-21" },
+      { usuarioId: "demo-cero", password: "Demo-Cero-21" },
+    ]
+  );
   servidor.use(
     "/api/auth",
     jsonServer.bodyParser,

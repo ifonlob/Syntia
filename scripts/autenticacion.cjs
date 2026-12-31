@@ -52,8 +52,12 @@ const publica = (usuario) => ({
 });
 
 // Se monta en /api/auth: req.path llega sin el prefijo.
-module.exports = (obtenerDb) => {
+module.exports = (obtenerDb, credencialesIniciales = []) => {
   const credenciales = new Map();
+  for (const { usuarioId, password } of credencialesIniciales) {
+    const sal = randomBytes(16).toString("hex");
+    credenciales.set(usuarioId, { sal, hash: derivar(password, sal) });
+  }
   const sesiones = new Map();
 
   const leerCookieSesion = (req) => {
@@ -154,21 +158,37 @@ module.exports = (obtenerDb) => {
     return res.status(404).json({});
   };
 
-  // Incremento 3 (#72): titularidad por recurso cuando hay sesión.
-  // Sin cookie se conserva el flujo anterior hasta que la SPA (incremento 4)
-  // envíe credenciales; con cookie, el token debe ser una sesión vigente.
+  // Incrementos 3-4 (#72): titularidad por recurso con sesión obligatoria.
+  // Sin cookie solo pasa el alta anónima de mensajes de contacto.
   const PERSONALES = ["entradasDiarias", "mensajes"];
   const POR_ENTRADA = ["aparicionesSintomas", "tomasMedicacion"];
 
   rutas.proteger = (req, res, next) => {
+    if (req.method === "OPTIONS") return next();
     const token = leerCookieSesion(req);
-    if (!token) return next();
+    const [coleccion, idCrudo] = req.path.split("/").filter(Boolean);
+    if (!token) {
+      // Único alta pública: el formulario de contacto sin sesión.
+      if (req.method === "POST" && coleccion === "mensajes" && !idCrudo)
+        return next();
+      return res.status(401).json({});
+    }
     const sesion = sesionActual(req);
     if (!sesion) return res.status(401).json({});
 
     const db = obtenerDb();
-    const [coleccion, idCrudo] = req.path.split("/").filter(Boolean);
-    if (coleccion === "usuarios") return res.status(403).json({});
+    if (coleccion === "usuarios") {
+      let id;
+      try {
+        id = idCrudo ? decodeURIComponent(idCrudo) : undefined;
+      } catch {
+        return res.status(400).json({});
+      }
+      const propio =
+        id === sesion.usuarioId &&
+        ["GET", "PATCH", "DELETE"].includes(req.method);
+      return propio ? next() : res.status(403).json({});
+    }
 
     const propietarioDe = (coleccionFila, fila) => {
       if (!fila) return undefined;
@@ -191,6 +211,9 @@ module.exports = (obtenerDb) => {
         );
         consulta.set("usuarioId", sesion.usuarioId);
         req.url = `${req.path}?${consulta}`;
+        // Express ya parseó req.query al entrar; hay que fijarlo ahí.
+        if (req.query && typeof req.query === "object")
+          req.query.usuarioId = sesion.usuarioId;
       } else if (POR_ENTRADA.includes(coleccion)) {
         const entradas = req.query?.entradaId;
         const lista = entradas === undefined ? [] : [].concat(entradas);
@@ -227,7 +250,8 @@ module.exports = (obtenerDb) => {
         const entrada = req.body?.entradaId
           ? db.get("entradasDiarias").getById(req.body.entradaId).value()
           : undefined;
-        if (!entrada || entrada.usuarioId !== sesion.usuarioId)
+        // Sin entrada existente responde el contrato (409); ajena, 403.
+        if (entrada && entrada.usuarioId !== sesion.usuarioId)
           return res.status(403).json({});
       }
     }

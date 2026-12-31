@@ -90,6 +90,7 @@ test("DevTools: consola, Sources, Network y Application sobre la demo", async ({
     });
     await page.getByLabel("Nombre de usuario").fill("Demo Alba");
     await page.getByLabel("Correo electrónico").fill("alba@example.test");
+    await page.getByLabel("Contraseña").fill("Demo-Alba-21");
     const registrarPausa = async () => {
       const pausa = await esperarPausa();
       const [marco] = pausa.callFrames;
@@ -182,7 +183,7 @@ test("DevTools: consola, Sources, Network y Application sobre la demo", async ({
     expect(evidencia.sources.pila.map(({ funcion }) => funcion)).toContain(
       "solicitar"
     );
-    expect(evidencia.sources.variableUrl).toContain("/api/usuarios?");
+    expect(evidencia.sources.variableUrl).toContain("/api/entradasDiarias?");
     expect(evidencia.red).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
