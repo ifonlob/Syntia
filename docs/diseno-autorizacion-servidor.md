@@ -24,12 +24,12 @@ Propuesta de la estudiante: autenticación real en el servidor, con sesiones seg
 
 ## Incrementos previstos
 
-| #   | Incremento observable                                                          | Caso de error                                                                    |
-| --- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
-| 1   | Registro y login en servidor con credencial derivada; `/me` responde identidad | Contraseña incorrecta o correo inexistente: misma respuesta genérica, sin cookie |
-| 2   | Logout con revocación inmediata y caducidad                                    | Reutilizar la cookie revocada: 401                                               |
-| 3   | Protección de lectura/escritura de recursos personales y de `usuarios`         | `usuarioId` ajeno en cuerpo o consulta: 403 sin mutación                         |
-| 4   | Adaptación de la SPA (login/registro/sesión) y regresión completa              | Recargar conserva sesión válida; sesión caducada vuelve a login                  |
+| #   | Incremento observable                                                                                                                                                                  | Caso de error                                                                    |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| 1   | Registro y login en servidor con credencial derivada; `/me` responde identidad (**hecho**: `scripts/autenticacion.cjs`, montado en la demo; pruebas en `tests/autenticacion.spec.mjs`) | Contraseña incorrecta o correo inexistente: misma respuesta genérica, sin cookie |
+| 2   | Logout con revocación inmediata y caducidad                                                                                                                                            | Reutilizar la cookie revocada: 401                                               |
+| 3   | Protección de lectura/escritura de recursos personales y de `usuarios`                                                                                                                 | `usuarioId` ajeno en cuerpo o consulta: 403 sin mutación                         |
+| 4   | Adaptación de la SPA (login/registro/sesión) y regresión completa                                                                                                                      | Recargar conserva sesión válida; sesión caducada vuelve a login                  |
 
 ## Límites y autorización pendiente
 

@@ -197,6 +197,12 @@ const arrancarDemostracion = async ({
     });
   });
   servidor.use(
+    "/api/auth",
+    jsonServer.bodyParser,
+    require("./error-json.cjs"),
+    require("./autenticacion.cjs")(() => api.db)
+  );
+  servidor.use(
     "/api",
     jsonServer.bodyParser,
     protegerRegistros,
