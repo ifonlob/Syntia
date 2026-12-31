@@ -12,7 +12,7 @@ const cuenta = {
 async function conDemo(comprobar) {
   const servidor = await demo.arrancarDemostracion({ puerto: 0 });
   try {
-    await comprobar(`http://127.0.0.1:${servidor.address().port}`);
+    await comprobar(`http://127.0.0.1:${servidor.address().port}`, servidor);
   } finally {
     await new Promise((resolver) => {
       servidor.close(resolver);
@@ -30,7 +30,7 @@ const enviar = (origen, ruta, dato, opciones = {}) =>
   });
 
 test("Auth: el registro crea la cuenta sin exponer la contraseña ni derivados", async () => {
-  await conDemo(async (origen) => {
+  await conDemo(async (origen, servidor) => {
     const respuesta = await enviar(origen, "/api/auth/registro", cuenta);
     expect(respuesta.status).toBe(201);
     const creada = await respuesta.json();
@@ -43,14 +43,7 @@ test("Auth: el registro crea la cuenta sin exponer la contraseña ni derivados",
     expect(creada).not.toHaveProperty("passwordHash");
     expect(creada).not.toHaveProperty("sal");
 
-    const login = await enviar(origen, "/api/auth/login", {
-      email: cuenta.email,
-      password: cuenta.password,
-    });
-    const cookie = login.headers.get("set-cookie").split(";")[0];
-    const volcado = await (
-      await fetch(`${origen}/api/db`, { headers: { Cookie: cookie } })
-    ).text();
+    const volcado = JSON.stringify(servidor.db.getState());
     expect(volcado).not.toContain(cuenta.password);
 
     const repetido = await enviar(origen, "/api/auth/registro", cuenta);
@@ -171,12 +164,10 @@ async function registrarYEntrar(origen, sufijo) {
 }
 
 test("Autorización: una cuenta no lee ni modifica recursos de otra y el servidor impone el propietario al crear", async () => {
-  await conDemo(async (origen) => {
+  await conDemo(async (origen, servidor) => {
     const a = await registrarYEntrar(origen, "a");
     const b = await registrarYEntrar(origen, "b");
-    const semilla = await (
-      await fetch(`${origen}/api/db`, { headers: { Cookie: a.cookie } })
-    ).json();
+    const semilla = structuredClone(servidor.db.getState());
     const ajena = semilla.entradasDiarias.find(
       ({ usuarioId }) => usuarioId === "demo-bruno"
     );
@@ -412,6 +403,99 @@ test("CSRF: un Origin ajeno no puede login, logout ni escribir aunque presente l
       headers: { Cookie: cookie },
     });
     expect(me.status).toBe(200);
+  });
+});
+
+test("Auditoría: /db está cerrado incluso con sesión válida", async () => {
+  await conDemo(async (origen) => {
+    const { cookie } = await registrarYEntrar(origen, "db");
+    const respuesta = await fetch(`${origen}/api/db`, {
+      headers: { Cookie: cookie },
+    });
+    expect(respuesta.status).toBe(403);
+    expect(await respuesta.json()).toEqual({});
+  });
+});
+
+test("Auditoría: el alta anónima de mensajes elimina un usuarioId forjado", async () => {
+  await conDemo(async (origen) => {
+    const creada = await enviar(origen, "/api/mensajes", {
+      id: "mensaje-falsificado",
+      usuarioId: "demo-alba",
+      nombre: "Anónimo ficticio",
+      email: "anonimo@example.test",
+      motivo: "otra-consulta",
+      mensaje: "Mensaje ficticio sin sesión con propietario forjado.",
+    });
+    expect(creada.status).toBe(201);
+    expect((await creada.json()).usuarioId).toBeUndefined();
+    const login = await enviar(origen, "/api/auth/login", {
+      email: "alba@example.test",
+      password: "Demo-Alba-21",
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    const visibles = await (
+      await fetch(`${origen}/api/mensajes`, { headers: { Cookie: cookie } })
+    ).json();
+    expect(visibles.some(({ id }) => id === "mensaje-falsificado")).toBe(false);
+  });
+});
+
+test("Auditoría: duplicados insensibles a mayúsculas y PATCH propio sin usurpar el correo", async () => {
+  await conDemo(async (origen) => {
+    const duplicado = await enviar(origen, "/api/auth/registro", {
+      ...cuenta,
+      nombreUsuario: "Otra persona",
+      email: "ALBA@example.test",
+    });
+    expect(duplicado.status).toBe(409);
+    const login = await enviar(origen, "/api/auth/login", {
+      email: "alba@example.test",
+      password: "Demo-Alba-21",
+    });
+    const cookie = login.headers.get("set-cookie").split(";")[0];
+    const parche = await fetch(`${origen}/api/usuarios/demo-alba`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ email: "bruno@example.test" }),
+    });
+    expect(parche.status).toBe(409);
+  });
+});
+
+test("Auditoría: HEAD de lista solo cuenta lo propio y la sesión huérfana deja de valer", async () => {
+  await conDemo(async (origen) => {
+    const a = await registrarYEntrar(origen, "head");
+    const url = `${origen}/api/entradasDiarias`;
+    const get = await fetch(url, { headers: { Cookie: a.cookie } });
+    const head = await fetch(url, {
+      method: "HEAD",
+      headers: { Cookie: a.cookie },
+    });
+    expect(head.status).toBe(200);
+    expect(head.headers.get("content-length")).toBe(
+      get.headers.get("content-length")
+    );
+
+    const borrada = await fetch(`${origen}/api/usuarios/${a.id}`, {
+      method: "DELETE",
+      headers: { Cookie: a.cookie },
+    });
+    expect(borrada.status).toBe(200);
+    expect(
+      (
+        await fetch(`${origen}/api/medicamentos`, {
+          headers: { Cookie: a.cookie },
+        })
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await fetch(`${origen}/api/auth/me`, {
+          headers: { Cookie: a.cookie },
+        })
+      ).status
+    ).toBe(401);
   });
 });
 

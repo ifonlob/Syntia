@@ -250,7 +250,6 @@ module.exports = (req, res) => {
     )
       return 400;
   }
-  if (lectura && req.path === "/db") return 0;
   const ruta = req.path.match(/^\/([a-zA-Z]+)(?:\/([^/]+))?\/?$/);
   if (!ruta || !Object.hasOwn(campos, ruta[1])) return 404;
   const coleccion = ruta[1];

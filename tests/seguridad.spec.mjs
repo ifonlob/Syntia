@@ -66,7 +66,7 @@ test("Sesión: los mensajes sin propietario no corresponden a un ID textual", as
 test("Registro: la contraseña solo viaja al endpoint de registro, sin cookie ni Referer, y no queda almacenada", async ({
   page,
 }) => {
-  await conDemo(async (origen) => {
+  await conDemo(async (origen, servidor) => {
     await page.goto(`${origen}/#/registro`);
     await page.evaluate(() => {
       document.cookie = "prueba=ficticia; path=/; SameSite=Lax";
@@ -93,7 +93,7 @@ test("Registro: la contraseña solo viaja al endpoint de registro, sin cookie ni
       return respuesta.ok ? await respuesta.json() : null;
     });
     expect(identidad.email).toBe("prueba@example.test");
-    const volcado = await (await fetch(`${origen}/api/db`)).text();
+    const volcado = JSON.stringify(servidor.db.getState());
     expect(volcado).not.toContain(marcador);
     expect(
       await page.evaluate(() =>
@@ -151,9 +151,9 @@ test("Unidad: identificadores y horas distinguen tipos y valores límite", async
 });
 
 test("Integridad: referencias válidas, sin duplicados ni borrado de la cuenta con entradas", async () => {
-  await conDemo(async (origen) => {
+  await conDemo(async (origen, servidor) => {
     const url = `${origen}/api`;
-    const estado = async () => (await fetch(url + "/db")).json();
+    const estado = async () => structuredClone(servidor.db.getState());
     const base = await estado();
     const enviar = (ruta, dato, method = "POST") =>
       fetch(url + "/" + ruta, {
@@ -369,9 +369,9 @@ test("API: el alta conserva exactamente el ID o rechaza el dato sin cambiarlo", 
 });
 
 test("Contrato: altas y edición válidas, restauración por PUT y borrado exacto", async () => {
-  await conDemo(async (origen) => {
+  await conDemo(async (origen, servidor) => {
     const url = `${origen}/api`;
-    const base = await (await fetch(`${url}/db`)).json();
+    const base = structuredClone(servidor.db.getState());
     const enviar = (ruta, dato, method = "POST") =>
       fetch(url + "/" + ruta, {
         method,
@@ -425,9 +425,9 @@ test("Lectura: un nombre del catálogo requiere texto antes de normalizar", asyn
 });
 
 test("API: las ocho colecciones exigen estructura básica y rechazan datos incompletos", async () => {
-  await conDemo(async (origen) => {
+  await conDemo(async (origen, servidor) => {
     const url = `${origen}/api`;
-    const semilla = await (await fetch(`${url}/db`)).json();
+    const semilla = structuredClone(servidor.db.getState());
     expect(Object.keys(semilla)).toHaveLength(8);
     for (const coleccion of Object.keys(semilla)) {
       const respuesta = await fetch(`${url}/${coleccion}`, {
@@ -467,7 +467,7 @@ async function conDemo(comprobar) {
     return fetchOriginal(entrada, { ...init, headers: cabeceras });
   };
   try {
-    await comprobar(origenPrueba);
+    await comprobar(origenPrueba, servidor);
   } finally {
     globalThis.fetch = fetchOriginal;
     await new Promise((resolver) => {
@@ -673,7 +673,7 @@ test("API local: origen de navegador y formato JSON explícitos", async () => {
 });
 
 test("API local: rechazar campos fuera del contrato y conservar datos originales", async () => {
-  await conDemo(async (origen) => {
+  await conDemo(async (origen, servidor) => {
     const url = `${origen}/api`;
     const escribir = (ruta, dato, method = "POST") =>
       fetch(url + ruta, {
@@ -681,7 +681,7 @@ test("API local: rechazar campos fuera del contrato y conservar datos originales
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(dato),
       });
-    const estado = async () => (await fetch(url + "/db")).json();
+    const estado = async () => structuredClone(servidor.db.getState());
     const base = await estado();
     const registro = base.entradasDiarias[0];
     for (const [ruta, dato, metodo, esperado = 422] of [

@@ -318,16 +318,19 @@ const montarFormularioRegistro = async (
             throw new Error("El registro no se pudo completar.");
           } else {
             usuarioGuardado = await respuesta.json();
-            await fetch(`${urlApi()}/auth/login`, {
+            const acceso = await fetch(`${urlApi()}/auth/login`, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               credentials: "same-origin",
+              referrerPolicy: "no-referrer",
               body: JSON.stringify({
                 email: datosPerfil.email,
                 password: campoPassword.value,
               }),
               signal,
-            }).catch(() => {});
+            });
+            if (!acceso.ok)
+              throw new Error("No se pudo iniciar sesión tras el registro.");
           }
         } else {
           altaPendiente ??= {

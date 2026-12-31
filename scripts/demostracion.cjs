@@ -223,6 +223,8 @@ const arrancarDemostracion = async ({
   servidor.use(require("./error-json.cjs"));
   return new Promise((resolver, rechazar) => {
     const http = servidor.listen(puerto, "127.0.0.1");
+    // Solo para las pruebas del mismo proceso: estado sin pasar por la API.
+    http.db = api.db;
     http.once("error", rechazar);
     http.once("listening", () => resolver(http));
   });

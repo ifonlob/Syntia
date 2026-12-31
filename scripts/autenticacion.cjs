@@ -77,15 +77,24 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
       sesiones.delete(token);
       return null;
     }
+    if (!obtenerDb().get("usuarios").getById(sesion.usuarioId).value()) {
+      sesiones.delete(token);
+      return null;
+    }
     return sesion;
   };
 
   const rutas = async (req, res) => {
     // Defensa CSRF: un navegador siempre envía Origin en estas peticiones;
     // solo se acepta el propio origen del servidor.
+    const hostValido = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(
+      req.headers.host ?? ""
+    );
+    if (!hostValido) return res.status(403).json({});
     const origen = req.headers.origin;
     if (origen && origen !== `http://${req.headers.host}`)
       return res.status(403).json({});
+    const segura = req.protocol === "https" ? "; Secure" : "";
     const db = obtenerDb();
     const usuarios = db.get("usuarios");
 
@@ -95,7 +104,8 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
       const ocupada = usuarios
         .some(
           (usuario) =>
-            usuario.email === email || usuario.nombreUsuario === nombreUsuario
+            usuario.email?.toLowerCase() === email.toLowerCase() ||
+            usuario.nombreUsuario?.toLowerCase() === nombreUsuario.toLowerCase()
         )
         .value();
       if (ocupada) return res.status(409).json({});
@@ -121,6 +131,8 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
           : undefined;
       const credencial = usuario ? credenciales.get(usuario.id) : undefined;
       let correcta = false;
+      if (!credencial && typeof password === "string")
+        derivar(password, "0".repeat(32));
       if (credencial && typeof password === "string") {
         const esperado = Buffer.from(credencial.hash, "hex");
         const recibido = Buffer.from(derivar(password, credencial.sal), "hex");
@@ -136,7 +148,7 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
       });
       res.set(
         "Set-Cookie",
-        `syntia_sesion=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${DURACION_SESION_MS / 1000}`
+        `syntia_sesion=${token}; HttpOnly${segura}; Path=/; SameSite=Lax; Max-Age=${DURACION_SESION_MS / 1000}`
       );
       return res.status(200).json(publica(usuario));
     }
@@ -146,7 +158,7 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
       sesiones.delete(leerCookieSesion(req));
       res.set(
         "Set-Cookie",
-        "syntia_sesion=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0"
+        `syntia_sesion=; HttpOnly${segura}; Path=/; SameSite=Lax; Max-Age=0`
       );
       return res.status(200).json({});
     }
@@ -173,15 +185,19 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
     const token = leerCookieSesion(req);
     const [coleccion, idCrudo] = req.path.split("/").filter(Boolean);
     if (!token) {
-      // Único alta pública: el formulario de contacto sin sesión.
-      if (req.method === "POST" && coleccion === "mensajes" && !idCrudo)
+      // Único alta pública: el formulario de contacto sin sesión,
+      // siempre sin propietario atribuible por el cliente.
+      if (req.method === "POST" && coleccion === "mensajes" && !idCrudo) {
+        if (req.body && typeof req.body === "object") delete req.body.usuarioId;
         return next();
+      }
       return res.status(401).json({});
     }
     const sesion = sesionActual(req);
     if (!sesion) return res.status(401).json({});
 
     const db = obtenerDb();
+    if (coleccion === "db") return res.status(403).json({});
     if (coleccion === "usuarios") {
       let id;
       try {
@@ -192,7 +208,24 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
       const propio =
         id === sesion.usuarioId &&
         ["GET", "PATCH", "DELETE"].includes(req.method);
-      return propio ? next() : res.status(403).json({});
+      if (!propio) return res.status(403).json({});
+      if (req.method === "PATCH") {
+        const ajeno = db
+          .get("usuarios")
+          .some(
+            (usuario) =>
+              usuario.id !== sesion.usuarioId &&
+              ((req.body?.email &&
+                usuario.email?.toLowerCase() ===
+                  String(req.body.email).toLowerCase()) ||
+                (req.body?.nombreUsuario &&
+                  usuario.nombreUsuario?.toLowerCase() ===
+                    String(req.body.nombreUsuario).toLowerCase()))
+          )
+          .value();
+        if (ajeno) return res.status(409).json({});
+      }
+      return next();
     }
 
     const propietarioDe = (coleccionFila, fila) => {
@@ -206,7 +239,7 @@ module.exports = (obtenerDb, credencialesIniciales = []) => {
     const esPersonal = (nombre) =>
       PERSONALES.includes(nombre) || POR_ENTRADA.includes(nombre);
 
-    if (!idCrudo && req.method === "GET") {
+    if (!idCrudo && (req.method === "GET" || req.method === "HEAD")) {
       if (PERSONALES.includes(coleccion)) {
         const pedido = req.query?.usuarioId;
         if (pedido !== undefined && String(pedido) !== sesion.usuarioId)

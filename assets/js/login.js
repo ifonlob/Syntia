@@ -152,6 +152,7 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
 
       try {
         if (!campoPassword?.value && !permitirFlujoLegado()) {
+          mostrarError(campoPassword, "Introduce la contraseña de tu cuenta.");
           mostrarAviso(
             estadoLogin,
             "error",

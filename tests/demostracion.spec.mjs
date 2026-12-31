@@ -29,9 +29,7 @@ test("La demo se restaura al reiniciar y solo publica sus recursos ficticios", a
   try {
     const url = origen(primero);
     const cookie = await entrarApi(url);
-    semilla = await (
-      await fetch(`${url}/api/db`, { headers: { Cookie: cookie } })
-    ).json();
+    semilla = structuredClone(primero.db.getState());
     for (const ruta of [
       "/db.json",
       "/opencode.json",
@@ -81,14 +79,8 @@ test("La demo se restaura al reiniciar y solo publica sus recursos ficticios", a
   }
   const reiniciada = await abrir();
   try {
-    const cookieReiniciada = await entrarApi(origen(reiniciada));
-    expect(
-      await (
-        await fetch(`${origen(reiniciada)}/api/db`, {
-          headers: { Cookie: cookieReiniciada },
-        })
-      ).json()
-    ).toEqual(semilla);
+    await entrarApi(origen(reiniciada));
+    expect(structuredClone(reiniciada.db.getState())).toEqual(semilla);
   } finally {
     await cerrar(reiniciada);
   }
