@@ -677,6 +677,8 @@ En la demo, las mismas colecciones van bajo `http://127.0.0.1:3300/api/`. `scrip
 
 ### 8.3. Abrir la web
 
+Para enseñar la aplicación, usa `npm run demo` con datos ficticios. La [auditoría de seguridad](docs/auditoria-seguridad.md) describe sus límites. La API de desarrollo admite el frontal por HTTP en `localhost:5500` o `127.0.0.1:5500`, además de su propio origen. No publiques los puertos ni sirvas un directorio con datos personales o secretos.
+
 En VS Code, abre `index.html` con la extensión Live Server. La configuración
 de `.vscode/settings.json` ignora `db.json` para que las escrituras de la API
 no provoquen recargas automáticas de la página.

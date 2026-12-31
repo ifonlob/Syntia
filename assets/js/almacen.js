@@ -1,3 +1,4 @@
+import { esIdValido } from "./validacion.js";
 import {
   ErrorPeticion,
   escrituraPuedeLlegarTarde,
@@ -13,12 +14,15 @@ const URL_API =
     ? new URL("/api", window.location.origin).href
     : "http://localhost:3000";
 
-const solicitar = async (
-  coleccion,
-  metodo,
-  { id, dato, parametros } = {},
-  opciones = {}
-) => {
+const solicitar = async (coleccion, metodo, recurso = {}, opciones = {}) => {
+  const { id, dato, parametros } = recurso;
+  if (Object.hasOwn(recurso, "id") && !esIdValido(id)) {
+    throw new ErrorPeticion("El identificador del recurso no es válido.", {
+      codigo: "respuesta-invalida",
+      metodo,
+      coleccion,
+    });
+  }
   const urlColeccion = `${URL_API}/${encodeURIComponent(coleccion)}`;
   const url = new URL(
     id === undefined

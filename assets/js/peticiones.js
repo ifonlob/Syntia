@@ -1,3 +1,5 @@
+import { esIdValido, MAX_HORAS_PAUTA, validarHoraToma } from "./validacion.js";
+
 export const MENSAJE_RESULTADO_INCIERTO =
   "No se pudo confirmar si la operación se completó. Recarga la página y comprueba el estado antes de volver a enviarla.";
 
@@ -255,6 +257,8 @@ export const solicitarRespuesta = async (
     respuesta = await fetch(url, {
       ...opciones,
       redirect: esEscritura(metodo) ? "manual" : opciones.redirect,
+      credentials: "omit",
+      referrerPolicy: "no-referrer",
       signal: operacion.controlador.signal,
     });
   } catch (error) {
@@ -289,6 +293,67 @@ export const solicitarRespuesta = async (
   return respuesta;
 };
 
+const registroValido = (dato, coleccion) => {
+  if (!dato || typeof dato !== "object" || !esIdValido(dato.id)) return false;
+  for (const clave of [
+    "usuarioId",
+    "entradaId",
+    "medicamentoId",
+    "definicionSintomaId",
+  ]) {
+    if (
+      dato[clave] !== null &&
+      dato[clave] !== undefined &&
+      !esIdValido(dato[clave])
+    )
+      return false;
+  }
+  for (const clave of [
+    "nombreUsuario",
+    "nombre",
+    "categoria",
+    "descripcion",
+    "mensaje",
+    "notas",
+    "email",
+    "creadoEn",
+    "actualizadoEn",
+    "fecha",
+    "fechaNacimiento",
+    "fechaInicio",
+    "fechaFin",
+    "dosisTexto",
+    "dosisPrescritaTexto",
+    "nombreRegistrado",
+    "nombreMedicamentoRegistrado",
+    "telefono",
+    "motivo",
+    "hora",
+    "estado",
+  ]) {
+    const valor = dato[clave];
+    if (
+      valor !== undefined &&
+      valor !== null &&
+      (typeof valor !== "string" || valor.length > 10000)
+    )
+      return false;
+  }
+  if (coleccion === "definicionesSintomas" && typeof dato.nombre !== "string")
+    return false;
+  if (coleccion !== "tratamientos") return true;
+  return (
+    Number.isInteger(dato.vecesAlDia) &&
+    dato.vecesAlDia >= 1 &&
+    dato.vecesAlDia <= MAX_HORAS_PAUTA &&
+    Array.isArray(dato.horas) &&
+    dato.horas.length === dato.vecesAlDia &&
+    dato.horas.every(
+      (hora) => typeof hora === "string" && !validarHoraToma(hora)
+    )
+  );
+};
+
 export const leerJson = async (respuesta, contexto, forma) => {
   const operacion = operacionesRespuesta.get(respuesta);
   let texto;
@@ -313,15 +378,12 @@ export const leerJson = async (respuesta, contexto, forma) => {
   }
   const esObjeto = (valor) =>
     valor !== null && typeof valor === "object" && !Array.isArray(valor);
-  const esIdValido = (id) =>
-    (typeof id === "string" && id !== "") || typeof id === "number";
   const valida =
     forma === "array"
       ? Array.isArray(dato) &&
-        dato.every((item) => esObjeto(item) && esIdValido(item.id))
+        dato.every((item) => registroValido(item, contexto.coleccion))
       : forma === "object-id"
-        ? esObjeto(dato) &&
-          esIdValido(dato.id) &&
+        ? registroValido(dato, contexto.coleccion) &&
           (contexto.idEsperado === undefined ||
             String(dato.id) === String(contexto.idEsperado))
         : forma === "object"

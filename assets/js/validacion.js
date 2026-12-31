@@ -1,6 +1,17 @@
 "use strict";
 
 export const EDAD_MINIMA = 16;
+// Límite técnico de controles creados por pauta, sin significado clínico.
+export const MAX_HORAS_PAUTA = 96;
+
+export const esIdValido = (id) =>
+  Number.isSafeInteger(id) ||
+  (typeof id === "string" &&
+    id.length <= 128 &&
+    id.trim() !== "" &&
+    id !== "." &&
+    id !== ".." &&
+    id.isWellFormed());
 
 const validarTextoObligatorio = (valor, mensaje) => {
   if (typeof valor !== "string" || valor.trim() === "") {
@@ -224,6 +235,9 @@ export const validarVecesAlDia = (valor) => {
 
   if (!Number.isInteger(numeroVeces) || numeroVeces < 1) {
     return "Introduce un número entero de veces al día (1 o más).";
+  }
+  if (numeroVeces > MAX_HORAS_PAUTA) {
+    return `El formulario admite hasta ${MAX_HORAS_PAUTA} horarios por pauta.`;
   }
 
   return null;
