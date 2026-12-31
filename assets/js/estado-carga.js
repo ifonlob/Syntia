@@ -1,3 +1,5 @@
+import { mostrarAviso } from "./aviso.js";
+
 // El aviso debe quedar fuera de las zonas ocupadas para anunciar la espera.
 export const crearEstadoCarga = (aviso, destino, { signal } = {}) => {
   const zonas = destino instanceof Element ? [destino] : [...destino];
@@ -22,7 +24,7 @@ export const crearEstadoCarga = (aviso, destino, { signal } = {}) => {
     operacion = actual;
     aviso.classList.add("estado-carga--activo");
     zonas.forEach((zona) => zona.setAttribute("aria-busy", "true"));
-    if (aviso.textContent !== mensaje) aviso.textContent = mensaje;
+    mostrarAviso(aviso, "info", mensaje);
 
     return () => {
       if (operacion === actual) limpiar();

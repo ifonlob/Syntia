@@ -1,3 +1,4 @@
+import { mostrarAviso } from "./aviso.js";
 import { obtenerAparicionesPorEntradas, obtenerTodos } from "./almacen.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 import { crearEstadoVacio } from "./estado-vacio.js";
@@ -94,14 +95,21 @@ export const montarInicio = (signal) => {
         );
       });
       if (reintento) {
-        estadoSintomas.textContent = apariciones.length
-          ? "Síntomas actualizados."
-          : "Sin síntomas registrados.";
+        mostrarAviso(
+          estadoSintomas,
+          "info",
+          apariciones.length
+            ? "Síntomas actualizados."
+            : "Sin síntomas registrados."
+        );
       }
     } catch {
       if (!vigente()) return;
-      estadoSintomas.textContent =
-        "No se pudieron cargar los síntomas del último registro.";
+      mostrarAviso(
+        estadoSintomas,
+        "error",
+        "No se pudieron cargar los síntomas del último registro."
+      );
       const destino = elemento("li", "", "");
       sintomas.append(destino);
       ofrecerReintento(destino, document.querySelector("#symptoms-title"), () =>
@@ -135,7 +143,7 @@ export const montarInicio = (signal) => {
       grafica.classList.remove("utilidad-oculta");
       grafica.removeAttribute("aria-hidden");
       if (!ultima) {
-        estado.textContent = "Aún no tienes registros.";
+        mostrarAviso(estado, "info", "Aún no tienes registros.");
         const enlace = elemento(
           "a",
           "enlace-texto",
@@ -195,9 +203,13 @@ export const montarInicio = (signal) => {
       if (!vigente()) return;
       console.error("No se pudo cargar el resumen:", error);
       limpiar();
-      estado.textContent = mensajeError(
-        error,
-        "No se pudo cargar el resumen. Vuelve a intentarlo."
+      mostrarAviso(
+        estado,
+        "error",
+        mensajeError(
+          error,
+          "No se pudo cargar el resumen. Vuelve a intentarlo."
+        )
       );
       ofrecerReintento(
         total,

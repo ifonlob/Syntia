@@ -1,5 +1,6 @@
 "use strict";
 
+import { mostrarAviso } from "./aviso.js";
 import { obtenerPagina, obtenerTodos } from "./almacen.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 import { crearEstadoVacio } from "./estado-vacio.js";
@@ -209,14 +210,20 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
         return true;
       }
 
-      estadoDetalle.textContent =
-        "Esta entrada ya no está disponible en tu historial.";
+      mostrarAviso(
+        estadoDetalle,
+        "error",
+        "Esta entrada ya no está disponible en tu historial."
+      );
       return false;
     } catch (error) {
       if (sigueVisible()) {
         console.error("No se pudo comprobar la entrada:", error);
-        estadoDetalle.textContent =
-          "No se pudo abrir el detalle. Vuelve a pulsar Ver detalles para reintentar.";
+        mostrarAviso(
+          estadoDetalle,
+          "error",
+          "No se pudo abrir el detalle. Vuelve a pulsar Ver detalles para reintentar."
+        );
       }
       return false;
     } finally {
@@ -257,8 +264,11 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
       resultados.replaceChildren();
       totalPaginas = 0;
       actualizarControles();
-      estadoSeccion.textContent =
-        "La fecha 'Desde' debe ser anterior o igual a la fecha 'Hasta'.";
+      mostrarAviso(
+        estadoSeccion,
+        "error",
+        "La fecha 'Desde' debe ser anterior o igual a la fecha 'Hasta'."
+      );
       return;
     }
 
@@ -374,29 +384,40 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
       }
       actualizarControles();
       terminarCarga();
-      estadoSeccion.textContent =
+      mostrarAviso(
+        estadoSeccion,
+        "info",
         total === 0
           ? hayFiltros
             ? "Sin coincidencias."
             : "Historial vacío."
           : total === 1
             ? "1 registro"
-            : `${total} registros`;
+            : `${total} registros`
+      );
     } catch (error) {
       if (!peticionVigente()) return;
 
       terminarCarga();
       console.error("No se pudo cargar el historial:", error);
       if (cambioPagina) {
-        estadoSeccion.textContent = `No se pudo cambiar de página. Se conserva la última página cargada. ${mensajeError(error, "Vuelve a intentarlo.")}`;
+        mostrarAviso(
+          estadoSeccion,
+          "error",
+          `No se pudo cambiar de página. Se conserva la última página cargada. ${mensajeError(error, "Vuelve a intentarlo.")}`
+        );
       } else {
         const mensaje = mensajeError(
           error,
           "No se pudo cargar el historial. Vuelve a intentarlo."
         );
-        estadoSeccion.textContent = resultados.hasChildNodes()
-          ? `${mensaje} Se muestran los últimos resultados cargados.`
-          : mensaje;
+        mostrarAviso(
+          estadoSeccion,
+          "error",
+          resultados.hasChildNodes()
+            ? `${mensaje} Se muestran los últimos resultados cargados.`
+            : mensaje
+        );
       }
       actualizarControles();
       if (!cambioPagina) {
@@ -481,7 +502,11 @@ export const montarHistorial = async (contenedor, { signal } = {}) => {
     actualizarControles();
 
     if (!propietario) {
-      estadoSeccion.textContent = "Inicia sesión para consultar tu historial.";
+      mostrarAviso(
+        estadoSeccion,
+        "warning",
+        "Inicia sesión para consultar tu historial."
+      );
       return;
     }
     return programarActualizacion(0);

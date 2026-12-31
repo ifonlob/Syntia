@@ -1,5 +1,6 @@
 "use strict";
 
+import { mostrarAviso } from "./aviso.js";
 import {
   validarNombreContacto,
   validarEmail,
@@ -244,12 +245,16 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
         console.error("No se pudo guardar el mensaje:", error);
 
         if (estadoContacto) {
-          estadoContacto.textContent = verificarPendiente
-            ? MENSAJE_COMPROBAR_ENVIO
-            : mensajeError(
-                error,
-                "No se ha podido guardar el mensaje. Inténtalo de nuevo."
-              );
+          mostrarAviso(
+            estadoContacto,
+            verificarPendiente ? "warning" : "error",
+            verificarPendiente
+              ? MENSAJE_COMPROBAR_ENVIO
+              : mensajeError(
+                  error,
+                  "No se ha podido guardar el mensaje. Inténtalo de nuevo."
+                )
+          );
         }
 
         return;
@@ -282,7 +287,11 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
       actualizarBotonEnvio();
 
       if (estadoContacto) {
-        estadoContacto.textContent = "Tu mensaje se ha guardado correctamente.";
+        mostrarAviso(
+          estadoContacto,
+          "success",
+          "Tu mensaje se ha guardado correctamente."
+        );
       }
     },
     { signal }
@@ -302,9 +311,10 @@ const montarFormularioContacto = async (formulario, { signal } = {}) => {
   } catch (error) {
     if (signal?.aborted) return;
     console.error("No se pudo cargar la ayuda:", error);
-    estadoAyuda.textContent = mensajeError(
-      error,
-      "No se pudo cargar la ayuda. Inténtalo más tarde."
+    mostrarAviso(
+      estadoAyuda,
+      "error",
+      mensajeError(error, "No se pudo cargar la ayuda. Inténtalo más tarde.")
     );
   } finally {
     terminarAyuda();

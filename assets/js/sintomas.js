@@ -1,3 +1,4 @@
+import { mostrarAviso } from "./aviso.js";
 import { crearComprobandoId, obtenerTodos } from "./almacen.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 import { obtenerSesion } from "./sesion.js";
@@ -164,7 +165,6 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
       }
 
       guardando = true;
-      estado.dataset.error = "false";
       const terminarCarga = cargaSintoma.iniciar("Guardando el síntoma…");
       enfocarEstadoDeFormulario(formulario, estado);
       grupo.disabled = true;
@@ -182,8 +182,11 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
           if (campoInvalido) {
             const error = obtenerError(campoInvalido);
             mostrarError(campoInvalido, error);
-            estado.dataset.error = "true";
-            estado.textContent = document.activeElement === estado ? "" : error;
+            mostrarAviso(
+              estado,
+              "error",
+              document.activeElement === estado ? "" : error
+            );
             return;
           }
         }
@@ -226,19 +229,22 @@ export const montarSintomas = async (contenedor, { signal } = {}) => {
         camposTocados.clear();
         campos.forEach((campo) => mostrarError(campo, null));
         actualizarCatalogo();
-        estado.textContent = "Síntoma guardado correctamente.";
+        mostrarAviso(estado, "success", "Síntoma guardado correctamente.");
       } catch (error) {
         if (signal?.aborted) return;
         verificarSintoma = Boolean(error.resultadoIncierto);
         if (!verificarSintoma) sintomaPendiente = null;
         console.error("No se pudo guardar el síntoma:", error);
-        estado.dataset.error = "true";
-        estado.textContent = verificarSintoma
-          ? MENSAJE_COMPROBAR_ENVIO
-          : mensajeError(
-              error,
-              "No se ha podido guardar el síntoma. Inténtalo de nuevo."
-            );
+        mostrarAviso(
+          estado,
+          verificarSintoma ? "warning" : "error",
+          verificarSintoma
+            ? MENSAJE_COMPROBAR_ENVIO
+            : mensajeError(
+                error,
+                "No se ha podido guardar el síntoma. Inténtalo de nuevo."
+              )
+        );
       } finally {
         terminarCarga();
         guardando = false;

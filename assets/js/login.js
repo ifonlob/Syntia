@@ -1,5 +1,6 @@
 "use strict";
 
+import { mostrarAviso } from "./aviso.js";
 import { crearEstadoCarga } from "./estado-carga.js";
 
 import { obtenerTodos } from "./almacen.js";
@@ -37,11 +38,15 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
 
   const actualizarEstadoSesion = (sesion) => {
     actualizarBloqueo(sesion);
-    estadoLogin.textContent = sesion
-      ? sesion.nombreUsuario
-        ? `Has iniciado sesión como ${sesion.nombreUsuario}.`
-        : "Ya has iniciado sesión."
-      : "Has cerrado sesión.";
+    mostrarAviso(
+      estadoLogin,
+      "success",
+      sesion
+        ? sesion.nombreUsuario
+          ? `Has iniciado sesión como ${sesion.nombreUsuario}.`
+          : "Ya has iniciado sesión."
+        : "Has cerrado sesión."
+    );
   };
 
   const sesion = obtenerSesion();
@@ -144,8 +149,11 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
           usuario.nombreUsuario !== parametros.get("nombreUsuario") ||
           usuario.email !== parametros.get("email")
         ) {
-          estadoLogin.textContent =
-            "El nombre de usuario y el correo no coinciden con ninguna cuenta.";
+          mostrarAviso(
+            estadoLogin,
+            "error",
+            "El nombre de usuario y el correo no coinciden con ninguna cuenta."
+          );
           return;
         }
 
@@ -157,8 +165,11 @@ const montarFormularioLogin = (formulario, { signal, navegar } = {}) => {
       } catch (error) {
         if (signal?.aborted) return;
         console.error("No se pudo iniciar sesión:", error);
-        estadoLogin.textContent =
-          "No se pudo iniciar sesión en este momento. Inténtalo de nuevo.";
+        mostrarAviso(
+          estadoLogin,
+          "error",
+          "No se pudo iniciar sesión en este momento. Inténtalo de nuevo."
+        );
       } finally {
         terminarCarga();
         comprobandoAcceso = false;

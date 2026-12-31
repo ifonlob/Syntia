@@ -39,7 +39,8 @@
     --duration-base: 250ms;
 
     --status-success: #15803d;
-    --status-warning: #b45309;
+    --status-warning: #705600;
+    --status-warning-bg: #fff3ad;
     --status-error: #b91c1c;
     --status-info: #1d4ed8;
     --status-on-status: #ffffff;
@@ -129,7 +130,8 @@
       --coral-500: #ee9a88;
       --coral-800: #f6c2b3;
       --status-success: #78c99b;
-      --status-warning: #e9c373;
+      --status-warning: #ffdf57;
+      --status-warning-bg: #372f10;
       --status-error: #ee9b99;
       --status-info: #8dbbe8;
       --status-on-status: #141b1e;
@@ -218,7 +220,8 @@
     --coral-500: #ee9a88;
     --coral-800: #f6c2b3;
     --status-success: #78c99b;
-    --status-warning: #e9c373;
+    --status-warning: #ffdf57;
+    --status-warning-bg: #372f10;
     --status-error: #ee9b99;
     --status-info: #8dbbe8;
     --status-on-status: #141b1e;
@@ -3201,7 +3204,6 @@
   }
 
   .formulario-registro__estado {
-    color: var(--status-success);
     font-size: 0.82rem;
     line-height: 1.5;
     text-align: center;
@@ -3626,7 +3628,6 @@
   }
 
   .formulario-login__estado {
-    color: var(--status-success);
     font-size: 0.82rem;
     line-height: 1.5;
     text-align: center;
@@ -4128,7 +4129,6 @@
   }
 
   .formulario-contacto__estado {
-    color: var(--status-success);
     font-size: 0.82rem;
     line-height: 1.5;
     text-align: center;
@@ -4434,7 +4434,6 @@
   }
 
   .tarjeta-perfil__estado {
-    color: var(--status-success);
     font-size: 0.82rem;
     line-height: 1.5;
   }
@@ -4611,15 +4610,61 @@
   .formulario-entrada__estado,
   .formulario-sintomas__estado,
   .formulario-medicacion__estado {
-    color: var(--status-success);
     font-size: 0.82rem;
     line-height: 1.5;
     text-align: center;
   }
 
-  .formulario-entrada__estado[data-error="true"],
-  .formulario-sintomas__estado[data-error="true"] {
+  /* El texto comunica el resultado; los símbolos son decorativos. */
+  [data-aviso]:not(:empty),
+  .entrada-sintomas__estado:not(:empty),
+  .entrada-medicacion__estado:not(:empty),
+  .entrada-medicacion-puntual__estado:not(:empty),
+  .estado-vacio__texto,
+  .estado-vacio:not(:has(.estado-vacio__texto)) {
+    color: var(--status-info);
+    background-color: var(--status-on-status);
+    overflow-wrap: anywhere;
+  }
+
+  [data-aviso="success"]:not(:empty) {
+    color: var(--status-success);
+    --simbolo: "✓";
+  }
+
+  [data-aviso="error"]:not(:empty),
+  .aviso-error__titulo,
+  :is(
+    .campo-entrada__error,
+    .campo-sintomas__error,
+    .campo-medicacion__error,
+    .campo-login__error,
+    .campo-registro__error,
+    .campo-contacto__error
+  ):not(:empty) {
     color: var(--status-error);
+    background-color: var(--status-on-status);
+    --simbolo: "×";
+  }
+
+  [data-aviso="warning"]:not(:empty),
+  .evolucion__aviso-duplicados {
+    color: var(--status-warning);
+    background-color: var(--status-warning-bg);
+    --simbolo: "⚠";
+  }
+
+  .evolucion__aviso-duplicados::before {
+    color: inherit;
+  }
+
+  [data-aviso]:not(:empty, .estado-carga--activo):not(:has(time))::before,
+  .aviso-error__titulo::before {
+    content: var(--simbolo, "ⓘ") / "";
+    display: inline-block;
+    line-height: 1;
+    margin-inline-end: var(--space-1);
+    font-weight: bold;
   }
 
   .formulario-entrada__estado:empty,
