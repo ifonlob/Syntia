@@ -5,6 +5,7 @@
   "main": "index.js",
   "scripts": {
     "api": "json-server --watch db.json --middlewares ./borrado-registros.cjs",
+    "demo": "node scripts/demostracion.cjs",
     "test": "playwright test",
     "lint": "eslint .",
     "format": "prettier --write .",

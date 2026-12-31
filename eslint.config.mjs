@@ -36,5 +36,9 @@ export default [
     files: ["playwright.config.mjs", "tests/**/*.mjs"],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
+  {
+    files: ["scripts/**/*.cjs"],
+    languageOptions: { globals: globals.node },
+  },
   eslintConfigPrettier,
 ];

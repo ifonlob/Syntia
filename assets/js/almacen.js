@@ -6,7 +6,11 @@ import {
   validarRespuestaBorrado,
 } from "./peticiones.js";
 
-const URL_API = "http://localhost:3000";
+const URL_API =
+  globalThis.document?.querySelector('meta[name="syntia-api"]')?.content ===
+  "/api"
+    ? new URL("/api", window.location.origin).href
+    : "http://localhost:3000";
 
 const solicitar = async (
   coleccion,

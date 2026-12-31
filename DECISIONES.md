@@ -343,3 +343,11 @@ Las lecturas y escrituras dependen de la red. Mientras espera, la vista puede se
 - Alternativas consideradas: Cabecera `position: sticky` seguiría dependiendo del scroll del diálogo. Reservar margen en todos los controles interfería con la barra lateral durante el recorrido de zoom.
 - Consecuencias y limitaciones: La región de contenido conserva su nombre, tabulador y desplazamiento interno. El margen no garantiza el perímetro completo si otro elemento superior lo tapa; las pruebas de zoom siguen cubriendo foco no oculto.
 - Ayuda de la IA: Reprodujo el recorte y la desaparición del cierre con Chromium y contrastó la corrección con los recorridos previos de teclado.
+
+## 2026-12-30 · #60 · Demostración local en memoria y del mismo origen
+
+- Elección: Crear una API de demostración en memoria, servir la página y `/api` en el mismo origen de loopback y restablecer las cuentas ficticias con un reinicio.
+- Motivo del incremento: Reproducir el recorrido completo sin leer, reemplazar ni mezclar el `db.json` de trabajo.
+- Alternativas consideradas: Copiar y restaurar el archivo habitual puede perder datos si se interrumpe el proceso; usar otro archivo de disco exige una limpieza posterior. Un objeto en memoria descarta los cambios al terminar.
+- Consecuencias y limitaciones: Las escrituras de demostración persisten solo durante el proceso. Se conservan el middleware de integridad y los filtros de la interfaz; la sesión sigue siendo simulada.
+- Ayuda de la IA: Revisó el contrato, implementó la semilla y el arranque, y verificó los escenarios de error y aislamiento con Playwright y `json-server`.
