@@ -146,6 +146,118 @@ test("Auth: el logout revoca solo esa sesión y limpia la cookie", async () => {
   });
 });
 
+async function registrarYEntrar(origen, sufijo) {
+  const datos = {
+    ...cuenta,
+    nombreUsuario: `Cuenta ${sufijo}`,
+    email: `cuenta-${sufijo}@example.test`,
+  };
+  const registro = await enviar(origen, "/api/auth/registro", datos);
+  expect(registro.status).toBe(201);
+  const id = (await registro.json()).id;
+  const login = await enviar(origen, "/api/auth/login", {
+    email: datos.email,
+    password: datos.password,
+  });
+  expect(login.status).toBe(200);
+  return { id, cookie: login.headers.get("set-cookie").split(";")[0] };
+}
+
+test("Autorización: una cuenta no lee ni modifica recursos de otra y el servidor impone el propietario al crear", async () => {
+  await conDemo(async (origen) => {
+    const a = await registrarYEntrar(origen, "a");
+    const b = await registrarYEntrar(origen, "b");
+    const semilla = await (await fetch(`${origen}/api/db`)).json();
+    const ajena = semilla.entradasDiarias.find(
+      ({ usuarioId }) => usuarioId === "demo-bruno"
+    );
+    const conCookie = (opciones = {}) => ({
+      headers: { "Content-Type": "application/json", Cookie: a.cookie },
+      ...opciones,
+    });
+
+    expect(
+      (await fetch(`${origen}/api/entradasDiarias/${ajena.id}`, conCookie()))
+        .status
+    ).toBe(403);
+    expect(
+      (
+        await fetch(`${origen}/api/entradasDiarias/${ajena.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Cookie: a.cookie },
+          body: JSON.stringify({ notas: "Cambio ajeno" }),
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await fetch(`${origen}/api/entradasDiarias/${ajena.id}`, {
+          method: "DELETE",
+          headers: { Cookie: a.cookie },
+        })
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await fetch(
+          `${origen}/api/entradasDiarias?usuarioId=demo-bruno`,
+          conCookie()
+        )
+      ).status
+    ).toBe(403);
+    expect(
+      (
+        await fetch(`${origen}/api/tomasMedicacion`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Cookie: a.cookie },
+          body: JSON.stringify({
+            id: "toma-ajena",
+            entradaId: ajena.id,
+            medicamentoId: "demo-medicamento",
+          }),
+        })
+      ).status
+    ).toBe(403);
+
+    const creada = await fetch(`${origen}/api/entradasDiarias`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: a.cookie },
+      body: JSON.stringify({
+        id: "entrada-autorizacion",
+        usuarioId: b.id,
+        fecha: "2020-01-01",
+      }),
+    });
+    expect(creada.status).toBe(201);
+    expect((await creada.json()).usuarioId).toBe(a.id);
+
+    const intacta = await (
+      await fetch(`${origen}/api/entradasDiarias/${ajena.id}`)
+    ).json();
+    expect(intacta.notas).toBe(ajena.notas);
+  });
+});
+
+test("Autorización: cookie no reconocida 401 y acceso legado sin cookie hasta el incremento 4", async () => {
+  await conDemo(async (origen) => {
+    expect(
+      (
+        await fetch(`${origen}/api/entradasDiarias`, {
+          headers: { Cookie: "syntia_sesion=no-reconocida" },
+        })
+      ).status
+    ).toBe(401);
+    expect((await fetch(`${origen}/api/entradasDiarias`)).status).toBe(200);
+    expect(
+      (
+        await fetch(`${origen}/api/usuarios`, {
+          headers: { Cookie: "syntia_sesion=no-reconocida" },
+        })
+      ).status
+    ).toBe(401);
+  });
+});
+
 test("Auth: el registro rechaza datos incompletos sin crear la cuenta", async () => {
   await conDemo(async (origen) => {
     for (const dato of [

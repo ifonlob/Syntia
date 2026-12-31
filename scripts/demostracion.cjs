@@ -196,15 +196,17 @@ const arrancarDemostracion = async ({
       dotfiles: "deny",
     });
   });
+  const autenticacion = require("./autenticacion.cjs")(() => api.db);
   servidor.use(
     "/api/auth",
     jsonServer.bodyParser,
     require("./error-json.cjs"),
-    require("./autenticacion.cjs")(() => api.db)
+    autenticacion
   );
   servidor.use(
     "/api",
     jsonServer.bodyParser,
+    autenticacion.proteger,
     protegerRegistros,
     require("./error-json.cjs"),
     api

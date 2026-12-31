@@ -76,7 +76,7 @@ module.exports = (obtenerDb) => {
     return sesion;
   };
 
-  return async (req, res) => {
+  const rutas = async (req, res) => {
     const db = obtenerDb();
     const usuarios = db.get("usuarios");
 
@@ -153,4 +153,86 @@ module.exports = (obtenerDb) => {
 
     return res.status(404).json({});
   };
+
+  // Incremento 3 (#72): titularidad por recurso cuando hay sesión.
+  // Sin cookie se conserva el flujo anterior hasta que la SPA (incremento 4)
+  // envíe credenciales; con cookie, el token debe ser una sesión vigente.
+  const PERSONALES = ["entradasDiarias", "mensajes"];
+  const POR_ENTRADA = ["aparicionesSintomas", "tomasMedicacion"];
+
+  rutas.proteger = (req, res, next) => {
+    const token = leerCookieSesion(req);
+    if (!token) return next();
+    const sesion = sesionActual(req);
+    if (!sesion) return res.status(401).json({});
+
+    const db = obtenerDb();
+    const [coleccion, idCrudo] = req.path.split("/").filter(Boolean);
+    if (coleccion === "usuarios") return res.status(403).json({});
+
+    const propietarioDe = (coleccionFila, fila) => {
+      if (!fila) return undefined;
+      if (PERSONALES.includes(coleccionFila)) return fila.usuarioId;
+      const entrada = fila.entradaId
+        ? db.get("entradasDiarias").getById(fila.entradaId).value()
+        : undefined;
+      return entrada?.usuarioId;
+    };
+    const esPersonal = (nombre) =>
+      PERSONALES.includes(nombre) || POR_ENTRADA.includes(nombre);
+
+    if (!idCrudo && req.method === "GET") {
+      if (PERSONALES.includes(coleccion)) {
+        const pedido = req.query?.usuarioId;
+        if (pedido !== undefined && String(pedido) !== sesion.usuarioId)
+          return res.status(403).json({});
+        const consulta = new URLSearchParams(
+          req.originalUrl.split("?").slice(1).join("?")
+        );
+        consulta.set("usuarioId", sesion.usuarioId);
+        req.url = `${req.path}?${consulta}`;
+      } else if (POR_ENTRADA.includes(coleccion)) {
+        const entradas = req.query?.entradaId;
+        const lista = entradas === undefined ? [] : [].concat(entradas);
+        if (!lista.length) return res.status(403).json({});
+        for (const entradaId of lista) {
+          const entrada = db.get("entradasDiarias").getById(entradaId).value();
+          if (!entrada || entrada.usuarioId !== sesion.usuarioId)
+            return res.status(403).json({});
+        }
+      }
+      return next();
+    }
+
+    if (idCrudo) {
+      if (esPersonal(coleccion)) {
+        let id;
+        try {
+          id = decodeURIComponent(idCrudo);
+        } catch {
+          return res.status(400).json({});
+        }
+        const fila = db.get(coleccion).getById(id).value();
+        if (fila && propietarioDe(coleccion, fila) !== sesion.usuarioId)
+          return res.status(403).json({});
+      }
+      return next();
+    }
+
+    if (req.method === "POST") {
+      if (PERSONALES.includes(coleccion)) {
+        if (req.body && typeof req.body === "object")
+          req.body.usuarioId = sesion.usuarioId;
+      } else if (POR_ENTRADA.includes(coleccion)) {
+        const entrada = req.body?.entradaId
+          ? db.get("entradasDiarias").getById(req.body.entradaId).value()
+          : undefined;
+        if (!entrada || entrada.usuarioId !== sesion.usuarioId)
+          return res.status(403).json({});
+      }
+    }
+    return next();
+  };
+
+  return rutas;
 };
