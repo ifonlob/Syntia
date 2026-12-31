@@ -257,7 +257,7 @@ export const solicitarRespuesta = async (
     respuesta = await fetch(url, {
       ...opciones,
       redirect: esEscritura(metodo) ? "manual" : opciones.redirect,
-      credentials: "omit",
+      credentials: opciones.credentials ?? "same-origin",
       referrerPolicy: "no-referrer",
       signal: operacion.controlador.signal,
     });

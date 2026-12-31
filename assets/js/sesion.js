@@ -4,6 +4,18 @@ import { esIdValido } from "./validacion.js";
 
 const claveSesion = "usuarioActivo";
 
+export const urlApi = () =>
+  globalThis.document?.querySelector('meta[name="syntia-api"]')?.content ===
+  "/api"
+    ? new URL("/api", window.location.origin).href
+    : "http://localhost:3000";
+
+// El flujo heredado solo existe contra la API de desarrollo sin
+// autenticación; en la demo (meta /api) nunca se alcanza.
+export const permitirFlujoLegado = () =>
+  globalThis.document?.querySelector('meta[name="syntia-api"]')?.content !==
+  "/api";
+
 export const EVENTO_SESION = "cambio-sesion";
 export const ANTES_DE_CERRAR = "antes-de-cerrar-sesion";
 
@@ -37,6 +49,12 @@ export const iniciarSesion = ({ id, nombreUsuario }) => {
 
 export const cerrarSesion = () => {
   sessionStorage.removeItem(claveSesion);
+  // Revocación en el servidor si la API la practica (demo); en desarrollo
+  // sin autenticación esta petición puede fallar sin afectar al cierre local.
+  void fetch(`${urlApi()}/auth/logout`, {
+    method: "POST",
+    credentials: "same-origin",
+  }).catch(() => {});
   document.dispatchEvent(new Event(EVENTO_SESION));
 };
 

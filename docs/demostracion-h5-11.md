@@ -18,13 +18,13 @@ El servidor usa `json-server.router(objeto)`, que conserva las escrituras única
 
 ## Recorrido sugerido
 
-| Cuenta ficticia | Correo               | Escenario                                              |
-| --------------- | -------------------- | ------------------------------------------------------ |
-| `Demo Alba`     | `alba@example.test`  | 14 entradas, dos páginas, síntomas, tomas y un mensaje |
-| `Demo Bruno`    | `bruno@example.test` | 2 entradas y un mensaje distinto                       |
-| `Demo Cero`     | `cero@example.test`  | Sin registros personales ni mensajes                   |
+| Cuenta ficticia | Correo               | Contraseña ficticia | Escenario                                              |
+| --------------- | -------------------- | ------------------- | ------------------------------------------------------ |
+| `Demo Alba`     | `alba@example.test`  | `Demo-Alba-21`      | 14 entradas, dos páginas, síntomas, tomas y un mensaje |
+| `Demo Bruno`    | `bruno@example.test` | `Demo-Bruno-21`     | 2 entradas y un mensaje distinto                       |
+| `Demo Cero`     | `cero@example.test`  | `Demo-Cero-21`      | Sin registros personales ni mensajes                   |
 
-1. Accede con nombre y correo de Alba. Inicio muestra el registro más reciente; Evolución consulta la semana actual y permite ir a la anterior.
+1. Accede con el correo y la contraseña ficticios de Alba. Inicio muestra el registro más reciente; Evolución consulta la semana actual y permite ir a la anterior.
 2. En Historial, pulsa **Siguiente**, filtra por `Paseo de demostración`, prueba una búsqueda sin coincidencias y pulsa **Limpiar filtros**. Abre detalles de una entrada con síntomas o tomas y cierra con Escape. El día de hoy tiene una entrada; el de ayer se deja libre para demostrar también un alta.
 3. En Nueva entrada, selecciona ayer. Completa las métricas y añade un síntoma o una toma. Guarda, consulta la entrada en Historial y recarga para comprobar que sigue disponible durante el mismo proceso. Si revisas una fecha ocupada, puedes abrir la edición y cancelarla sin guardar.
 4. En Síntomas y Medicación, revisa los catálogos y el tratamiento vigente. Los catálogos son compartidos por diseño; las tomas derivan de las entradas de cada cuenta. Los nombres y las dosis se crearon como ejemplos ficticios.

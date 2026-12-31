@@ -196,9 +196,24 @@ const arrancarDemostracion = async ({
       dotfiles: "deny",
     });
   });
+  const autenticacion = require("./autenticacion.cjs")(
+    () => api.db,
+    [
+      { usuarioId: "demo-alba", password: "Demo-Alba-21" },
+      { usuarioId: "demo-bruno", password: "Demo-Bruno-21" },
+      { usuarioId: "demo-cero", password: "Demo-Cero-21" },
+    ]
+  );
+  servidor.use(
+    "/api/auth",
+    jsonServer.bodyParser,
+    require("./error-json.cjs"),
+    autenticacion
+  );
   servidor.use(
     "/api",
     jsonServer.bodyParser,
+    autenticacion.proteger,
     protegerRegistros,
     require("./error-json.cjs"),
     api
@@ -208,6 +223,8 @@ const arrancarDemostracion = async ({
   servidor.use(require("./error-json.cjs"));
   return new Promise((resolver, rechazar) => {
     const http = servidor.listen(puerto, "127.0.0.1");
+    // Solo para las pruebas del mismo proceso: estado sin pasar por la API.
+    http.db = api.db;
     http.once("error", rechazar);
     http.once("listening", () => resolver(http));
   });

@@ -13,7 +13,13 @@ import {
 } from "./validacion.js";
 
 import { crearComprobandoId, obtenerPorId, actualizar } from "./almacen.js";
-import { EVENTO_SESION, iniciarSesion, obtenerSesion } from "./sesion.js";
+import {
+  EVENTO_SESION,
+  iniciarSesion,
+  obtenerSesion,
+  permitirFlujoLegado,
+  urlApi,
+} from "./sesion.js";
 import {
   escrituraPuedeLlegarTarde,
   avisoEscrituraPendiente,
@@ -280,6 +286,52 @@ const montarFormularioRegistro = async (
             usuarioId,
             datosPerfil
           );
+        } else if (campoPassword.value) {
+          const respuesta = await fetch(`${urlApi()}/auth/registro`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "omit",
+            referrerPolicy: "no-referrer",
+            body: JSON.stringify({
+              nombreUsuario: datosPerfil.nombreUsuario,
+              email: datosPerfil.email,
+              password: campoPassword.value,
+              fechaNacimiento: datosPerfil.fechaNacimiento,
+              aceptaCondiciones: campoAceptaCondiciones.checked,
+            }),
+            signal,
+          });
+          if (respuesta.status === 404 && permitirFlujoLegado()) {
+            // Sin endpoint de autenticación (desarrollo local), flujo anterior.
+            altaPendiente ??= {
+              ...datosPerfil,
+              id: generarIdUsuario(),
+              aceptaCondiciones: campoAceptaCondiciones.checked,
+              creadoEn: ahora,
+            };
+            usuarioGuardado = await crearComprobandoId(
+              "usuarios",
+              altaPendiente,
+              verificarAlta
+            );
+          } else if (!respuesta.ok) {
+            throw new Error("El registro no se pudo completar.");
+          } else {
+            usuarioGuardado = await respuesta.json();
+            const acceso = await fetch(`${urlApi()}/auth/login`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "same-origin",
+              referrerPolicy: "no-referrer",
+              body: JSON.stringify({
+                email: datosPerfil.email,
+                password: campoPassword.value,
+              }),
+              signal,
+            });
+            if (!acceso.ok)
+              throw new Error("No se pudo iniciar sesión tras el registro.");
+          }
         } else {
           altaPendiente ??= {
             ...datosPerfil,
